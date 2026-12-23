@@ -287,16 +287,21 @@ def main():
     print()
     print("main-only rules, each with what happened to it:")
     explained = {row[0] for row in MAIN_ONLY}
+    unexplained = []
     for rid in main_only:
         row = next((r for r in MAIN_ONLY if r[0] == rid), None)
         if row is None:
             print(f"  - {rid}  ::  UNEXPLAINED, and a rule with no account is a finding")
+            unexplained.append(rid)
             continue
         print(f"  - {rid}")
         print(f"      {row[1]} -> {row[2]}")
     missing = sorted(explained - set(main_only))
-    if missing:
-        print(f"  (the table names {len(missing)} rule(s) main no longer has: {missing})")
+    # Printed whether or not it is zero: a line that only appears when something is
+    # wrong makes a clean run look like a run that forgot to say.
+    print(f"  (the table names {len(missing)} rule(s) main no longer has: {missing})")
+    if unexplained:
+        print(f"  UNEXPLAINED: {len(unexplained)} rule(s) in main have no account in the table")
     print()
     print("unproven merged rules (no case fires them):")
     for rid in sorted(merged_ids):
@@ -369,7 +374,9 @@ def main():
             )
         open(paths.path("INVENTORY.md"), "w").write("\n".join(lines) + "\n")
         print(f"wrote INVENTORY.md with {len(rows)} rows")
-    return 0
+    # A finding nobody gates on is the same failure one level down: the job goes green
+    # with the finding in its log. A main-only rule with no row fails the run.
+    return 1 if unexplained else 0
 
 
 if __name__ == "__main__":
