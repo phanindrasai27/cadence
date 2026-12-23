@@ -46,6 +46,16 @@ object Art {
     /** A frame already decoded, so a screen can draw it on its first frame. */
     fun cached(path: String): Bitmap? = cache.get(path)
 
+    /**
+     * How full the frame cache is, in the kilobytes it is measured in. Read by the screenshot
+     * harness: a warm-up that fills this cache evicts the frames a screen is about to draw, and
+     * the only way to know that happened is to read the number rather than assume the call.
+     */
+    fun sizeKb(): Int = cache.size()
+
+    /** The cap the cache was built with, in the same kilobytes. */
+    const val CAP_KB: Int = 32 * 1024
+
     suspend fun load(context: Context, path: String): Bitmap? = withContext(Dispatchers.IO) {
         cache.get(path) ?: runCatching {
             context.assets.open(path).use { stream ->

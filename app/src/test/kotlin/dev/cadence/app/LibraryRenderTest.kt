@@ -90,8 +90,11 @@ class LibraryRenderTest {
         val rowExercises = names.mapNotNull { text ->
             library.firstOrNull { text.startsWith(it.name) }
         }.distinct()
+        // The cache's own size, read rather than assumed: a warm-up that returns is not a bitmap
+        // that is present, and a cache already at its cap explains holes that no filter would.
         println("library render, pass 1: ${holes.size} holes of ${names.size} tagged rows, " +
-            "${rowExercises.size} exercises identified, ${library.size} in the library")
+            "${rowExercises.size} exercises identified, ${library.size} in the library; " +
+            "frame cache ${Art.sizeKb()} of ${Art.CAP_KB} KB before warming")
 
         if (holes.isEmpty()) {
             // Nothing to warm: this tree's rows carry no drawing, so there is no hole to fill.
@@ -118,7 +121,7 @@ class LibraryRenderTest {
         compose.waitForIdle()
         val after = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
         println("library render, pass 2: ${after.size} holes after warming ${paths.size} drawings " +
-            "for ${rowExercises.size} rows")
+            "for ${rowExercises.size} rows; frame cache ${Art.sizeKb()} of ${Art.CAP_KB} KB")
         assertTrue(
             "${after.size} rows still carry the empty box after their drawings were decoded, " +
                 "so the pictures on this screen are not the pictures the data holds",
