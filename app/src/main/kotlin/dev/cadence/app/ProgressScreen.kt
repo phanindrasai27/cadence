@@ -63,11 +63,19 @@ fun ProgressScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 16.dp)) {
         ScreenHeader("Progress", action = "Today", onAction = onBack)
 
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Figure("$inWeek", "this week")
-            Figure("${sessions.size}", "all time")
-            Figure("${Progress.totalMinutes(sessions)}", "minutes")
+        // Two counts of the same thing, side by side, because they are comparable. Minutes
+        // are a different unit and used to sit in the same row as a third period under the
+        // label "minutes", which made 14 read as a time period rather than as a total.
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.xxl)) {
+            Figure("$inWeek", "sessions this week")
+            Figure("${sessions.size}", "sessions all time")
         }
+        Spacer(Modifier.height(Space.s))
+        Text(
+            "${Progress.totalMinutes(sessions)} minutes trained in total",
+            color = Ink.muted,
+            style = Type.caption
+        )
 
         Spacer(Modifier.height(12.dp))
         Card {
@@ -195,7 +203,9 @@ private fun BalanceRow(muscle: Muscle, sets: Double) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(muscle.label, color = Ink.text, style = Type.body, modifier = Modifier.weight(1f))
             Text(
-                "${sets.roundToInt()} / ${band.first}–${band.last}",
+                // "2 / 16-30" was a fraction with no units and no verb. The bar beside it is
+                // already showing the same fact, so the words only have to say the band.
+                bandInWords(sets.roundToInt(), band.first, band.last),
                 color = if (status == BalanceStatus.Short) Ink.warn else Ink.muted,
                 style = Type.caption
             )
@@ -204,3 +214,10 @@ private fun BalanceRow(muscle: Muscle, sets: Double) {
         Bar(fraction, color)
     }
 }
+
+/**
+ * Sets against the weekly band, in words. A pair of numbers with no unit reads as a score;
+ * this says what it is, and the bar next to it does the comparing.
+ */
+private fun bandInWords(sets: Int, low: Int, high: Int): String =
+    if (sets == 1) "1 set, band $low–$high" else "$sets sets, band $low–$high"
