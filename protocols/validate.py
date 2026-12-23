@@ -357,6 +357,102 @@ def check_claim_tiers(pid, p):
             )
 
 
+BASIS_KIND = {
+    "tested": "tested",
+    "within_tested_range": "tested",
+    "his_heuristic": "his",
+    "app_default": "ours",
+}
+
+
+def graded_numbers(lib):
+    """Every number that reaches a reader, the group it came from, and the basis it carries.
+
+    Read from dose_basis directly, because that is the source the sentence is computed from: the
+    field-keyed entries (duration_min, window_min, per_week_minutes), the indexed condition rows
+    (duration_by_condition[0] and so on), and a basis carried on the row itself when the row has
+    one. A number is counted once however many of those places name it, and a [0, 0] pair is not
+    a number at all.
+    """
+    out = []
+    for p in lib["protocols"]:
+        pid = p.get("id", "<missing id>")
+        pr = p.get("practice") or {}
+        basis = pr.get("dose_basis") or {}
+        if not isinstance(basis, dict):
+            err(f"{pid}: practice.dose_basis must be an object keyed by field")
+            continue
+        rows = pr.get("duration_by_condition") or []
+        seen = set()
+        for key, entry in basis.items():
+            if not isinstance(entry, dict):
+                continue
+            if key in ("duration_min", "window_min", "per_week_minutes"):
+                value = pr.get(key)
+                if isinstance(value, list) and len(value) == 2 and not value[0] and not value[1]:
+                    continue
+                seen.add(key)
+                out.append((pid, key, key, entry))
+                continue
+            m = re.fullmatch(r"duration_by_condition\[(\d+)\]", key)
+            if not m:
+                err(f"{pid}: dose_basis key {key!r} is not a field this library has; a basis for a "
+                    "number that does not exist cannot be counted")
+                continue
+            index = int(m.group(1))
+            row = rows[index] if index < len(rows) else None
+            label = f"{key} ({row.get('condition')})" if isinstance(row, dict) else key
+            seen.add(key)
+            out.append((pid, "duration_by_condition", label, entry))
+        for index, row in enumerate(rows):
+            if not isinstance(row, dict):
+                continue
+            entry = row.get("dose_basis")
+            key = f"duration_by_condition[{index}]"
+            if isinstance(entry, dict) and key not in seen:
+                seen.add(key)
+                label = f"{key} ({row.get('condition')})"
+                out.append((pid, "duration_by_condition", label, entry))
+    return out
+
+
+def check_dose_summary(lib):
+    """The sentence that says how many numbers were measured has to state the counts the data has.
+
+    The wording is free; the numbers are not. A summary computed from a different set than the one
+    it describes is a coverage number with a hidden denominator.
+    """
+    numbers = graded_numbers(lib)
+    summary = lib.get("dose_summary")
+    if not numbers:
+        if summary is not None:
+            err("dose_summary states counts, but no protocol grades its numbers; a summary of nothing "
+                "reads as a summary of something")
+        return
+    if not isinstance(summary, str) or not summary.strip():
+        err(f"dose_summary is missing: the library grades {len(numbers)} numbers, so the sheet and the "
+            "app need the sentence that says how many of them were measured")
+        return
+    if len(summary) > 200:
+        err(f"dose_summary is {len(summary)} characters; it is one line at the foot of the sheet, and "
+            "the schema, this check and the library's own contract test all say 200")
+    counts = {"tested": 0, "his": 0, "ours": 0}
+    groups = {}
+    for pid, group, label, entry in numbers:
+        kind = BASIS_KIND.get(entry.get("basis"))
+        if kind is None:
+            err(f"{pid}: {label} carries basis {entry.get('basis')!r}, which is not one of "
+                f"{sorted(BASIS_KIND)}; a basis nobody can count is not a basis")
+            continue
+        counts[kind] += 1
+        groups[group] = groups.get(group, 0) + 1
+    breakdown = ", ".join(f"{g} {n}" for g, n in sorted(groups.items()))
+    for kind in ("tested", "his", "ours"):
+        if not re.search(rf"\b{counts[kind]}\b[^.;]{{0,18}}{kind}", summary):
+            err(f"dose_summary says {summary.strip()!r}, but the data has {counts[kind]} {kind} "
+                f"({breakdown}); the sentence has to state the counts the library actually has")
+
+
 def check_if_missed(pid, p):
     """if_missed offers a substitute or nothing. It never schedules, and reference-only entries never fire."""
     im = p.get("if_missed")
@@ -530,6 +626,7 @@ def main():
     ids = [p["id"] for p in lib["protocols"]]
 
     check_schema_agreement(lib)
+    check_dose_summary(lib)
 
     if IF_MISSED_ACTIONS & SCHEDULING_ACTIONS:
         err(f"validator config: if_missed actions also listed as scheduling: {sorted(IF_MISSED_ACTIONS & SCHEDULING_ACTIONS)}")

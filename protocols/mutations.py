@@ -246,6 +246,14 @@ def m19_schema_allows_extra_if_missed_key(f):
     f["schema"]["definitions"]["protocol"]["properties"]["if_missed"]["properties"]["substitute"] = {"type": "string"}
 
 
+def m45_summary_states_a_count_the_data_does_not_have(f):
+    """The honesty line says a number was tested when the only graded number is his."""
+    f["schema"]["definitions"]["protocol"]["properties"]["practice"]["properties"]["dose_basis"] = {"type": "object"}
+    p = protocol(f["protocols"], "light.morning")
+    p["practice"]["dose_basis"] = {"duration_min": {"basis": "his_heuristic", "source_key": "huberman-light"}}
+    f["protocols"]["dose_summary"] = "23 protocols. 1 number is tested, 0 are his, 0 are ours."
+
+
 def c01_reworded_citation_everywhere(f):
     """Control: reword the citation in the record and in the lock, keep the disclosure. Must pass."""
     new = "Brown, T. M., et al. (2022)"
@@ -288,6 +296,7 @@ CASES = [
     ("m30 protocol lists itself as a conflict", m30_self_conflict, "lists itself as a conflict"),
     ("m31 id lock file absent", m31_missing_id_lock, "no protocols.id-lock.json"),
     ("m32 sub-claim repeats the headline", m32_subclaim_repeats_the_headline, "repeats the entry's headline"),
+    ("m45 summary states a count the data lacks", m45_summary_states_a_count_the_data_does_not_have, "has to state the counts"),
     ("c01 control: reworded citation in record and lock", c01_reworded_citation_everywhere, None),
 ]
 

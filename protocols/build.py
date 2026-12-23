@@ -76,8 +76,11 @@ def numbers(lib):
             span = f"{duration[0]} min" if duration[0] == duration[1] else f"{duration[0]} to {duration[1]} min"
             rows.append((p["name"], p["id"], span, duration_basis))
         for c in pr.get("duration_by_condition") or []:
-            if duration_basis:
-                rows.append((p["name"], p["id"], f"{c.get('minutes')} min, {c.get('condition')}", duration_basis))
+            # A condition row carries its own basis when it was graded in place; the parent's
+            # entry does not cover it.
+            row_basis = c.get("dose_basis") if isinstance(c.get("dose_basis"), dict) else duration_basis
+            if row_basis:
+                rows.append((p["name"], p["id"], f"{c.get('minutes')} min, {c.get('condition')}", row_basis))
         window = pr.get("window_min")
         if window_basis and isinstance(window, list) and len(window) == 2 and window != [0, 0]:
             rows.append((p["name"], p["id"], f"window {offset(window[0])} to {offset(window[1])}", window_basis))
@@ -137,6 +140,10 @@ def render(lib):
     out.append("")
 
     rows = numbers(lib)
+    summary = lib.get("dose_summary")
+    if rows and isinstance(summary, str) and summary.strip():
+        out.append("")
+        out.append(f"**{summary.strip()}**")
     if rows:
         out.append("## Where each number comes from")
         out.append("")
