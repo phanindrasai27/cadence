@@ -63,6 +63,9 @@ class ScreenshotTest {
 
     private val today = LocalDate.of(2026, 12, 23)
 
+    /** Rows the library render can show in one frame, with room to spare. */
+    private val LIBRARY_FIRST_PAGE = 24
+
     @Test
     fun artDecodesFromTheBundledLibrary() {
         val app = RuntimeEnvironment.getApplication()
@@ -216,10 +219,35 @@ class ScreenshotTest {
         }
     }
 
+    /**
+     * The rows draw each exercise's start drawing, decoded off the main thread. A render draws
+     * one frame and stops, so a decode that has not finished by then is an empty grey box: the
+     * picture is on the screen only if the cache was warm before the frame. ExerciseDetailScreen
+     * warms its images that way; the library's first page is warmed the same way, with the same
+     * query the screen makes for itself.
+     *
+     * The count is asserted, not assumed. A screenshot harness that renders asynchronously
+     * loaded images silently approves whatever it did not wait for, so this test says how many
+     * drawings it warmed and fails if the cache did not take them.
+     */
     @Test
     fun libraryList() {
+        val index = LibraryIndex(library)
+        val firstPage = index
+            .search(query = "", category = null, equipment = profile.equipment)
+            .take(LIBRARY_FIRST_PAGE)
+        val paths = firstPage.flatMap { it.images }
+        val warm = kotlinx.coroutines.runBlocking {
+            paths.count { path -> Art.load(RuntimeEnvironment.getApplication(), path) != null }
+        }
+        println("library render: $warm of ${paths.size} drawings warm for ${firstPage.size} rows")
+        org.junit.Assert.assertEquals(
+            "the library render warmed $warm of ${paths.size} drawings; a cold one draws empty boxes",
+            paths.size,
+            warm
+        )
         render("06-library") {
-            LibraryScreen(index = LibraryIndex(library), profile = profile, onOpen = {})
+            LibraryScreen(index = index, profile = profile, onOpen = {})
         }
     }
 
