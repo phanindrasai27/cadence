@@ -230,6 +230,12 @@ class ScreenshotTest {
     /**
      * The library, as a picture.
      *
+     * The harness below draws once and does not wait for coroutines, so an image-bearing screen
+     * captured through it shows the frame from before the decode lands. That is the mechanical
+     * reason a render can be all grey boxes while the same screen on a device shows pictures, and
+     * it is why the claim about pictures lives in LibraryRenderTest, which waits for idle and asks
+     * the screen.
+     *
      * This warms one row's drawings, not the page: a decode probe, not a screen. Warming the
      * first page into the shared frame cache filled it to its 32 MB cap exactly ("32768 of
      * 32768 KB after warming"), which evicts the frames the rows are about to draw, so the

@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.unit.dp
 import dev.cadence.core.Builtin
 import dev.cadence.core.Catalog
@@ -67,6 +68,16 @@ class LibraryRenderTest {
     private fun thumbPx(): Int =
         (56 * RuntimeEnvironment.getApplication().resources.displayMetrics.density).toInt()
 
+    /** The rows the screen actually drew: a merged node whose first text names an exercise. */
+    private fun rowsDrawn(): Int {
+        val matcher = SemanticsMatcher("a library row") { node ->
+            val texts = node.config.getOrNull(SemanticsProperties.Text) ?: return@SemanticsMatcher false
+            val first = texts.firstOrNull()?.text ?: return@SemanticsMatcher false
+            library.any { first.startsWith(it.name) }
+        }
+        return compose.onAllNodes(matcher).fetchSemanticsNodes().size
+    }
+
     private val library: List<Exercise> = run {
         val file = File("../library/library.json")
         val shipped = if (file.exists()) Catalog.parse(file.readText()) else emptyList()
@@ -106,10 +117,23 @@ class LibraryRenderTest {
             "thumbnails ${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB before warming")
 
         if (holes.isEmpty()) {
-            // Nothing to warm: this tree's rows carry no drawing, so there is no hole to fill.
-            // Said out loud rather than passing quietly, because a silent zero here looks
-            // exactly like a screen with no pictures in it.
-            println("library render: no holes to warm, so this test asserted nothing about pictures")
+            // Zero holes means one of two things and they are not the same: every row drew, or no
+            // row was looked at. Counting the rows the screen drew is what tells them apart, so a
+            // zero here is a claim with a number behind it rather than a silent pass.
+            val rows = rowsDrawn()
+            println("library render: no holes among $rows drawn rows; thumbnails " +
+                "${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB, frames ${Art.sizeKb()} of ${Art.CAP_KB} KB")
+            // Zero holes means one of two things and they are not the same: every row drew, or no
+            // row was looked at. The row count is what separates them. A device's cache is warm
+            // in the ordinary case, so this is the state to assert in rather than a cold one.
+            assertTrue(
+                "no row was drawn at all, so zero holes is a statement about an empty screen rather " +
+                    "than about pictures; thumbnails ${Art.thumbSizeKb()} KB of ${Art.THUMB_CAP_KB} KB",
+                rows > 0
+            )
+            // Not a second assertion: with rows above zero, "the cache is non-empty or rows were
+            // drawn" is true by construction, and an assertion that cannot fail is decoration.
+            // The cache figure is printed beside the count instead, where a reader can use it.
             return
         }
 

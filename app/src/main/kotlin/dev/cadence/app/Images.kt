@@ -101,6 +101,7 @@ object Art {
 
     const val THUMB_CAP_KB: Int = 4 * 1024
 
+
     suspend fun loadThumb(context: Context, path: String, maxPx: Int): Bitmap? = withContext(Dispatchers.IO) {
         thumbs.get(thumbKey(path, maxPx)) ?: runCatching {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
