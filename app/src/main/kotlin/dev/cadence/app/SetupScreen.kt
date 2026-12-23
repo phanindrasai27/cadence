@@ -138,16 +138,14 @@ fun SetupScreen(
         Spacer(Modifier.height(20.dp))
         SectionLabel("When you train")
         Spacer(Modifier.height(8.dp))
-        // Eight chips do not fit across a phone: scroll them rather than squeeze one
-        // into two lines, which is what a plain Row did to "17:00".
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState())
-        ) {
-            listOf(6, 7, 8, 12, 17, 18, 19, 20).forEach { hour ->
-                Choice("$hour:00", hour == trainingHour) { onTrainingHour(hour) }
-            }
-        }
+        // Eight fixed hours, so they wrap rather than scroll. A scrolling row is right for a
+        // list of unknown length; here it hides two options behind a gesture and leaves the
+        // last one visibly cut off at the edge, which reads as a layout that broke.
+        WrappingChoices(
+            labels = listOf(6, 7, 8, 12, 17, 18, 19, 20).map { "$it:00" },
+            selected = { it == "$trainingHour:00" },
+            onClick = { label -> label.substringBefore(":").toIntOrNull()?.let { onTrainingHour(it) } }
+        )
         Spacer(Modifier.height(8.dp))
         Choice(
             if (lateTraining) "Late training costs me sleep" else "Late training is fine",
