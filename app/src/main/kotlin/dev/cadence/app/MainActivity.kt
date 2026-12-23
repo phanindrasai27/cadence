@@ -6,6 +6,22 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.location.LocationManager
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.List as ListIcon
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -23,6 +39,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -82,7 +99,22 @@ sealed interface Screen {
     data class ProtocolDetail(val id: String) : Screen
 }
 
-private enum class Tab(val label: String) { Today("Today"), Plans("Plans"), Progress("Progress") }
+private enum class Tab(val label: String, val icon: ImageVector) {
+    Today("Today", Icons.Filled.Home),
+    Plans("Plans", Icons.Filled.ListIcon),
+    Progress("Progress", Icons.Filled.DateRange)
+}
+
+/**
+ * How deep a screen is, so the step between screens moves in the right direction: forward
+ * into a detail, back out of one. A screen that is neither deeper nor shallower than the
+ * one before it is a sibling, and a sibling should not slide sideways as if it were a step.
+ */
+private fun Screen.depth(): Int = when (this) {
+    Screen.Today -> 0
+    Screen.Plans, Screen.Progress, Screen.Library -> 1
+    else -> 2
+}
 
 @Composable
 private fun CadenceApp() {
@@ -197,8 +229,12 @@ private fun CadenceApp() {
     // Every prompted slot whose window holds the clock counts as asked, not only the one
     // card that happens to be in front: the open card is one thing on screen, the day's
     // asks are all the slots in their window.
+    // Only a slot that carries a done label can be missed. A marker (the wake time, the
+    // cut-off) is a boundary on the timeline and not a task: counting it as asked is what
+    // collapsed the afternoon into a short day the person had nothing to tick in.
     val askedNow = day?.slots?.filter {
-        it.prompted && !minute.isBefore(it.start) && !minute.isAfter(it.end)
+        it.prompted && !it.isMarker && it.doneLabel.isNotBlank() &&
+            !minute.isBefore(it.start) && !minute.isAfter(it.end)
     }?.map { it.protocolId } ?: emptyList()
     LaunchedEffect(minute, askedNow) {
         askedNow.forEach { store.markShown(today.toString(), it) }
@@ -248,9 +284,34 @@ private fun CadenceApp() {
         return
     }
 
+    // Back goes up one level, not out of the app. Before this, system back from Plans
+    // closed Cadence, which is the one thing a phone app must never do.
+    BackHandler(enabled = screen != Screen.Today) {
+        screen = when (screen) {
+            is Screen.ProgramDetail -> Screen.Plans
+            is Screen.PlanEditor -> Screen.Plans
+            is Screen.ExerciseDetail -> Screen.Library
+            else -> Screen.Today
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         Box(Modifier.weight(1f)) {
-            when (val place = screen) {
+            // A step, not a page turn: the next screen fades in and moves a little in the
+            // direction of travel. Depth decides the direction, so back feels like back.
+            AnimatedContent(
+                targetState = screen,
+                transitionSpec = {
+                    val forward = targetState.depth() >= initialState.depth()
+                    val enter = fadeIn(tween(Motion.standard, easing = Motion.ease)) +
+                        slideInHorizontally(tween(Motion.standard, easing = Motion.ease)) { width ->
+                            if (forward) width / 8 else -width / 8
+                        }
+                    enter togetherWith fadeOut(tween(Motion.quick, easing = Motion.ease))
+                },
+                label = "screen"
+            ) { place ->
+            when (place) {
                 Screen.Today -> if (screenDay != null) DayScreen(
                     day = screenDay,
                     date = today,
@@ -285,30 +346,9 @@ private fun CadenceApp() {
                     onProgress = { screen = Screen.Progress },
                     onLibrary = { screen = Screen.Library },
                     now = minute,
+                    bed = java.time.LocalTime.of(store.bedHour, store.bedMinute),
                     onSetup = { screen = Screen.Setup }
-                ) else TodayScreen(
-                    session = session,
-                    loggedToday = loggedToday,
-                    profile = profile,
-                    activeProgram = activeProgram,
-                    active = training.active,
-                    librarySize = records.size,
-                    needsWeight = !store.hasWeight,
-                    onSetWeight = { kg ->
-                        store.weightKg = kg
-                        profile = store.profile
-                        version += 1
-                    },
-                    onStart = {
-                        session?.let {
-                            askForNotifications()
-                            running = SessionRun(it)
-                        }
-                    },
-                    onSetup = { screen = Screen.Setup },
-                    onPlans = { screen = Screen.Plans },
-                    onLibrary = { screen = Screen.Library }
-                )
+                ) else TodaySkeleton()
 
                 Screen.Plans -> PlansScreen(
                     store = store,
@@ -437,6 +477,7 @@ private fun CadenceApp() {
                     onBack = { screen = Screen.Today }
                 )
             }
+            }
         }
 
         BottomBar(
@@ -458,39 +499,70 @@ private fun CadenceApp() {
     }
 }
 
+/**
+ * The app's one navigation. There used to be two: this bar, and a second row of
+ * Progress/Plans/Setup text links in the Today header, both live at once and neither
+ * saying which was the real one.
+ */
 @Composable
 private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(Ink.surface)
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Tab.entries.forEach { tab ->
-            val selected = tab == current
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onSelect(tab) }
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    Modifier
-                        .height(3.dp)
-                        .fillMaxWidth(0.4f)
-                        .background(if (selected) Ink.accent else Ink.surface)
-                )
-                Spacer(Modifier.height(7.dp))
-                Text(
-                    text = tab.label,
-                    color = if (selected) Ink.accent else Ink.muted,
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                )
+    Column {
+        Hairline()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Ink.surface)
+                .padding(horizontal = Space.s, vertical = Space.s),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Tab.entries.forEach { tab ->
+                val selected = tab == current
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(Radius.control))
+                        .pressable { onSelect(tab) }
+                        .padding(vertical = Space.s),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        tab.icon,
+                        contentDescription = tab.label,
+                        tint = if (selected) Ink.accent else Ink.faint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        tab.label,
+                        style = Type.micro,
+                        color = if (selected) Ink.accent else Ink.faint
+                    )
+                }
             }
         }
+    }
+}
+
+/** What Today looks like while the library parses: the shape, without the words. */
+@Composable
+private fun TodaySkeleton() {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = Space.xl)
+    ) {
+        Spacer(Modifier.height(Space.l))
+        Skeleton(28, fraction = 0.32f)
+        Spacer(Modifier.height(Space.s))
+        Skeleton(14, fraction = 0.5f)
+        Spacer(Modifier.height(Space.xxl))
+        Skeleton(64, fraction = 0.95f)
+        Spacer(Modifier.height(Space.s))
+        Skeleton(46, fraction = 0.95f)
+        Spacer(Modifier.height(Space.l))
+        Skeleton(176)
+        Spacer(Modifier.height(Space.m))
+        Skeleton(56, fraction = 0.7f)
     }
 }
 

@@ -1,7 +1,7 @@
 package dev.cadence.app
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,8 +17,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,9 +31,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.cadence.core.Day
 import dev.cadence.core.DaySlot
 import dev.cadence.core.MissedOutcome
@@ -38,11 +41,14 @@ import dev.cadence.core.Session
 import java.time.format.DateTimeFormatter
 
 /**
- * Today, which is the whole product: one sentence naming what the day is for, then
- * the day itself in time order, with only the current slot open.
+ * Today, which is the whole product.
  *
- * Training is one slot inside it. There is no ring, no chart and no score, and the
- * only number the app keeps is a count of mornings, in the weekly view.
+ * The screen used to be one long column in time order with the open card wherever the
+ * clock happened to put it, which on an afternoon could be below four closed rows he
+ * could not act on. The shape now is: what today is for, then the one thing asking for
+ * something now, then what is next, then the rest of the day as context. Time order is
+ * kept where it carries meaning, and rows that can never ask anything are drawn as the
+ * frame they are rather than as tasks he has failed to do.
  */
 @Composable
 fun DayScreen(
@@ -62,345 +68,630 @@ fun DayScreen(
     onProgress: () -> Unit,
     onLibrary: () -> Unit,
     onSetup: () -> Unit,
-    /** Where the clock is now, so the open card can say "now" only when it is now. */
-    now: java.time.LocalTime = java.time.LocalTime.NOON
+    now: java.time.LocalTime = day.now,
+    /**
+     * Tonight's bedtime target. Past it the day is closed: the app does not keep a card
+     * open at 23:15 for a window that began at 21:00, because there is nothing he can do
+     * about it then and a card that says "now" about a closed window is the app lying.
+     */
+    bed: java.time.LocalTime? = null
 ) {
-    val current = day.current
+    val nowMinute = day.absolute(now)
+    val pastBed = bed != null && !now.isBefore(bed)
+    val current = if (pastBed) null else day.current
+
+    // What can actually be ticked. A marker has no done label, so it is never a thing he
+    // missed and never the reason the day collapses.
+    fun tickable(slot: DaySlot) = slot.prompted && !slot.isMarker && slot.doneLabel.isNotBlank()
+
+    val ahead = day.slots
+        .filter { !it.done && it != current }
+        .filter { it.startMinute >= nowMinute }
+        .sortedBy { it.startMinute }
+    val next = ahead.firstOrNull { tickable(it) }
+    val closed = day.slots
+        .filter { !it.done && it != current && it.startMinute < nowMinute }
+        .sortedBy { it.startMinute }
+    val done = day.slots.filter { it.done }.sortedBy { it.startMinute }
+
+    var showClosed by remember(day.nowMinute) { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = Space.xl)
     ) {
+        Spacer(Modifier.height(Space.m))
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Today", style = Type.title, color = Ink.text)
+                Text(
+                    date.format(DateTimeFormatter.ofPattern("EEEE d MMMM")),
+                    style = Type.caption,
+                    color = Ink.muted
+                )
+            }
+            IconAction(Icons.Filled.Settings, "Setup", onSetup)
+        }
+
+        Spacer(Modifier.height(Space.l))
+        Text(day.sentence, style = Type.headline, color = Ink.text)
+
+        Spacer(Modifier.height(Space.l))
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+            Flag(if (shortNight) "Short night" else "Slept fine", shortNight) { onShortNight(!shortNight) }
+            Flag(if (hotDay) "Hot day" else "Normal day", hotDay) { onHotDay(!hotDay) }
+        }
+
+        if ("train.timing" in day.unplaced) {
+            Spacer(Modifier.height(Space.m))
+            Notice(
+                "Your session does not fit between your wake time and your bedtime. " +
+                    "Setup can change the hour, or the session length.",
+                warn = true
+            )
+        }
+        if (day.usingDefaultLightTimes) {
+            Spacer(Modifier.height(Space.m))
+            Notice("Light times are defaults until the app knows today's sunset.", warn = false)
+        }
+
+        Spacer(Modifier.height(Space.xl))
+
+        if (current != null) {
+            HeroSlot(
+                slot = current,
+                nowMinute = nowMinute,
+                onDone = { onDone(current.protocolId) },
+                onOpen = { onOpenProtocol(current.protocolId) }
+            )
+        } else {
+            RestingDay(
+                day = day,
+                pastBed = pastBed,
+                next = next,
+                onProgress = onProgress
+            )
+        }
+
+        if (training != null) {
+            Spacer(Modifier.height(Space.s))
+            Card(emphasis = CardEmphasis.Quiet) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Training", style = Type.bodyStrong, color = Ink.text)
+                        Text(
+                            training.title.ifBlank { "${training.blocks.size} exercises" } +
+                                " · ${training.minutes} min",
+                            style = Type.caption,
+                            color = Ink.muted
+                        )
+                    }
+                    TextAction("Start", onStartTraining)
+                }
+            }
+        }
+
+        if (current != null && next != null) {
+            Spacer(Modifier.height(Space.m))
+            NextRow(next, nowMinute, onOpenProtocol)
+        }
+
+        if (ahead.isNotEmpty() || closed.isNotEmpty() || done.isNotEmpty()) {
+            Spacer(Modifier.height(Space.xxl))
+            SectionLabel("The rest of the day")
+            Spacer(Modifier.height(Space.s))
+
+            ahead.forEach { slot ->
+                if (slot.isMarker) MarkerRow(slot) else FutureRow(slot, tickable(slot), onOpenProtocol)
+            }
+            if (closed.isNotEmpty()) {
+                Spacer(Modifier.height(Space.s))
+                ClosedGroup(closed, showClosed) { showClosed = !showClosed }
+            }
+        }
+
+        if (done.isNotEmpty()) {
+            Spacer(Modifier.height(Space.xl))
+            SectionLabel("Done")
+            Spacer(Modifier.height(Space.xs))
+            done.forEach { slot -> DoneRow(slot) { onUndo(slot.protocolId) } }
+        }
+
+        Spacer(Modifier.height(Space.xxl))
+        Text(
+            "Protocol library $version · works with no account and no network",
+            style = Type.micro,
+            color = Ink.faint
+        )
+        Spacer(Modifier.height(Space.xs))
+        TextAction("Open the library", onLibrary, color = Ink.muted)
+        Spacer(Modifier.height(Space.xxl))
+    }
+}
+
+/** The one card asking for something now. */
+@Composable
+private fun HeroSlot(
+    slot: DaySlot,
+    nowMinute: Int,
+    onDone: () -> Unit,
+    onOpen: () -> Unit
+) {
+    Card(emphasis = CardEmphasis.Hero) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(time(slot), style = Type.time, color = Ink.accent)
+            Spacer(Modifier.width(Space.s))
             Text(
-                text = "CADENCE",
-                color = Ink.muted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.sp
+                if (slot.endMinute > slot.startMinute) "until ${clock(slot.endMinute)}" else "now",
+                style = Type.micro,
+                color = Ink.muted
             )
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onProgress) { Text("Progress", color = Ink.accent) }
-            TextButton(onClick = onPlans) { Text("Plans", color = Ink.muted) }
-            TextButton(onClick = onSetup) { Text("Setup", color = Ink.muted) }
+            Text(
+                if (nowMinute in slot.startMinute..slot.endMinute) "now" else "next",
+                style = Type.micro,
+                color = Ink.muted
+            )
         }
+        Spacer(Modifier.height(Space.s))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = slot.title,
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.chip))
+                    .pressable(onOpen),
+                style = Type.title,
+                color = Ink.text
+            )
+            Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null, tint = Ink.muted, modifier = Modifier.size(22.dp))
+        }
+        if (slot.line.isNotBlank()) {
+            Spacer(Modifier.height(Space.xs))
+            Text(slot.line, style = Type.body, color = Ink.dim)
+        }
+        if (slot.why.isNotBlank()) {
+            Spacer(Modifier.height(Space.xs))
+            Text(slot.why, style = Type.caption, color = Ink.muted)
+        }
+        Spacer(Modifier.height(Space.l))
+        PrimaryButton(slot.doneLabel, onClick = onDone)
+    }
+}
+
+/** What the screen says when nothing is open: three different facts, three sentences. */
+@Composable
+private fun RestingDay(
+    day: Day,
+    pastBed: Boolean,
+    next: DaySlot?,
+    onProgress: () -> Unit
+) {
+    Card(emphasis = CardEmphasis.Quiet) {
         Text(
-            text = date.format(DateTimeFormatter.ofPattern("EEEE d MMMM")),
-            color = Ink.muted,
-            fontSize = 14.sp
+            text = when {
+                day.everythingDone -> "Done for today."
+                pastBed -> "Today is closed."
+                else -> "Nothing is open right now."
+            },
+            style = Type.headline,
+            color = Ink.text
         )
-
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(Space.xs))
         Text(
-            text = day.sentence,
-            color = Ink.text,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.SemiBold,
-            lineHeight = 28.sp
+            text = when {
+                day.everythingDone -> "Everything the day asked for is done. The next morning is the next day, not a debt."
+                pastBed -> "Nothing more is asked of you tonight. Tomorrow starts fresh at your wake time."
+                next != null -> "The next thing is ${next.title.lowercase()} at ${time(next)}."
+                else -> "Every window has closed. Tomorrow starts fresh."
+            },
+            style = Type.body,
+            color = Ink.muted
         )
-
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Choice(if (shortNight) "Short night" else "Slept fine", shortNight) { onShortNight(!shortNight) }
-            Choice(if (hotDay) "Hot day" else "Normal day", hotDay) { onHotDay(!hotDay) }
-        }
-
-        // Only one thing is worth saying here: the session he set does not fit the day he
-        // set. A marker that moved is the app's arithmetic, not his problem.
-        if ("train.timing" in day.unplaced) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Your session does not fit between your wake time and your bedtime. " +
-                    "Setup can change the hour, or the session length.",
-                color = Ink.warn,
-                fontSize = 13.sp
-            )
-        }
-
-        if (day.usingDefaultLightTimes) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Light times are defaults until the app knows today's sunset. Setup can read your location.",
-                color = Ink.muted,
-                fontSize = 12.sp
-            )
-        }
-
-        // Stated up front, where he will see it, not after thirteen closed rows. Two
-        // different facts, so two different sentences: a day he finished, and a day whose
-        // windows closed under him. Telling a man who did nothing that the day is done is
-        // the app lying kindly.
-        if (current == null && !day.minimal) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = if (day.everythingDone) {
-                    "Done for today. Everything the day asked for is done."
-                } else {
-                    "The windows have closed for today. Nothing more is asked of you; tomorrow starts fresh."
-                },
-                color = Ink.muted,
-                fontSize = 13.sp
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        day.slots.forEach { slot ->
-            when {
-                slot.done -> DoneLine(slot) { onUndo(slot.protocolId) }
-                slot == current -> OpenSlot(slot, now, training, onDone, onStartTraining, onOpenProtocol)
-                else -> ClosedSlot(slot)
-            }
-            Spacer(Modifier.height(8.dp))
-        }
-
         if (day.minimal) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.s))
             Text(
-                text = "Today is the short version on purpose. These three still move tonight's sleep; nothing else is owed.",
-                color = Ink.muted,
-                fontSize = 12.sp
+                "Today is the short version on purpose: morning light, the cut-off and lights down are the three that still move tonight's sleep.",
+                style = Type.caption,
+                color = Ink.muted
             )
         }
-
-        Spacer(Modifier.height(18.dp))
-        Text(
-            text = "Library of protocols and exercises · data $version",
-            color = Ink.muted,
-            fontSize = 10.sp
-        )
-        TextButton(onClick = onLibrary) { Text("Open the library", color = Ink.muted, fontSize = 12.sp) }
+        Spacer(Modifier.height(Space.m))
+        TextAction("See the week", onProgress)
     }
 }
 
 @Composable
-private fun DoneLine(slot: DaySlot, onUndo: () -> Unit) {
+private fun NextRow(slot: DaySlot, nowMinute: Int, onOpen: (String) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onUndo)
-            .padding(vertical = 6.dp),
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.control))
+            .pressable { onOpen(slot.protocolId) }
+            .padding(horizontal = Space.s, vertical = Space.m),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("NEXT", style = Type.section, color = Ink.muted)
+        Spacer(Modifier.width(Space.m))
+        Text(time(slot), style = Type.time, color = Ink.dim)
+        Spacer(Modifier.width(Space.s))
+        Text(slot.title, style = Type.label, color = Ink.dim, modifier = Modifier.weight(1f))
+        Text(inHowLong(nowMinute, slot.startMinute), style = Type.caption, color = Ink.muted)
+    }
+}
+
+/** Rows whose window has closed. One line, expandable, never a scold. */
+@Composable
+private fun ClosedGroup(slots: List<DaySlot>, expanded: Boolean, onToggle: () -> Unit) {
+    Column(Modifier.animateContentSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.chip))
+                .pressable(onToggle)
+                .padding(vertical = Space.s, horizontal = Space.s),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (slots.size == 1) "Earlier · 1 window closed" else "Earlier · ${slots.size} windows closed",
+                style = Type.caption,
+                color = Ink.faint
+            )
+            Spacer(Modifier.weight(1f))
+            Text(if (expanded) "Hide" else "Show", style = Type.caption, color = Ink.muted)
+        }
+        if (expanded) {
+            slots.forEach { slot ->
+                if (slot.isMarker) MarkerRow(slot) else ClosedRow(slot)
+            }
+        }
+    }
+}
+
+/** A boundary: a wake time, a cut-off. Nobody does it, so it is drawn as a mark. */
+@Composable
+private fun MarkerRow(slot: DaySlot) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.s, horizontal = Space.s),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowLead(4, Ink.line)
+        Text(time(slot), style = Type.timeSmall, color = Ink.faint, modifier = Modifier.width(46.dp))
+        Text(slot.title, style = Type.caption, color = Ink.muted)
+    }
+}
+
+/** A slot still ahead. A ring means it will ask something of him; a dot means it will not. */
+@Composable
+private fun FutureRow(slot: DaySlot, asks: Boolean, onOpen: (String) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.chip))
+            .pressable { onOpen(slot.protocolId) }
+            .padding(vertical = Space.s, horizontal = Space.s),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowLead(if (asks) 9 else 6, if (asks) Ink.accent.copy(alpha = 0.55f) else Ink.surfaceHigh)
+        Text(time(slot), style = Type.timeSmall, color = Ink.muted, modifier = Modifier.width(46.dp))
+        Text(slot.title, style = if (asks) Type.bodyStrong else Type.body, color = if (asks) Ink.dim else Ink.muted)
+    }
+}
+
+@Composable
+private fun ClosedRow(slot: DaySlot) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = Space.s, horizontal = Space.s),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RowLead(6, Ink.surfaceHigh)
+        Text(time(slot), style = Type.timeSmall, color = Ink.faint, modifier = Modifier.width(46.dp))
+        Text(
+            slot.title,
+            style = Type.body,
+            color = Ink.faint,
+            textDecoration = TextDecoration.LineThrough
+        )
+    }
+}
+
+@Composable
+private fun DoneRow(slot: DaySlot, onUndo: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.chip))
+            .pressable(onUndo)
+            .padding(vertical = Space.s, horizontal = Space.s),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             Modifier
                 .size(14.dp)
                 .clip(CircleShape)
-                .background(Ink.surfaceHigh),
+                .background(Ink.accent.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center
         ) {
-            Text("✓", color = Ink.muted, fontSize = 9.sp)
+            Text("✓", style = Type.micro, color = Ink.accent)
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = slot.title,
-            color = Ink.muted.copy(alpha = 0.55f),
-            fontSize = 13.sp,
-            textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
-        )
+        Spacer(Modifier.width(Space.s))
+        DoneText(slot.title)
         Spacer(Modifier.weight(1f))
-        Text("done · ${time(slot)}", color = Ink.muted.copy(alpha = 0.55f), fontSize = 11.sp)
+        Text("${time(slot)}", style = Type.timeSmall, color = Ink.faint)
     }
 }
 
 @Composable
-private fun ClosedSlot(slot: DaySlot) {
+private fun Notice(text: String, warn: Boolean) {
     Row(
-        modifier = Modifier
+        Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(Radius.chip))
+            .background(if (warn) Ink.warn.copy(alpha = 0.10f) else Ink.surface)
+            .padding(Space.m)
     ) {
-        Text(time(slot), color = Ink.muted, fontSize = 12.sp, modifier = Modifier.width(64.dp))
-        Text(slot.title, color = Ink.muted, fontSize = 14.sp)
+        Text(text, style = Type.caption, color = if (warn) Ink.warn else Ink.muted)
     }
 }
 
+/**
+ * The dot at the start of a timeline row. It sits in a fixed 10dp cell so a marker's small
+ * dot and a slot's larger one both leave the time in the same column; without the cell the
+ * times drift by three pixels between row kinds and the list looks broken rather than calm.
+ */
 @Composable
-private fun OpenSlot(
-    slot: DaySlot,
-    now: java.time.LocalTime,
-    training: Session?,
-    onDone: (String) -> Unit,
-    onStartTraining: () -> Unit,
-    onOpenProtocol: (String) -> Unit
-) {
-    Card {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(time(slot), color = Ink.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-            // "now" only while the window is open; otherwise the card is what comes next.
-            Text(
-                text = if (!now.isBefore(slot.start) && !now.isAfter(slot.end)) "now" else "next",
-                color = Ink.muted,
-                fontSize = 11.sp
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        // The title opens what he actually says; the button is what you did.
-        Text(
-            text = slot.title,
-            color = Ink.text,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.clickable { onOpenProtocol(slot.protocolId) }
+private fun RowLead(dot: Int, color: androidx.compose.ui.graphics.Color) {
+    Box(Modifier.size(10.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .size(dot.dp)
+                .clip(CircleShape)
+                .background(color)
         )
-        if (slot.line.isNotBlank()) {
-            Spacer(Modifier.height(4.dp))
-            Text(slot.line, color = Ink.text, fontSize = 14.sp)
-        }
-        if (slot.why.isNotBlank()) {
-            Text(slot.why, color = Ink.muted, fontSize = 12.sp)
-        }
-        Spacer(Modifier.height(14.dp))
-        PrimaryButton(slot.doneLabel) { onDone(slot.protocolId) }
     }
+    Spacer(Modifier.width(Space.m))
+}
 
-    if (training != null) {
-        Spacer(Modifier.height(8.dp))
-        Card {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Training", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = training.title.ifBlank { "${training.blocks.size} exercises" } +
-                            " · ${training.minutes} min",
-                        color = Ink.muted,
-                        fontSize = 12.sp
-                    )
-                }
-                TextButton(onClick = onStartTraining) { Text("Start", color = Ink.accent) }
-            }
-        }
+/** How long until a slot, in the shortest form that is still true. */
+private fun inHowLong(fromMinute: Int, toMinute: Int): String {
+    val delta = toMinute - fromMinute
+    if (delta <= 0) return "now"
+    val hours = delta / 60
+    val minutes = delta % 60
+    return when {
+        hours == 0 -> "in ${minutes}m"
+        minutes == 0 -> "in ${hours}h"
+        else -> "in ${hours}h ${minutes}m"
     }
 }
 
-/** What he actually says, how strong the evidence is, and where it came from. */
+private fun clock(minute: Int): String {
+    val wrapped = ((minute % (24 * 60)) + 24 * 60) % (24 * 60)
+    return "%02d:%02d".format(wrapped / 60, wrapped % 60)
+}
+
+/**
+ * The sheet behind a card: what he says, how strong it is, and where it came from.
+ *
+ * Built to `protocols/CONTRACT.md` at .7. The contract's rules that shape this layout:
+ * his claim is always under his name and never as the app's own statement; the evidence
+ * summary is shown in full rather than truncated behind a tap; a paper's conflicts are
+ * shown with the paper, not buried at the end; and the library's own one-line count is
+ * shown as written and never recomputed in the client.
+ *
+ * Two blocks are missing because the model cannot carry them yet, not because the screen
+ * declined to draw them: `safety` (the data has it, core/Protocol.kt does not read it) and
+ * the per-number dose basis with the contract's labels (the data has neither yet). Both
+ * land here as blocks over fields, in this order: safety above the first control, dose
+ * rows under the evidence.
+ */
 @Composable
-fun ProtocolSheet(protocol: Protocol, version: String, onClose: () -> Unit) {
+fun ProtocolSheet(
+    protocol: Protocol,
+    version: String,
+    onClose: () -> Unit,
+    /** The library's generated count. Null until the data carries it; never invented here. */
+    doseSummary: String? = null,
+    /**
+     * The library's plain-words meaning for this entry's tier, from `evidence_scale`'s
+     * `what_it_means`. Passed in rather than paraphrased here, so a tier renamed in the
+     * data cannot keep printing an old description. Null until the parser carries it.
+     */
+    evidenceMeaning: String? = null
+) {
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .padding(horizontal = Space.xl)
     ) {
-        ScreenHeader(protocol.card?.title?.takeIf { it.isNotBlank() } ?: protocol.name, action = "Close", onAction = onClose)
-        Text(protocol.oneLiner, color = Ink.muted, fontSize = 13.sp)
-
-        Spacer(Modifier.height(16.dp))
-        SectionLabel("What he says")
-        Spacer(Modifier.height(6.dp))
-        Text("Huberman: “${protocol.hisClaim}”", color = Ink.text, fontSize = 14.sp)
-        if (protocol.claimTiers.isNotEmpty()) {
-            // Each part at its own strength. The line here used to say every part was
-            // "more weakly" said than the whole, which is false for the part that carries
-            // the entry's own tier: the direction is not a weaker claim than the entry.
-            Spacer(Modifier.height(10.dp))
-            Text("The claim in parts:", color = Ink.muted, fontSize = 12.sp)
-            protocol.claimTiers.forEach { tier ->
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "${plainTier(tier.tier)}: “${tier.claim}”",
-                    color = Ink.muted,
-                    fontSize = 13.sp
+        Spacer(Modifier.height(Space.m))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .pressable(onClose),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Filled.KeyboardArrowDown,
+                    contentDescription = "Close",
+                    tint = Ink.muted,
+                    modifier = Modifier.size(24.dp)
                 )
             }
+            Spacer(Modifier.width(Space.s))
+            Text(
+                protocol.category.uppercase(),
+                style = Type.section,
+                color = Ink.muted
+            )
         }
 
-        Spacer(Modifier.height(16.dp))
-        SectionLabel("How strong the evidence is")
-        Spacer(Modifier.height(6.dp))
-        Text(plainTier(protocol.evidence.tier), color = Ink.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(4.dp))
-        // One sentence, then the argument if he asks for it: a sheet nobody finishes
-        // is clutter with good citations.
-        Text(firstSentence(protocol.evidence.summary), color = Ink.text, fontSize = 13.sp)
-        if (protocol.evidence.summary.length > firstSentence(protocol.evidence.summary).length) {
-            var why by remember { mutableStateOf(false) }
-            TextButton(onClick = { why = !why }) {
-                Text(if (why) "Less" else "Why", color = Ink.muted, fontSize = 12.sp)
+        Spacer(Modifier.height(Space.s))
+        Text(
+            protocol.card?.title?.takeIf { it.isNotBlank() } ?: protocol.name,
+            style = Type.display,
+            color = Ink.text
+        )
+        Text(protocol.oneLiner, style = Type.body, color = Ink.dim)
+
+        // What he says, in his name. The contract is explicit that this is never the app's
+        // own statement, because several entries assert in his voice what the evidence
+        // summary walks back.
+        Spacer(Modifier.height(Space.xxl))
+        SectionLabel("What he says")
+        Spacer(Modifier.height(Space.s))
+        Text("“${protocol.hisClaim}”", style = Type.body, color = Ink.text)
+        Spacer(Modifier.height(Space.xs))
+        Text("Andrew Huberman", style = Type.micro, color = Ink.muted)
+
+        if (protocol.claimTiers.isNotEmpty()) {
+            Spacer(Modifier.height(Space.l))
+            Text("The claim in parts", style = Type.label, color = Ink.dim)
+            protocol.claimTiers.forEach { tier ->
+                Spacer(Modifier.height(Space.m))
+                Row {
+                    Box(
+                        Modifier
+                            .padding(top = 6.dp)
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(Ink.line)
+                    )
+                    Spacer(Modifier.width(Space.m))
+                    Column {
+                        Text(basisLabel(tier.tier), style = Type.micro, color = Ink.accent)
+                        Spacer(Modifier.height(2.dp))
+                        Text("“${tier.claim}”", style = Type.label, color = Ink.dim)
+                    }
+                }
             }
-            if (why) Text(protocol.evidence.summary, color = Ink.muted, fontSize = 12.sp)
         }
+
+        Spacer(Modifier.height(Space.xxl))
+        SectionLabel("How strong the evidence is")
+        Spacer(Modifier.height(Space.s))
+        Text(evidenceLabel(protocol.evidence.tier), style = Type.headline, color = Ink.accent)
+        if (evidenceMeaning != null) {
+            Spacer(Modifier.height(Space.xs))
+            Text(evidenceMeaning, style = Type.label, color = Ink.dim)
+        }
+        Spacer(Modifier.height(Space.xs))
+        // Full, not the first sentence behind a tap. The contract calls a truncated summary
+        // the app deciding the person cannot handle the whole paragraph.
+        Text(protocol.evidence.summary, style = Type.body, color = Ink.dim)
 
         protocol.evidence.papers.forEach { paper ->
-            Spacer(Modifier.height(10.dp))
-            Text("· ${paper.citation}", color = Ink.muted, fontSize = 12.sp)
-            paper.url?.let { url -> Text(url, color = Ink.muted, fontSize = 10.sp) }
+            Spacer(Modifier.height(Space.l))
+            Text(paper.citation, style = Type.caption, color = Ink.dim)
+            paper.url?.let { Text(it, style = Type.micro, color = Ink.faint) }
+            // Conflicts and authorship facts sit with the paper they belong to.
             protocol.evidence.disclosuresFor(paper.id).forEach { disclosure ->
-                Spacer(Modifier.height(4.dp))
-                Text(disclosure.text, color = Ink.warn, fontSize = 11.sp)
+                Spacer(Modifier.height(Space.s))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Radius.chip))
+                        .background(Ink.warn.copy(alpha = 0.10f))
+                        .padding(Space.m)
+                ) {
+                    Text(disclosure.text, style = Type.caption, color = Ink.warn)
+                }
             }
         }
 
         val source = protocol.evidence.source
         if (source != null) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Space.xxl))
             SectionLabel("Where it came from")
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = source.episode + if (source.timestamp.isNotBlank()) " · ${source.timestamp}" else "",
-                color = Ink.text,
-                fontSize = 13.sp
-            )
-            source.url?.let { Text(it, color = Ink.muted, fontSize = 10.sp) }
+            Spacer(Modifier.height(Space.s))
+            Text(source.episode, style = Type.body, color = Ink.text)
+            if (source.timestamp.isNotBlank()) {
+                Text(source.timestamp, style = Type.timeSmall, color = Ink.muted)
+            }
+            source.url?.let { Text(it, style = Type.micro, color = Ink.faint) }
         }
 
         protocol.deviationFromSource?.let { note ->
-            Spacer(Modifier.height(14.dp))
-            Card {
-                Text("Where this app differs from him", color = Ink.warn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(note, color = Ink.text, fontSize = 12.sp)
+            Spacer(Modifier.height(Space.xxl))
+            Card(emphasis = CardEmphasis.Quiet) {
+                Text("Where this app differs from him", style = Type.micro, color = Ink.warn)
+                Spacer(Modifier.height(Space.xs))
+                Text(note, style = Type.label, color = Ink.dim)
             }
         }
 
         protocol.ifMissed?.let { missed ->
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Space.xxl))
             SectionLabel("If it does not happen")
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(Space.s))
             Text(
                 text = when (missed.outcome) {
                     MissedOutcome.Nothing -> "Nothing to do. The next morning is the next day, not a debt."
                     MissedOutcome.Guidance -> missed.message
                     MissedOutcome.Substitute -> missed.message
                 },
-                color = Ink.text,
-                fontSize = 13.sp
+                style = Type.body,
+                color = Ink.dim
             )
-            missed.sourceNote?.let { Text(it, color = Ink.muted, fontSize = 11.sp) }
+            missed.sourceNote?.let { Text(it, style = Type.caption, color = Ink.muted) }
         }
 
         if (protocol.whatItIs.isNotBlank()) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(Space.xxl))
             SectionLabel("What it is")
-            Spacer(Modifier.height(6.dp))
-            Text(protocol.whatItIs, color = Ink.text, fontSize = 13.sp)
+            Spacer(Modifier.height(Space.s))
+            Text(protocol.whatItIs, style = Type.body, color = Ink.dim)
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Space.xxl))
+        Hairline()
+        Spacer(Modifier.height(Space.m))
+        // The library's honest headline, as build.py generates it. Not recomputed here and
+        // not behind a tap; absent until the data carries it.
+        if (doseSummary != null) {
+            Text(doseSummary, style = Type.caption, color = Ink.dim)
+            Spacer(Modifier.height(Space.m))
+        }
         Text(
-            text = "Not medical advice. Protocol library $version.",
-            color = Ink.muted,
-            fontSize = 10.sp
+            "Not medical advice. Protocol library $version.",
+            style = Type.micro,
+            color = Ink.faint
         )
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(Space.xxxl))
     }
 }
 
-/** The first sentence of a paragraph, which is the part a person actually reads. */
-private fun firstSentence(text: String): String {
-    val end = text.indexOf(". ")
-    return if (end <= 0) text else text.substring(0, end + 1)
-}
-
-private fun plainTier(tier: String): String = when (tier) {
+/** The evidence label, from the library's own scale. */
+private fun evidenceLabel(tier: String): String = when (tier) {
     "established" -> "Well established"
     "plausible" -> "Plausible"
     "thin" -> "Thin"
-    "opinion" -> "His opinion"
+    "opinion" -> "His practice, not evidence"
+    else -> tier
+}
+
+/**
+ * A label for a part of a claim. These are the evidence scale's words, not a grade, and
+ * the contract asks for the same wording everywhere so a part cannot sound stronger than
+ * the entry it sits in.
+ */
+private fun basisLabel(tier: String): String = when (tier) {
+    "established" -> "Well established"
+    "plausible" -> "Plausible"
+    "thin" -> "Thin"
+    "opinion" -> "His practice, not evidence"
     else -> tier
 }
 
