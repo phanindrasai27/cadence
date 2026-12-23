@@ -224,8 +224,13 @@ def m20_headline_stronger_than_every_part(f):
 
 
 def m32_subclaim_repeats_the_headline(f):
-    """A split that does not split: the sub-claim is the entry's own headline, at a lower tier."""
-    p = protocol(f["protocols"], "light.morning")
+    """A split that does not split: the sub-claim is the entry's own headline, at a lower tier.
+
+    food.window is the only entry the library still splits, so it is the only subject this case
+    can have: a case pointed at an entry that no longer carries a split mutates nothing and passes
+    for the wrong reason.
+    """
+    p = protocol(f["protocols"], "food.window")
     p["evidence"]["claim_tiers"][0]["claim"] = p["his_claim"]
 
 
