@@ -167,6 +167,17 @@ data class Protocol(
     val isReferenceOnly: Boolean get() = optionality == "reference_only" || !scheduled
 }
 
+/**
+ * What the library itself says an evidence tier means. The parser used to keep only the id
+ * and throw these away, so the sheet hardcoded its labels and had nothing to explain them
+ * with. The library's own words are the ones that reach the screen.
+ */
+data class EvidenceMeaning(
+    val label: String,
+    val definition: String,
+    val whatItMeans: String
+)
+
 data class ProtocolLibrary(
     val version: String,
     val schemaVersion: String,
@@ -174,6 +185,8 @@ data class ProtocolLibrary(
     val evidenceScale: List<String>,
     /** The generated line about the whole library. Shown as written, never recomputed. */
     val doseSummary: String = "",
+    /** Tier id to what the library says that tier means. Empty is allowed and means unknown. */
+    val evidenceMeanings: Map<String, EvidenceMeaning> = emptyMap(),
     /**
      * Unknown keys, missing required fields and the like. The schema closes every
      * object, so an unknown key is a load failure rather than something to ignore:
@@ -220,7 +233,13 @@ object Protocols {
     fun parse(text: String): ProtocolLibrary {
         val errors = mutableListOf<String>()
         val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject
-            ?: return ProtocolLibrary("", "", emptyList(), emptyList(), listOf("the library is not a JSON object"))
+            ?: return ProtocolLibrary(
+                version = "",
+                schemaVersion = "",
+                protocols = emptyList(),
+                evidenceScale = emptyList(),
+                errors = listOf("the library is not a JSON object")
+            )
         checkKeys(root, ROOT_KEYS, "library", errors)
         val protocols = (root["protocols"] as? JsonArray)
             ?.mapNotNull { element ->
@@ -245,6 +264,18 @@ object Protocols {
                 record(obj)
             }
             ?: emptyList()
+        val meanings = (root["evidence_scale"] as? JsonArray)
+            ?.mapNotNull { element ->
+                val entry = element as? JsonObject ?: return@mapNotNull null
+                val id = string(entry, "id") ?: string(entry, "tier") ?: return@mapNotNull null
+                id to EvidenceMeaning(
+                    label = string(entry, "label") ?: id,
+                    definition = string(entry, "definition") ?: "",
+                    whatItMeans = string(entry, "what_it_means") ?: ""
+                )
+            }
+            ?.toMap()
+            ?: emptyMap()
         val scale = (root["evidence_scale"] as? JsonArray)
             ?.mapNotNull { element ->
                 when (element) {
@@ -260,6 +291,7 @@ object Protocols {
             schemaVersion = string(root, "schema_version") ?: "",
             protocols = protocols,
             evidenceScale = scale,
+            evidenceMeanings = meanings,
             errors = errors
         )
     }
@@ -296,6 +328,7 @@ object Protocols {
                 )
             },
             deviationFromSource = deviation(o),
+            safety = strings(o, "safety"),
             scheduled = scheduled,
             card = (o["app"] as? JsonObject)?.let { card ->
                 AppCard(
@@ -414,6 +447,11 @@ object Protocols {
         if (values.size != 2) return null
         return values[0]..values[1]
     }
+
+    private fun strings(o: JsonObject, key: String): List<String> =
+        (o[key] as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { text -> text.isNotBlank() } }
+            ?: emptyList()
 
     private fun string(o: JsonObject, key: String): String? =
         (o[key] as? JsonPrimitive)?.takeIf { it.isString }?.content?.takeIf { it.isNotBlank() }

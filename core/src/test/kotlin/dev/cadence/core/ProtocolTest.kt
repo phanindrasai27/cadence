@@ -205,4 +205,20 @@ class ProtocolTest {
         assertTrue(library.byId("caffeine.cutoff")?.practice?.anchor == "sleep")
         assertTrue(library.byId("light.evening-dim")?.practice?.anchor == "sleep")
     }
+    @Test
+    fun `the library's own words for each evidence tier reach the model`() {
+        assertTrue(library.valid, "the shipped library reports errors: ${library.errors.take(3)}")
+        val meanings = library.evidenceMeanings
+        assertTrue(meanings.isNotEmpty(), "no evidence meanings were parsed")
+        // Every tier the protocols actually use must have words behind it.
+        val used = library.protocols.map { it.evidence.tier }.toSet()
+        val missing = used - meanings.keys
+        assertTrue(missing.isEmpty(), "tiers used by the library with no meaning parsed: $missing")
+        meanings.forEach { (id, meaning) ->
+            assertTrue(meaning.label.isNotBlank(), "$id has no label")
+            assertTrue(meaning.definition.isNotBlank(), "$id has no definition")
+            assertTrue(meaning.whatItMeans.isNotBlank(), "$id has no plain-words meaning")
+        }
+    }
+
 }
