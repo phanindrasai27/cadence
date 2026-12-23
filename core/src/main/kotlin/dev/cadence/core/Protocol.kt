@@ -221,27 +221,27 @@ object Protocols {
 
     // The schema closes every object (additionalProperties: false), so these sets are
     // the contract: a key that is not here is a load error, not something to ignore.
-    private val ROOT_KEYS = setOf(
+    internal val ROOT_KEYS = setOf(
         "schema_version", "library_version", "generated", "title", "subject", "counts", "read_me",
         "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded", "app_rules",
         "dose_summary", "condition_vocabulary"
     )
-    private val PROTOCOL_KEYS = setOf(
+    internal val PROTOCOL_KEYS = setOf(
         "id", "name", "category", "optionality", "one_liner", "what_it_is", "his_claim", "mechanism",
         "practice", "variants", "evidence", "sources", "safety", "if_missed", "app", "tags", "conflicts",
         "conflict_note", "deviation_from_source", "contraindications"
     )
-    private val APP_KEYS = setOf("title", "line", "why", "done")
-    private val PRACTICE_KEYS = setOf(
+    internal val APP_KEYS = setOf("title", "line", "why", "done")
+    internal val PRACTICE_KEYS = setOf(
         "anchor", "window_min", "duration_min", "duration_by_condition", "frequency", "details",
         "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis", "effect_size_note",
         "per_week"
     )
-    private val EVIDENCE_KEYS = setOf("tier", "summary", "papers", "disclosures", "claim_tiers")
+    internal val EVIDENCE_KEYS = setOf("tier", "summary", "papers", "disclosures", "claim_tiers")
     // The library moved a paper's identifier from "id" to "key" in schema 1.0.0; both are
     // accepted so one app reads either library.
-    private val PAPER_KEYS = setOf("id", "key", "citation", "note", "url", "doi", "requires_disclosure")
-    private val DISCLOSURE_KEYS = setOf("paper_id", "key", "covers", "text")
+    internal val PAPER_KEYS = setOf("id", "key", "citation", "note", "url", "doi", "requires_disclosure")
+    internal val DISCLOSURE_KEYS = setOf("paper_id", "key", "covers", "text")
 
     /**
      * What a disclosure is allowed to say it covers. Closed, so a caveat cannot invent a
@@ -254,8 +254,8 @@ object Protocols {
         "industry_funding", "author_overlap", "retrospective_registration", "methods_disputed",
         "published_reply"
     )
-    private val SOURCE_KEYS = setOf("kind", "title", "date", "url", "timestamps", "key")
-    private val IF_MISSED_KEYS = setOf("action", "message", "source_note")
+    internal val SOURCE_KEYS = setOf("kind", "title", "date", "url", "timestamps", "key")
+    internal val IF_MISSED_KEYS = setOf("action", "message", "source_note")
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
