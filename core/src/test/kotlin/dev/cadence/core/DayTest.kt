@@ -690,4 +690,37 @@ class DayTest {
         }
     }
 
+    @Test
+    fun `the day is over at the bedtime, whatever a window says`() {
+        val before = DayPlanner.assemble(library, officeDay.copy(bed = LocalTime.of(23, 0), now = LocalTime.of(21, 30)))
+        assertTrue(before.current != null, "nothing is open at 21:30 on a 23:00 bed")
+        val after = DayPlanner.assemble(library, officeDay.copy(bed = LocalTime.of(23, 0), now = LocalTime.of(23, 15)))
+        assertTrue(
+            after.current == null,
+            "at 23:15 on a 23:00 bedtime the open card is ${after.current?.protocolId} " +
+                "at ${after.current?.start}, which is past the bedtime"
+        )
+        assertEquals(after.absolute(LocalTime.of(23, 0)), after.bedMinute, "the day does not carry its bedtime")
+    }
+
+    @Test
+    fun `assembleToday is the app's own two passes, in one call`() {
+        val at = LocalTime.of(15, 0)
+        val shown = setOf("light.morning", "focus.block", "rest.nsdr")
+        val inputs = officeDay.copy(now = at, shown = shown, done = emptySet())
+
+        val byHand = run {
+            val provisional = DayPlanner.assemble(library, inputs)
+            DayPlanner.assemble(
+                library,
+                inputs.copy(missedShown = DayPlanner.missedShownSlots(provisional, at, shown))
+            )
+        }
+        val inOne = DayPlanner.assembleToday(library, inputs)
+
+        assertEquals(byHand.slots.map { it.protocolId }, inOne.slots.map { it.protocolId })
+        assertEquals(byHand.minimal, inOne.minimal)
+        assertTrue(inOne.minimal, "three shown and none done did not collapse the day")
+    }
+
 }
