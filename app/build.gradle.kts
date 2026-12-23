@@ -67,6 +67,15 @@ android {
         }
     }
 
+    // ScreenshotTest renders the shipped library, and it reads ../protocols/protocols.json for
+    // itself. Declared here for the same reason as in :core: an undeclared input means a green
+    // suite about a library that changed underneath it.
+    tasks.withType<Test>().configureEach {
+        inputs.file(rootProject.file("protocols/protocols.json"))
+            .withPropertyName("protocolLibrary")
+            .withPathSensitivity(PathSensitivity.RELATIVE)
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

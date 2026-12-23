@@ -17,6 +17,13 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    // Every test in this module that builds a day reads ../protocols/protocols.json at runtime,
+    // and Gradle cannot see a file a test opens for itself. Without this the task stays up to
+    // date when the library changes, and the suite reports on the file it last read: a green
+    // result about a library that no longer exists.
+    inputs.file(rootProject.file("protocols/protocols.json"))
+        .withPropertyName("protocolLibrary")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
     // The start-path budget test reads the assets the app actually ships, so it needs
     // the repo, not a copy.
     systemProperty("cadence.repoRoot", rootProject.projectDir.absolutePath)
