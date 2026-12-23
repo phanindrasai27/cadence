@@ -93,16 +93,19 @@ fun PlanEditorScreen(
         Spacer(Modifier.height(10.dp))
 
         val used = store.selectedPlanId == current.id
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Use on Today", color = Ink.text, fontSize = 15.sp)
-                Text(
-                    "Use this plan on Today. The day that matches today's weekday is what you see.",
-                    color = Ink.muted,
-                    fontSize = 11.sp
-                )
-            }
-            Choice(if (used) "On" else "Off", used) {
+        // The flag gets its own line. Beside the explanation it had to either clip or
+        // shrink the sentence, and a control that overflows the screen reads as broken
+        // whatever it does.
+        Column {
+            Text("Use on Today", color = Ink.text, style = Type.body)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "The day that matches today's weekday is what you see on Today.",
+                color = Ink.muted,
+                style = Type.micro
+            )
+            Spacer(Modifier.height(Space.s))
+            Flag(if (used) "Used on Today" else "Not used on Today", used) {
                 store.selectedPlanId = if (used) null else current.id
                 onChanged()
             }
@@ -120,10 +123,10 @@ fun PlanEditorScreen(
         current.days.forEachIndexed { dayIndex, day ->
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(day.label, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(day.label, color = Ink.text, style = Type.bodyStrong)
                     Spacer(Modifier.weight(1f))
                     TextButton(onClick = { save(CustomPlans.removeDay(current, dayIndex)) }) {
-                        Text("remove", color = Ink.muted, fontSize = 12.sp)
+                        Text("remove", color = Ink.muted, style = Type.caption)
                     }
                 }
                 Spacer(Modifier.height(4.dp))
@@ -152,12 +155,12 @@ fun PlanEditorScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(Modifier.weight(1f)) {
-                                Text(item.name, color = Ink.text, fontSize = 14.sp)
-                                Text(item.prescription, color = Ink.muted, fontSize = 11.sp)
+                                Text(item.name, color = Ink.text, style = Type.body)
+                                Text(item.prescription, color = Ink.muted, style = Type.micro)
                             }
                             TextButton(onClick = {
                                 editing = if (open) null else (dayIndex to itemIndex)
-                            }) { Text(if (open) "close" else "edit", color = Ink.accent, fontSize = 12.sp) }
+                            }) { Text(if (open) "close" else "edit", color = Ink.accent, style = Type.caption) }
                         }
                         if (open) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,7 +193,7 @@ fun PlanEditorScreen(
                             TextButton(onClick = {
                                 save(CustomPlans.removeItem(current, dayIndex, itemIndex))
                                 editing = null
-                            }) { Text("Remove exercise", color = Ink.warn, fontSize = 12.sp) }
+                            }) { Text("Remove exercise", color = Ink.warn, style = Type.caption) }
                         }
                     }
                 }
@@ -217,7 +220,7 @@ private fun NumberStepper(label: String, value: Int, onChange: (Int) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { onChange(value - 1) }) { Text("−", color = Ink.text, fontSize = 16.sp) }
             Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) {
-                Text("$value", color = Ink.text, fontSize = 14.sp)
+                Text("$value", color = Ink.text, style = Type.body)
             }
             TextButton(onClick = { onChange(value + 1) }) { Text("+", color = Ink.text, fontSize = 16.sp) }
         }

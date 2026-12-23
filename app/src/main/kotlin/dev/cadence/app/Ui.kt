@@ -74,10 +74,15 @@ fun SectionLabel(
     modifier: Modifier = Modifier,
     action: (@Composable () -> Unit)? = null
 ) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // Only fills the width when it has something to push to the right. A label that always
+    // claims the full width cannot be used inside a row, which is how "Add day" ended up
+    // laid out past the edge of the screen.
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(text.uppercase(), style = Type.section, color = Ink.muted)
-        Spacer(Modifier.weight(1f))
-        action?.invoke()
+        if (action != null) {
+            Spacer(Modifier.weight(1f))
+            action()
+        }
     }
 }
 

@@ -56,13 +56,13 @@ fun PlansScreen(
             val program = Programs.byId(active.programId)
             Spacer(Modifier.height(12.dp))
             Card {
-                Text("RUNNING NOW", color = Ink.accent, fontSize = 11.sp, letterSpacing = 1.5.sp)
+                Text("RUNNING NOW", color = Ink.accent, style = Type.section)
                 Spacer(Modifier.height(4.dp))
-                Text(program?.name ?: active.programId, color = Ink.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(program?.name ?: active.programId, color = Ink.text, style = Type.title)
                 Text(
                     "Day ${active.sessionsDone + 1} · started ${active.startedOn}",
                     color = Ink.muted,
-                    fontSize = 13.sp
+                    style = Type.label
                 )
             }
         }
@@ -88,7 +88,7 @@ fun PlansScreen(
             Text(
                 "Build a day, pick the exercises, set the sets and the rest, and it is on your Today screen on the day you chose.",
                 color = Ink.muted,
-                fontSize = 13.sp
+                style = Type.label
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -96,15 +96,15 @@ fun PlansScreen(
                     Card(onClick = { onEditPlan(plan.id) }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(plan.name, color = Ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                                Text(plan.name, color = Ink.text, style = Type.bodyStrong)
                                 Text(
                                     "${plan.days.size} days · ${plan.totalItems} exercises" +
                                         if (store.selectedPlanId == plan.id) " · used on Today" else "",
                                     color = Ink.muted,
-                                    fontSize = 12.sp
+                                    style = Type.caption
                                 )
                             }
-                            Text("edit", color = Ink.accent, fontSize = 13.sp)
+                            Text("edit", color = Ink.accent, style = Type.label)
                         }
                     }
                 }
@@ -119,13 +119,13 @@ private fun ProgramRow(program: Program, onClick: () -> Unit) {
     Card(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(program.name, color = Ink.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                Text(program.subtitle, color = Ink.muted, fontSize = 12.sp)
+                Text(program.name, color = Ink.text, style = Type.bodyStrong)
+                Text(program.subtitle, color = Ink.muted, style = Type.caption)
                 Spacer(Modifier.height(4.dp))
                 Text(
                     program.description,
                     color = Ink.muted,
-                    fontSize = 12.sp,
+                    style = Type.caption,
                     maxLines = 2,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                 )
@@ -162,21 +162,21 @@ fun ProgramDetailScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        ScreenHeader(program.name, action = "Back", onAction = onBack)
-        Text(program.subtitle, color = Ink.muted, fontSize = 13.sp)
+        ScreenHeader(program.name, onBack = onBack)
+        Text(program.subtitle, color = Ink.muted, style = Type.label)
         Spacer(Modifier.height(12.dp))
-        Text(program.description, color = Ink.text, fontSize = 14.sp)
+        Text(program.description, color = Ink.text, style = Type.body)
         Spacer(Modifier.height(12.dp))
         Card {
             SectionLabel("How it gets harder")
             Spacer(Modifier.height(4.dp))
-            Text(program.progression, color = Ink.text, fontSize = 13.sp)
+            Text(program.progression, color = Ink.text, style = Type.label)
             Spacer(Modifier.height(8.dp))
             Text(
                 "Level ${program.level.name.lowercase()} · " +
                     "kit ${program.equipment.joinToString(", ")}",
                 color = Ink.muted,
-                fontSize = 11.sp
+                style = Type.micro
             )
         }
 
@@ -197,22 +197,22 @@ fun ProgramDetailScreen(
             }
             Card {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(day.label, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text(day.label, color = Ink.text, style = Type.bodyStrong)
                     Spacer(Modifier.weight(1f))
-                    Text("${resolved.session.minutes} min", color = Ink.muted, fontSize = 12.sp)
+                    Text("${resolved.session.minutes} min", color = Ink.muted, style = Type.caption)
                 }
                 Spacer(Modifier.height(6.dp))
                 resolved.session.blocks.forEach { block ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                        Text(block.exercise.name, color = Ink.muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text(block.prescription, color = Ink.muted, fontSize = 12.sp)
+                        Text(block.exercise.name, color = Ink.muted, style = Type.label, modifier = Modifier.weight(1f))
+                        Text(readable(block.prescription), color = Ink.muted, style = Type.caption)
                     }
                 }
                 if (resolved.unresolved.isNotEmpty()) {
                     Text(
                         "Not in your library: " + resolved.unresolved.joinToString(", ") { it.role },
                         color = Ink.warn,
-                        fontSize = 11.sp
+                        style = Type.micro
                     )
                 }
             }
@@ -222,7 +222,7 @@ fun ProgramDetailScreen(
         Spacer(Modifier.height(12.dp))
         if (running) {
             Card {
-                Text("This is the program you are running.", color = Ink.accent, fontSize = 13.sp)
+                Text("This is the program you are running.", color = Ink.accent, style = Type.label)
                 Spacer(Modifier.height(8.dp))
                 SecondaryButton("Stop this program") { onLeave() }
             }
@@ -230,7 +230,7 @@ fun ProgramDetailScreen(
             Text(
                 "Train on " + weekdays.joinToString(", ") { weekdayName(it) } + ".",
                 color = Ink.muted,
-                fontSize = 12.sp
+                style = Type.caption
             )
             Spacer(Modifier.height(10.dp))
             PrimaryButton("Start this program") { onStart(program, weekdays) }
@@ -241,3 +241,13 @@ fun ProgramDetailScreen(
 
 internal fun weekdayName(index: Int): String =
     listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday").getOrElse(index) { "?" }
+
+/**
+ * "1 × 300s" is a prescription in the units the resolver works in, not the units a person
+ * thinks in. Whole minutes become minutes; anything else keeps its seconds.
+ */
+private fun readable(prescription: String): String =
+    Regex("(\\d+)s\\b").replace(prescription) { match ->
+        val seconds = match.groupValues[1].toIntOrNull() ?: return@replace match.value
+        if (seconds >= 60 && seconds % 60 == 0) "${seconds / 60} min" else "${seconds}s"
+    }
