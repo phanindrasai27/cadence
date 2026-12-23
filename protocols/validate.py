@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Validate the setlist protocol library.
 
-Checks structure, the evidence scale, provenance (paper ids, the papers lock,
-disclosures), if_missed, claim tiers, the day template's references, the schema's
-enums and the id lock. Exit code 1 on any failure. Run from the directory holding
-protocols.json:
+Checks structure, the evidence scale, provenance (paper keys, the papers lock,
+disclosures), dose grading, if_missed, claim tiers, the day template's references,
+the data against the schema, and the id lock. Exit code 1 on any failure. Run from
+the directory holding protocols.json:
 
     python3 validate.py
 
@@ -14,25 +14,46 @@ Provenance is the point of this file. A citation is prose and can be reworded
 without anyone noticing what was dropped, so nothing is checked by matching
 citation text. Instead:
 
-  * papers carry stable ids;
+  * papers carry stable keys;
   * papers.lock.json holds the independent record of which topics each paper
     must disclose, so the requirement cannot be deleted along with the record
     it governs;
-  * a disclosure names its paper_id, lists the topics it covers, and has to say
+  * a disclosure names its paper key, lists the topics it covers, and has to say
     something that names each topic in words.
 
 Rewording a citation, moving a disclosure to another paper, emptying a paper's
 requires_disclosure, or dropping a disclosure therefore fails here instead of
 passing quietly.
 
-Every closed vocabulary in this file is compared against the schema, so the two
-cannot drift: optionality, evidence tier, claim tier, anchor, day slot role,
-source kind, and the if_missed action and keys.
+Dose grading is the other half. Every number the app states about how much, how
+long or how often carries a basis, and a basis of tested or within_tested_range
+has to resolve to a source or a paper and to say who opened what. A window that
+is the app's construction rather than a tested dose says so. dose_summary is a
+copy of those counts written by build.py, and the numbers in its sentence are
+checked against the data rather than trusted.
+
+Two layers keep the schema honest. schema_check.py checks the schema document
+itself, then the data against every keyword in it, so a field the app does not
+know about cannot ride along at any level. The vocabularies this file relies on
+are then compared against the schema's own enums, so the two cannot drift:
+optionality, evidence tier, claim tier, anchor, day slot role, source kind,
+disclosure topics, contraindication action and the if_missed keys.
+
+What this cannot do: it proves the library is well formed, and nothing more. It
+cannot tell whether a tier is right for its summary, whether a line of advice is
+good, or whether a paper supports the claim attached to it. Those stay human. A
+green run means the data obeys its own declarations, not that the declarations
+are right.
 """
 import json
 import os
 import re
 import sys
+
+try:
+    import schema_check
+except ImportError:  # fail closed rather than skipping the schema half of the contract
+    schema_check = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.join(HERE, "protocols.json")
@@ -60,37 +81,35 @@ SCHEDULING_KEYS = {
     "scheduled", "reschedule", "prompt_today", "prompt", "at_min",
     "window_min", "anchor", "when", "repeats", "queue", "place_in_day",
 }
-IF_MISSED_ACTIONS = {
-    "none",
-    "guidance_only",
-    "offer_afternoon_light_early",
-    "dim_earlier",
-    "no_compensatory_sleep_in",
-    "offer_shorter",
-    "protect_bedtime",
-    "nsdr_if_waking",
-    "offer_short_version",
-    "fold_into_commute",
-    "double_up_later_in_week",
-    "offer_short_block",
-    "offer_two_minutes",
-}
-SCHEDULING_ACTIONS = {
-    "schedule", "reschedule", "prompt_today", "prompt", "place_in_day",
-    "add_to_day", "notify_at", "queue",
-}
+# The action vocabulary is descriptive and grows with the library, so it is not an
+# enum: an enum here would have to be edited every time a protocol gains a
+# sentence, and the schema carries no such list. What has to hold is narrower and
+# does not rot: no action may name a scheduling verb.
+SCHEDULING_PREFIXES = (
+    "schedule", "reschedule", "prompt", "place_", "notify", "queue", "add_to_day",
+)
 
-ALLOWED_DISCLOSURE_KEYS = {"paper_id", "covers", "text"}
+# Dose grading. A basis says how a number was arrived at; the two that point at
+# evidence have to point at something a reader can open.
+BASIS_ALLOWED = {"tested", "within_tested_range", "his_heuristic", "app_default"}
+EVIDENCE_BASES = {"tested", "within_tested_range"}
+VERIFIED_VALUES = {"abstract_read", "methods_read", "as_described"}
+DOSE_FIELDS = {"duration_min", "duration_by_condition", "window_min", "per_week_minutes"}
+
+ALLOWED_DISCLOSURE_KEYS = {"key", "covers", "text"}
 # A disclosure has to name the topic it claims to discharge, in words. The
 # tokens are keys, not prose, so each one carries the words that count as
 # naming it. A topic with no wording rule is an error, which keeps this
 # vocabulary closed.
 DISCLOSURE_WORDS = {
-    "industry_funding": ("industry", "competing interest", "funded by", "funding"),
-    "author_overlap": ("author", "lab ran it", "same lab"),
-    "retrospective_registration": ("regist",),
-    "methods_disputed": ("method", "challeng", "disput", "criticis", "criticiz"),
-    "published_reply": ("repl", "respond", "answer"),
+    "authorship": ("author", "lab ran it", "same lab", "wrote it"),
+    "funding": ("industry", "funding", "funded by", "competing interest"),
+    "sample": ("sample", "participants", "recruited", "n="),
+    "design": ("design", "method", "challeng", "disput", "criticis", "criticiz"),
+    "registration": ("regist",),
+    "peer_review": (
+        "peer review", "peer-review", "reply", "repl", "respond", "answer", "correspondence",
+    ),
 }
 MIN_DISCLOSURE_CHARS = 40
 
@@ -100,6 +119,10 @@ PAPER_ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 TOPIC = re.compile(r"^[a-z][a-z0-9_]*$")
 DOI = re.compile(r"^10\.[0-9]{4,9}/\S+$")
 TIMESTAMP = re.compile(r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$")
+# The lock row's identifier is `id`; the paper in the library carries `key`. They
+# hold the same value and are named differently on purpose: the lock is a record
+# of what a key means, so the record's own field is its identity.
+LOCK_KEYS = {"id", "citation", "url", "doi", "requires", "used_by"}
 
 errors = []
 warnings = []
@@ -127,34 +150,34 @@ def check_paper(pid, pap, established):
     if not isinstance(pap, dict):
         err(f"{pid}: paper entry is {type(pap).__name__}, expected an object")
         return None
-    paper_id = pap.get("id")
-    if not paper_id:
-        err(f"{pid}: paper has no id, so no disclosure can name it: {text(pap.get('citation'))[:60]!r}")
-    elif not PAPER_ID.match(paper_id):
-        err(f"{pid}: paper id {paper_id!r} must be lower-case letters, digits and hyphens")
+    paper_key = pap.get("key")
+    if not paper_key:
+        err(f"{pid}: paper has no key, so no disclosure can name it: {text(pap.get('citation'))[:60]!r}")
+    elif not PAPER_ID.match(paper_key):
+        err(f"{pid}: paper key {paper_key!r} must be lower-case letters, digits and hyphens")
     if not text(pap.get("citation")):
-        err(f"{pid}: paper {paper_id or '<no id>'} has an empty citation")
+        err(f"{pid}: paper {paper_key or '<no key>'} has an empty citation")
     url, doi = text(pap.get("url")), text(pap.get("doi"))
     if url and not url.startswith(("http://", "https://")):
-        err(f"{pid}: paper {paper_id or '<no id>'} has a url that is not http(s): {url!r}")
+        err(f"{pid}: paper {paper_key or '<no key>'} has a url that is not http(s): {url!r}")
     if doi and not DOI.match(doi):
-        err(f"{pid}: paper {paper_id or '<no id>'} has a malformed DOI: {doi!r}")
+        err(f"{pid}: paper {paper_key or '<no key>'} has a malformed DOI: {doi!r}")
     if established and not (url or doi):
         err(
-            f"{pid}: established paper {paper_id or '<no id>'} needs a url or a DOI; "
+            f"{pid}: established paper {paper_key or '<no key>'} needs a url or a DOI; "
             "a citation alone cannot be checked by a reader"
         )
     topics = pap.get("requires_disclosure") or []
     if not isinstance(topics, list):
-        err(f"{pid}: paper {paper_id or '<no id>'} requires_disclosure must be a list of topics")
+        err(f"{pid}: paper {paper_key or '<no key>'} requires_disclosure must be a list of topics")
         topics = []
     for topic in topics:
         if not isinstance(topic, str) or not TOPIC.match(topic):
-            err(f"{pid}: paper {paper_id or '<no id>'} disclosure topic {topic!r} must be a lower-case token")
-    return paper_id
+            err(f"{pid}: paper {paper_key or '<no key>'} disclosure topic {topic!r} must be a lower-case token")
+    return paper_key
 
 
-def check_disclosures(pid, ev, paper_ids, declared):
+def check_disclosures(pid, ev, paper_keys, declared):
     """Every disclosure names a cited paper, covers a declared topic, and says something that names it."""
     disc = ev.get("disclosures") or []
     if not isinstance(disc, list):
@@ -165,7 +188,7 @@ def check_disclosures(pid, ev, paper_ids, declared):
         if isinstance(d, str):
             err(
                 f"{pid}: disclosure is a bare string ({d[:50]!r}); it must be an object with a "
-                "paper_id, or nothing ties it to a source and it can drift to any entry"
+                "key, or nothing ties it to a source and it can drift to any entry"
             )
             continue
         if not isinstance(d, dict):
@@ -173,10 +196,10 @@ def check_disclosures(pid, ev, paper_ids, declared):
             continue
         for key in sorted(set(d) - ALLOWED_DISCLOSURE_KEYS):
             err(f"{pid}: disclosure has unknown key {key!r}; allowed keys are {sorted(ALLOWED_DISCLOSURE_KEYS)}")
-        did = d.get("paper_id")
+        did = d.get("key")
         if not did:
-            err(f"{pid}: disclosure has no paper_id: {text(d.get('text'))[:50]!r}")
-        elif did not in paper_ids:
+            err(f"{pid}: disclosure has no key: {text(d.get('text'))[:50]!r}")
+        elif did not in paper_keys:
             err(f"{pid}: disclosure names paper {did!r}, which this entry does not cite")
         covers = d.get("covers")
         if not isinstance(covers, list) or not covers:
@@ -188,7 +211,7 @@ def check_disclosures(pid, ev, paper_ids, declared):
                 err(f"{pid}: disclosure topic {topic!r} must be a lower-case token")
                 continue
             topics.append(topic)
-            if did in paper_ids and topic not in declared.get(did, set()):
+            if did in paper_keys and topic not in declared.get(did, set()):
                 err(
                     f"{pid}: disclosure for {did!r} covers {topic!r}, which that paper does not "
                     "declare in requires_disclosure; the paper record and papers.lock.json are the "
@@ -212,11 +235,11 @@ def check_disclosures(pid, ev, paper_ids, declared):
                     f"expected one of {list(words)} in the text"
                 )
     # Every declared topic must be covered by a disclosure naming that paper.
-    for paper_id, topics in declared.items():
+    for paper_key, topics in declared.items():
         for topic in sorted(topics):
-            if (paper_id, topic) not in covered:
+            if (paper_key, topic) not in covered:
                 err(
-                    f"{pid}: paper {paper_id!r} requires a disclosure covering {topic!r}, and no "
+                    f"{pid}: paper {paper_key!r} requires a disclosure covering {topic!r}, and no "
                     "disclosure naming it covers that topic"
                 )
 
@@ -239,6 +262,21 @@ def check_papers_lock(lib, cited):
         if not isinstance(entry, dict):
             err("papers.lock.json: every entry must be an object")
             continue
+        if "key" in entry and "id" not in entry:
+            # The lock row's identifier is `id`; `key` is the pre-merge name and is
+            # named here rather than accepted, because a reader that takes either
+            # shape forever is how a field name never settles. Checked before the
+            # closed-set loop so a row reports one thing, not two.
+            err(
+                f"papers.lock.json: row {entry.get('key')!r} uses `key`; lock rows carry `id`. "
+                "Rename it in the same commit that changes the reader"
+            )
+            continue
+        for extra in sorted(set(entry) - LOCK_KEYS):
+            err(
+                f"papers.lock.json: entry carries unknown key {extra!r}; allowed keys are "
+                f"{sorted(LOCK_KEYS)}"
+            )
         paper_id = entry.get("id")
         if not isinstance(paper_id, str) or not PAPER_ID.match(paper_id):
             err(f"papers.lock.json: bad or missing id {paper_id!r}")
@@ -246,7 +284,21 @@ def check_papers_lock(lib, cited):
         if paper_id in locked:
             err(f"papers.lock.json: duplicate id {paper_id!r}")
         topics = entry.get("requires")
-        if not isinstance(topics, list):
+        if topics is None and "requires" in entry:
+            # A lock that distinguishes unknown from empty is better than one that
+            # collapses them, so null is refused by name rather than read as [].
+            err(
+                f"papers.lock.json: {paper_id} has requires: null; null is not an empty list, "
+                "write [] for a paper that needs no disclosure"
+            )
+            topics = []
+        elif "requires" not in entry:
+            err(
+                f"papers.lock.json: {paper_id} has no requires field; every paper writes one, "
+                "and [] when it needs no disclosure"
+            )
+            topics = []
+        elif not isinstance(topics, list):
             err(f"papers.lock.json: {paper_id} needs a requires list, even an empty one")
             topics = []
         for topic in topics:
@@ -278,9 +330,9 @@ def check_papers_lock(lib, cited):
             "topics it must declare"
         )
 
-    for p in lib["protocols"]:
-        for pap in p["evidence"].get("papers", []):
-            paper_id = pap.get("id") if isinstance(pap, dict) else None
+    for p in lib.get("protocols", []):
+        for pap in (p.get("evidence") or {}).get("papers", []):
+            paper_id = pap.get("key") if isinstance(pap, dict) else None
             if not paper_id or paper_id not in locked:
                 continue
             pinned = locked[paper_id]
@@ -372,10 +424,14 @@ def check_if_missed(pid, p):
                 f"{sorted(ALLOWED_IF_MISSED_KEYS)}"
             )
     action = im.get("action")
-    if action not in IF_MISSED_ACTIONS:
-        err(f"{pid}: if_missed.action {action!r} is not in the closed set {sorted(IF_MISSED_ACTIONS)}")
-    if action in SCHEDULING_ACTIONS:
-        err(f"{pid}: if_missed.action {action!r} schedules a protocol; if_missed may only offer a substitute")
+    if not isinstance(action, str) or not action.strip():
+        err(f"{pid}: if_missed.action is {action!r}; it must name what to offer instead, or 'none'")
+        action = ""
+    elif action.strip().lower().startswith(SCHEDULING_PREFIXES):
+        err(
+            f"{pid}: if_missed.action {action!r} names a scheduling verb; if_missed may offer a "
+            "substitute or nothing, never place a protocol in the day"
+        )
     message = im.get("message")
     if not isinstance(message, str):
         err(f"{pid}: if_missed.message must be a string")
@@ -385,7 +441,7 @@ def check_if_missed(pid, p):
             f"{pid}: if_missed.action is 'none' but it carries a message; 'none' means there is "
             "nothing to say, so use 'guidance_only' if the app should show a line"
         )
-    if action in IF_MISSED_ACTIONS and action != "none" and not message.strip():
+    if action and action != "none" and not message.strip():
         err(f"{pid}: if_missed.action {action!r} needs a message; every action except 'none' shows a line")
     if p.get("optionality") == "reference_only":
         if action != "none":
@@ -397,6 +453,30 @@ def check_if_missed(pid, p):
             err(f"{pid}: reference_only must keep if_missed.message empty; there is nothing to have missed")
 
 
+def dose_entries(practice):
+    """Every graded number in a practice, in one place.
+
+    Two shapes hold a grade: the field-keyed map under practice.dose_basis, and a
+    condition row under practice.duration_by_condition that carries its own
+    dose_basis. A condition row whose duration_min is [0, 0] says "no change for
+    this condition" and is not a number, which is the same exclusion the library's
+    own count makes.
+    """
+    for field, grade in (practice.get("dose_basis") or {}).items():
+        # A [0, 0] duration is not a duration, so a grade filed under it is not a
+        # number. This is a guard on the count rather than a rule with its own case:
+        # a duration_min grade on a [0, 0] pair already fails the per-protocol rule
+        # "grades duration_min but carries no duration", which runs first.
+        if field == "duration_min" and practice.get("duration_min") == [0, 0]:
+            continue
+        yield field, grade
+    for row in practice.get("duration_by_condition") or []:
+        grade = row.get("dose_basis")
+        if not grade:
+            continue
+        yield f"duration_by_condition[{row.get('condition', '?')}]", grade
+
+
 def schema_at(schema, path):
     node = schema
     for key in path:
@@ -406,45 +486,12 @@ def schema_at(schema, path):
     return node
 
 
-def resolve_ref(schema, node):
-    """Follow a local $ref so the walker sees the real object."""
-    for _ in range(5):
-        if not (isinstance(node, dict) and isinstance(node.get("$ref"), str)):
-            return node
-        ref = node["$ref"]
-        if not ref.startswith("#/"):
-            return node
-        target = schema
-        for part in ref[2:].split("/"):
-            target = target.get(part) if isinstance(target, dict) else None
-        if target is None:
-            return node
-        node = target
-    return node
-
-
-def walk_closed(schema, node, data, where):
-    """Refuse a key the schema does not declare, wherever the schema closes an object."""
-    node = resolve_ref(schema, node)
-    if isinstance(data, dict) and isinstance(node, dict):
-        props = node.get("properties") or {}
-        if node.get("additionalProperties") is False:
-            for key in sorted(set(data) - set(props)):
-                err(f"{where}: unknown key {key!r}; this object is closed to {sorted(props)}")
-        for key, value in data.items():
-            if key in props:
-                walk_closed(schema, props[key], value, f"{where}.{key}")
-    elif isinstance(data, list) and isinstance(node, dict):
-        items = node.get("items")
-        if isinstance(items, dict):
-            for index, item in enumerate(data):
-                walk_closed(schema, items, item, f"{where}[{index}]")
-
-
 # Every object that carries content is closed, and this list is the independent
-# record of that: reopening one in the schema fails here. The walker above then
-# checks the data against the schema's own property lists, so a field the app
-# does not know about cannot ride along unseen at any level.
+# record of that: reopening one in the schema fails here. schema_check.py then
+# walks the data against the schema's own property lists, so a field the app does
+# not know about cannot ride along unseen at any level. This list is kept because
+# it is the record a reviewer reads, not because the checker needs it: the checker
+# reads the schema.
 CLOSED_OBJECTS = [
     ("the library", ()),
     ("protocol", ("definitions", "protocol")),
@@ -479,8 +526,22 @@ def check_schema_agreement(lib):
     if f"-{lib.get('schema_version')}.json" not in sid:
         err(f"schema: $id {sid!r} does not match schema_version {lib.get('schema_version')!r}")
 
-    tiers = {t["id"] for t in lib["evidence_scale"]}
-    anchors = set(lib["anchors"])
+    if schema_check is None:
+        err("schema_check.py is missing, so the data is not checked against its schema")
+        return
+    # The schema document is checked before the data it judges: a broken pattern, a
+    # ref to nothing or a keyword the checker does not implement means the schema
+    # would appear to constrain the data and would not.
+    broken = schema_check.schema_problems(schema)
+    for where, message in broken:
+        err(f"schema document: {where}: {message}")
+    if broken:
+        return
+    for where, message in schema_check.check(schema, lib):
+        err(f"schema: {where}: {message}")
+
+    tiers = {t["id"] for t in lib.get("evidence_scale", []) if isinstance(t, dict)}
+    anchors = set(lib.get("anchors") or {})
     proto = ("definitions", "protocol", "properties")
     enums = [
         ("optionality", proto + ("optionality", "enum"), OPTIONALITY),
@@ -490,7 +551,11 @@ def check_schema_agreement(lib):
         ("day phase anchor", ("properties", "day", "properties", "phases", "items", "properties", "anchor", "enum"), anchors),
         ("day slot role", ("properties", "day", "properties", "phases", "items", "properties", "slots", "items", "properties", "role", "enum"), ROLES),
         ("source kind", proto + ("sources", "items", "properties", "kind", "enum"), KINDS),
-        ("if_missed.action", proto + ("if_missed", "properties", "action", "enum"), IF_MISSED_ACTIONS),
+        ("contraindication action", proto + ("contraindications", "items", "properties", "action", "enum"), {"ask_a_clinician", "skip"}),
+        ("disclosure topics", proto + ("evidence", "properties", "disclosures", "items", "properties", "covers", "items", "enum"), set(DISCLOSURE_WORDS)),
+        ("required disclosure topics", proto + ("evidence", "properties", "papers", "items", "properties", "requires_disclosure", "items", "enum"), set(DISCLOSURE_WORDS)),
+        ("dose basis", ("definitions", "dose_basis_entry", "properties", "basis", "enum"), BASIS_ALLOWED),
+        ("dose verified", ("definitions", "dose_basis_entry", "properties", "verified", "enum"), VERIFIED_VALUES),
     ]
     for label, path, expected in enums:
         actual = schema_at(schema, path)
@@ -520,21 +585,19 @@ def check_schema_agreement(lib):
                 f"schema: {label} must be a closed object (additionalProperties: false), or a key "
                 "nothing validates can ride along"
             )
-    walk_closed(schema, schema, lib, "library")
 
 
 def main():
     lib = load(LIB)
-    tiers = {t["id"] for t in lib["evidence_scale"]}
-    anchors = set(lib["anchors"])
-    ids = [p["id"] for p in lib["protocols"]]
+    # These reads are tolerant rather than subscripted: a library missing a top-level
+    # key must produce a message naming that key, not a traceback before the schema
+    # half of the contract has had a chance to name it.
+    protocols = [p for p in lib.get("protocols", []) if isinstance(p, dict)]
+    tiers = {t.get("id") for t in lib.get("evidence_scale", []) if isinstance(t, dict)}
+    anchors = set(lib.get("anchors") or {})
+    ids = [p.get("id") for p in protocols]
 
     check_schema_agreement(lib)
-
-    if IF_MISSED_ACTIONS & SCHEDULING_ACTIONS:
-        err(f"validator config: if_missed actions also listed as scheduling: {sorted(IF_MISSED_ACTIONS & SCHEDULING_ACTIONS)}")
-    if ALLOWED_IF_MISSED_KEYS & SCHEDULING_KEYS:
-        err(f"validator config: allowed if_missed keys include scheduling fields: {sorted(ALLOWED_IF_MISSED_KEYS & SCHEDULING_KEYS)}")
 
     if len(ids) != len(set(ids)):
         seen, dupes = set(), set()
@@ -542,10 +605,16 @@ def main():
             (dupes if i in seen else seen).add(i)
         err(f"duplicate protocol ids: {sorted(dupes)}")
 
-    by_id = {p["id"]: p for p in lib["protocols"]}
+    by_id = {p.get("id"): p for p in protocols}
     cited = set()
+    paper_keys = {
+        pap.get("key")
+        for p in protocols
+        for pap in (p.get("evidence") or {}).get("papers", [])
+        if isinstance(pap, dict) and pap.get("key")
+    }
 
-    for p in lib["protocols"]:
+    for p in protocols:
         pid = p.get("id", "<missing id>")
         for key in REQUIRED:
             if key not in p:
@@ -572,6 +641,73 @@ def main():
             if not (isinstance(w, list) and len(w) == 2 and w[0] <= w[1]):
                 err(f"{pid}: window_min must be [start, end] with start <= end")
 
+        # Dose grading: every number the app states about how much, how long or how
+        # often needs a basis, and a basis that points at evidence needs something to
+        # point at. The rules here are the library's own; they came with its data.
+        graded = practice.get("dose_basis") or {}
+        if not isinstance(graded, dict):
+            err(f"{pid}: practice.dose_basis must be an object keyed by field")
+            graded = {}
+        dur = practice.get("duration_min") or [0, 0]
+        has_duration = (dur[1] or 0) > 0 or bool(practice.get("duration_by_condition"))
+        if has_duration and "duration_min" not in graded:
+            err(f"{pid}: carries a duration but no dose_basis for duration_min")
+        if not has_duration and "duration_min" in graded:
+            err(f"{pid}: grades duration_min but carries no duration")
+        window = practice.get("window_min")
+        has_window = window is not None and window[0] != window[1]
+        if practice.get("window_is_dose"):
+            if "window_min" not in graded:
+                err(f"{pid}: window_is_dose is set but window_min is ungraded")
+        elif has_window:
+            if not practice.get("window_note"):
+                err(f"{pid}: window is the app's construction but has no window_note")
+            if "window_min" in graded:
+                err(f"{pid}: grades window_min but window_is_dose is not set")
+        week = practice.get("per_week")
+        if week:
+            if week.get("min_sessions", 0) < 1 or week.get("max_sessions", 0) < week.get("min_sessions", 0):
+                err(f"{pid}: per_week sessions must satisfy 1 <= min <= max")
+            if week.get("total_is_dose") and "per_week_minutes" not in graded:
+                err(f"{pid}: per_week.total_is_dose is set but per_week_minutes is ungraded")
+            if week.get("max_sessions", 0) > 7:
+                err(f"{pid}: per_week cannot ask for more than seven sessions")
+            total = week.get("minutes_total")
+            if total and not (isinstance(total, list) and len(total) == 2 and total[0] <= total[1]):
+                err(f"{pid}: per_week.minutes_total must be [min, max]")
+        for field, g in graded.items():
+            if field not in DOSE_FIELDS:
+                err(f"{pid}: dose_basis names an unknown field {field!r}")
+            if not isinstance(g, dict):
+                err(f"{pid}: dose_basis.{field} is {type(g).__name__}, expected an object")
+                continue
+            if g.get("basis") not in BASIS_ALLOWED:
+                err(f"{pid}: dose_basis.{field} basis {g.get('basis')!r} not allowed")
+            if not g.get("note"):
+                err(f"{pid}: dose_basis.{field} needs a note")
+            guard = g.get("verified_guard")
+            if guard:
+                if g.get("verified") != guard.get("value"):
+                    err(
+                        f"{pid}: dose_basis.{field} verified is {g.get('verified')!r} but its guard "
+                        f"pins {guard.get('value')!r}"
+                    )
+                if not guard.get("reason"):
+                    err(f"{pid}: dose_basis.{field} has a guard without a reason")
+            if g.get("basis") in EVIDENCE_BASES:
+                source_keys = {s.get("key") for s in p.get("sources", [])}
+                if g.get("source_key") not in source_keys and g.get("source_key") not in paper_keys:
+                    err(
+                        f"{pid}: dose_basis.{field} claims {g['basis']} but its source_key resolves to "
+                        "no source or paper"
+                    )
+                if g.get("verified") not in VERIFIED_VALUES:
+                    err(f"{pid}: dose_basis.{field} is {g['basis']} but carries no verified value")
+                if not g.get("verified_note"):
+                    err(f"{pid}: dose_basis.{field} needs a verified_note saying who opened what")
+            elif g.get("verified"):
+                err(f"{pid}: dose_basis.{field} carries verified but is not tested")
+
         ev = p.get("evidence", {})
         if ev.get("tier") not in tiers:
             err(f"{pid}: evidence tier {ev.get('tier')!r} not in evidence_scale")
@@ -587,18 +723,18 @@ def main():
         if ev.get("tier") == "established" and not papers:
             err(f"{pid}: established tier requires at least one paper; 'well documented' in our own voice is not a source")
 
-        paper_ids = []
+        entry_keys = []
         declared = {}
         for pap in papers:
-            paper_id = check_paper(pid, pap, ev.get("tier") == "established")
-            if paper_id:
-                if paper_id in paper_ids:
-                    err(f"{pid}: duplicate paper id {paper_id!r}")
-                paper_ids.append(paper_id)
-                cited.add(paper_id)
+            paper_key = check_paper(pid, pap, ev.get("tier") == "established")
+            if paper_key:
+                if paper_key in entry_keys:
+                    err(f"{pid}: duplicate paper key {paper_key!r}")
+                entry_keys.append(paper_key)
+                cited.add(paper_key)
                 topics = pap.get("requires_disclosure") or []
-                declared[paper_id] = {t for t in topics if isinstance(t, str)}
-        check_disclosures(pid, ev, set(paper_ids), declared)
+                declared[paper_key] = {t for t in topics if isinstance(t, str)}
+        check_disclosures(pid, ev, set(entry_keys), declared)
         check_claim_tiers(pid, p)
         check_if_missed(pid, p)
 
@@ -623,6 +759,32 @@ def main():
                         f"{pid}: source {s.get('title')!r} has a malformed timestamp {stamp!r}; "
                         "expected HH:MM:SS with hours under 24, minutes and seconds under 60"
                     )
+        source_keys = [s.get("key") for s in p.get("sources", [])]
+        if any(k is None for k in source_keys):
+            err(f"{pid}: every source needs a key")
+        if len(source_keys) != len(set(source_keys)):
+            err(f"{pid}: duplicate source key within the protocol")
+        for var in p.get("variants", []) or []:
+            if var.get("source_key") not in source_keys:
+                err(
+                    f"{pid}: variant source_key {var.get('source_key')!r} is not one of this "
+                    "protocol's sources"
+                )
+        vocab = set((lib.get("condition_vocabulary") or {}).get("conditions", []))
+        for ci in p.get("contraindications", []) or []:
+            if not isinstance(ci, dict):
+                err(f"{pid}: contraindication entry is {type(ci).__name__}, expected an object")
+                continue
+            if ci.get("condition") not in vocab:
+                err(
+                    f"{pid}: contraindication condition {ci.get('condition')!r} is not in "
+                    "condition_vocabulary"
+                )
+            if ci.get("action") not in {"ask_a_clinician", "skip"}:
+                err(f"{pid}: contraindication action {ci.get('action')!r} must be ask_a_clinician or skip")
+            if not ci.get("note"):
+                err(f"{pid}: contraindication for {ci.get('condition')!r} needs a note")
+
         for c in p.get("conflicts", []) or []:
             if c == pid:
                 err(f"{pid}: lists itself as a conflict")
@@ -705,6 +867,76 @@ def main():
             "`python3 validate.py --write-lock` once to create it, then commit it"
         )
 
+    # dose_summary is build.py's copy of the dose counts. Checking it here means the
+    # copy cannot drift from the data it describes, and the sentence beside the
+    # counts cannot state a number the counts do not support.
+    counts_b, verified_b = {}, {}
+    for p in protocols:
+        for field, g in dose_entries(p.get("practice") or {}):
+            if not isinstance(g, dict):
+                continue
+            counts_b[g["basis"]] = counts_b.get(g["basis"], 0) + 1
+            if g.get("verified"):
+                verified_b[g["verified"]] = verified_b.get(g["verified"], 0) + 1
+    summary = lib.get("dose_summary") or {}
+    if summary.get("graded") != sum(counts_b.values()):
+        err(f"dose_summary.graded is {summary.get('graded')!r}, expected {sum(counts_b.values())}; run build.py")
+    if summary.get("by_basis") != counts_b:
+        err("dose_summary.by_basis is stale; run build.py")
+    if not summary.get("sentence"):
+        err("dose_summary.sentence is missing")
+
+    # The sentence is free text, so the numbers in it are checked rather than
+    # trusted. build.py writes it; this proves the words still match the counts a
+    # reader sees beside them. Three things are deliberate:
+    #
+    #   - a number only has to appear somewhere in the sentence, not in the right
+    #     clause. Matching clauses means parsing English, and a check that pretends
+    #     to parse English is the artefact this file exists to remove.
+    #   - study_backed is tested plus within_tested_range because the sentence
+    #     states them together, with the methods/abstract split in a parenthetical.
+    #     If the sentence shape changes, this block changes with it, and build.py
+    #     is where that shape lives.
+    #   - two equal counts can be satisfied by one mention. Same looseness, other
+    #     side.
+    #
+    # What is not loosened: the match is on a whole number, so a count of 3 is not
+    # satisfied by the 3 inside 23. That is the difference between checking a
+    # sentence and checking that a character occurs in one.
+    sentence = summary.get("sentence") or ""
+    claimed = {
+        "graded": sum(counts_b.values()),
+        "his_heuristic": counts_b.get("his_heuristic", 0),
+        "study_backed": counts_b.get("tested", 0) + counts_b.get("within_tested_range", 0),
+        "app_default": counts_b.get("app_default", 0),
+    }
+    for name, n in claimed.items():
+        if not re.search(r"(?<![0-9])%d(?![0-9])" % n, sentence):
+            err(f"dose_summary.sentence does not state {name}={n}; run build.py")
+    grouped = {}
+    for p in protocols:
+        for field, g in (p.get("practice") or {}).get("dose_basis", {}).items():
+            if isinstance(g, dict):
+                grouped.setdefault(g.get("basis"), []).append((p.get("id"), field))
+    seen_groups = {}
+    for basis, items in (summary.get("groups") or {}).items():
+        for item in items:
+            seen_groups[(item.get("protocol_id"), item.get("field"))] = basis
+    for basis, items in grouped.items():
+        for pid, field in items:
+            if seen_groups.get((pid, field)) != basis:
+                err(f"dose_summary.groups misses or misplaces {pid}.{field}")
+                break
+    # A row can be graded and never grouped, which leaves the groups block totalling
+    # an older library than the counts. The total catches that without depending on
+    # what build.py calls a condition row.
+    grouped_total = sum(len(items) for items in (summary.get("groups") or {}).values())
+    if grouped_total != sum(counts_b.values()):
+        err(
+            f"dose_summary.groups totals {grouped_total}, but {sum(counts_b.values())} numbers are "
+            "graded; a row graded without a group entry leaves the summary stale. run build.py"
+        )
+
     # Counts
     counts = lib.get("counts", {})
     expect = {
@@ -743,4 +975,8 @@ if __name__ == "__main__":
             )
             f.write("\n")
         print(f"wrote {LOCK}")
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as exc:  # a broken file must fail with a message, not a stack trace
+        print(f"FAIL: validation could not complete: {type(exc).__name__}: {exc}")
+        sys.exit(1)
