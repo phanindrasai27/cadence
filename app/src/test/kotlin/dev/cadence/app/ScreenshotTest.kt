@@ -63,9 +63,6 @@ class ScreenshotTest {
 
     private val today = LocalDate.of(2026, 12, 23)
 
-    /** Rows the library render can show in one frame, with room to spare. */
-    private val LIBRARY_FIRST_PAGE = 24
-
     @Test
     fun artDecodesFromTheBundledLibrary() {
         val app = RuntimeEnvironment.getApplication()
@@ -230,22 +227,29 @@ class ScreenshotTest {
      * loaded images silently approves whatever it did not wait for, so this test says how many
      * drawings it warmed and fails if the cache did not take them.
      */
+    /**
+     * The library, as a picture.
+     *
+     * This warms one row's drawings, not the page: a decode probe, not a screen. Warming the
+     * first page into the shared frame cache filled it to its 32 MB cap exactly ("32768 of
+     * 32768 KB after warming"), which evicts the frames the rows are about to draw, so the
+     * number that was supposed to prove the drawings work was the reason some of them did not
+     * appear. One claim per test: whether the screen shows its pictures is LibraryRenderTest's
+     * question, and it asks the screen instead of the cache.
+     */
     @Test
     fun libraryList() {
         val index = LibraryIndex(library)
-        val firstPage = index
+        val probe = index
             .search(query = "", category = null, equipment = profile.equipment)
-            .take(LIBRARY_FIRST_PAGE)
-        val paths = firstPage.flatMap { it.images }
+            .first()
+        val paths = probe.images
         val warm = kotlinx.coroutines.runBlocking {
             paths.count { path -> Art.load(RuntimeEnvironment.getApplication(), path) != null }
         }
-        println("library render: $warm of ${paths.size} drawings warm for ${firstPage.size} rows")
-        org.junit.Assert.assertEquals(
-            "the library render warmed $warm of ${paths.size} drawings; a cold one draws empty boxes",
-            paths.size,
-            warm
-        )
+        println("library render: decode probe $warm of ${paths.size} drawings for ${probe.slug}; " +
+            "frame cache ${Art.sizeKb()} of ${Art.CAP_KB} KB")
+        org.junit.Assert.assertEquals("the decode probe warmed $warm of ${paths.size} drawings", paths.size, warm)
         render("06-library") {
             LibraryScreen(index = index, profile = profile, onOpen = {})
         }

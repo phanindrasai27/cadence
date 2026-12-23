@@ -47,6 +47,16 @@ object Art {
     fun cached(path: String): Bitmap? = cache.get(path)
 
     /**
+     * How full the frame cache is, in the kilobytes it is measured in. Read by the screenshot
+     * harness: a warm-up that fills this cache evicts the frames a screen is about to draw, and
+     * the only way to know that happened is to read the number rather than assume the call.
+     */
+    fun sizeKb(): Int = cache.size()
+
+    /** The cap the cache was built with, in the same kilobytes. */
+    const val CAP_KB: Int = 32 * 1024
+
+    /**
      * Small copies for rows. A 56dp box was holding a full-size drawing, which is both
      * wasteful and, in practice, self-defeating: 48 of them do not fit the frame cache, so
      * the ones decoded first are evicted before they are drawn and the list shows holes.
@@ -82,6 +92,14 @@ object Art {
         thumbs.put(thumbKey(path, maxPx), scaled)
         return scaled
     }
+
+    /**
+     * How full the thumbnail cache is, in the kilobytes it is measured in, and its cap. The
+     * harness reads these rather than assuming a load that returned left a bitmap behind.
+     */
+    fun thumbSizeKb(): Int = thumbs.size()
+
+    const val THUMB_CAP_KB: Int = 4 * 1024
 
     suspend fun loadThumb(context: Context, path: String, maxPx: Int): Bitmap? = withContext(Dispatchers.IO) {
         thumbs.get(thumbKey(path, maxPx)) ?: runCatching {
