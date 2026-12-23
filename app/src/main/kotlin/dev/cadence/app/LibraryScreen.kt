@@ -18,6 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -115,7 +116,14 @@ fun LibraryScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { it.slug }) { exercise ->
                 Card(onClick = { onOpen(exercise.slug) }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    // One node per row, and it starts with the name: a screen reader should
+                    // say the exercise before anything about it, and a test that reads the
+                    // merged text to identify the row needs the name first for the same
+                    // reason. The thumbnail carries no description, so it contributes nothing.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.semantics(mergeDescendants = true) {}
+                    ) {
                         ExerciseThumb(exercise.images)
                         Spacer(Modifier.width(Space.m))
                         Column(Modifier.weight(1f)) {
