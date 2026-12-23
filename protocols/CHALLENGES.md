@@ -68,6 +68,29 @@ A challenge is not a preference. "I don't like the ten minutes" is not a challen
 
 `mutations.lock.json` records every case in the suite and the rule each one targets, and `mutations.py` fails when its own case list and the lock disagree. Deleting a case is therefore a deliberate edit to a file the suite does not own, which is the same arrangement as `papers.lock.json`: the requirement cannot be deleted along with the thing it governs.
 
+### An exception has to expire, or say where it is enforced
+
+A rule with no mutation case is a sentence, not a check, so the lock allows an exception - and an
+exception is a promise, which is the thing this project exists to stop people making. Every
+`no_case` entry therefore carries an `until` naming a condition the suite evaluates on every run:
+
+- A named data condition, such as `no_protocol_carries_dose_basis`. The exception holds while the
+  condition is true and `check_lock` fails the build the moment it stops being true, with a message
+  telling whoever changed the data to write the case in that commit.
+- `enforced_outside_the_data`, for a rule no data state can end. This is a claim, not an escape
+  hatch: the `why` has to name the site that enforces the rule instead - CI, the sheet check, a
+  reader - and a short why is refused. Using it for a rule the data could test is a mistake a
+  reviewer should catch, and a `why` that does not name an enforcement site is one the suite refuses.
+
+An exception is also only as good as the shape it was argued against, so the lock records the
+practice keys the schema declares and `check_lock` fails when they change. That is what stops a
+guard from going quietly green while the key it reads has been renamed: the migration that grades
+the numbers changes the shape, the shape record stops matching, and the build is red until somebody
+re-argues every exception against the new shape.
+
+A condition that is not in the suite's list is refused too. An expiry nobody can evaluate is not an
+expiry, and a lock full of them would be exactly the kind of green that means nothing.
+
 R7 and R8 have no mechanical referee, and saying so is part of the point. A suite can check that a split exists and that its arithmetic holds. It cannot check that the tier you gave a number is the right one.
 
 ## Which files need a challenge

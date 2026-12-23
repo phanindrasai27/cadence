@@ -137,15 +137,31 @@
   "no_case": [
     {
       "rule": "R8",
-      "why": "A departure from him is disclosed in the entry. No data edit falsifies that; a reader does."
+      "why": "Enforced by review of the sheet: where the app departs from him the entry says so, and no data edit falsifies that - a reader does.",
+      "until": "enforced_outside_the_data"
     },
     {
       "rule": "R12",
-      "why": "The sheet is generated. build.py --check in CI is the referee; there is no data edit to mutate."
+      "why": "Enforced by build.py --check in CI: the sheet is generated from the library, so there is no data edit to mutate.",
+      "until": "enforced_outside_the_data"
     },
     {
       "rule": "R7",
-      "why": "Enforced by review until the dose_basis change lands; that change brings m33 and m34, and this exception comes out with it."
+      "why": "Enforced by review: no sub-claim in the library carries a tier of its own, so there is nothing a data edit can falsify. The until below names what has to change before this exception is void; when the library grades its numbers this entry goes and R7 gets a case.",
+      "until": "no_protocol_carries_dose_basis"
     }
-  ]
+  ],
+  "shape": {
+    "practice": [
+      "anchor",
+      "details",
+      "duration_by_condition",
+      "duration_min",
+      "frequency",
+      "scheduled",
+      "sunset_clamped",
+      "window_min",
+      "window_note"
+    ]
+  }
 }

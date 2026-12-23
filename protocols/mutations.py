@@ -296,7 +296,28 @@ def text_why(value):
     return isinstance(value, str) and len(value.strip()) >= 10
 
 
-def check_lock():
+# An exception is a reason, and a reason can expire. Each condition below is a fact about the
+# library that an exception depends on; once it stops being true the exception is void and the
+# rule needs a real case. This is the difference between "comes out with the dose_basis change",
+# which is a promise nobody can fail, and a condition the suite evaluates on every run.
+UNTIL = {
+    "no_protocol_carries_dose_basis": lambda lib: not any(
+        (p.get("practice") or {}).get("dose_basis") for p in lib.get("protocols") or []
+    ),
+    # An exception enforced outside the data can never be ended by a data state, so it has no
+    # expiry - but it is still a claim, and the why has to name where it is enforced instead.
+    "enforced_outside_the_data": lambda lib: True,
+}
+
+
+def practice_keys(schema):
+    """The practice keys the schema declares, sorted."""
+    node = ((schema.get("definitions") or {}).get("protocol") or {}).get("properties") or {}
+    props = (node.get("practice") or {}).get("properties") or {}
+    return sorted(props)
+
+
+def check_lock(library, schema):
     """The case list and the lock have to agree, or a case can be deleted and the suite still says ok.
 
     The lock is the record of what the suite must refuse, and it lives in a file the
@@ -359,6 +380,20 @@ def check_lock():
                 "rule that no longer exists"
             )
 
+    # An exception is argued against a shape, so a change to the shape has to be answered. Without
+    # this the R7 expiry could read dose_basis while the migration landed under another name: the
+    # condition would stay true, the build would stay green, and the guard would be trusted while
+    # checking a key that no longer exists. A shape change is red until somebody re-argues the
+    # exceptions against it, which is the only moment the argument can be wrong.
+    recorded = (lock.get("shape") or {}).get("practice")
+    declared = practice_keys(schema)
+    if not isinstance(recorded, list) or sorted(recorded) != declared:
+        problems.append(
+            f"mutations.lock.json: the library's shape changed. protocols.schema.json declares practice keys "
+            f"{declared}, the lock records {recorded}. Re-argue every no_case until against the new shape, "
+            "then update the record - an exception checked against a shape that moved is not checked"
+        )
+
     # The reverse question, which the case list cannot ask: does every rule have a case?
     # Without this, a rule can lose its last case and the suite still prints a green count.
     exempt = {}
@@ -372,11 +407,33 @@ def check_lock():
             continue
         if not text_why(entry.get("why")):
             problems.append(f"mutations.lock.json: {rule} is excused without a why; an exception is a reason")
+        elif entry.get("until") == "enforced_outside_the_data" and len(entry["why"].strip()) < 80:
+            problems.append(
+                f"mutations.lock.json: {rule} is excused as enforced outside the data without saying where; "
+                "that exception never expires, so the why has to name the site that enforces it"
+            )
         if rule in locked.values():
             problems.append(
                 f"mutations.lock.json: {rule} is excused from having a case, but a case targets it; "
                 "remove the exception"
             )
+        until = entry.get("until")
+        if until is None:
+            problems.append(
+                f"mutations.lock.json: {rule} is excused without an until; an exception that names no "
+                "condition is a promise, and a promise is not a check"
+            )
+        else:
+            if not isinstance(until, str) or until not in UNTIL:
+                problems.append(
+                    f"mutations.lock.json: {rule}'s until names {until!r}, which the suite cannot check; "
+                    "an expiry nobody can evaluate is not an expiry"
+                )
+            elif not UNTIL[until](library):
+                problems.append(
+                    f"mutations.lock.json: {rule}'s exception has expired: {until} is no longer true, so "
+                    f"{rule} now has something a data edit can falsify. Write its case and delete the exception"
+                )
         exempt[rule] = entry.get("why")
     for rule in sorted(rules):
         if rule in locked.values() or rule in exempt:
@@ -405,17 +462,17 @@ def run(files, validator=VALIDATOR):
 
 
 def main():
-    problems = check_lock()
+    base = {}
+    for key, filename in FILES.items():
+        with open(os.path.join(HERE, filename), encoding="utf-8") as f:
+            base[key] = json.load(f)
+
+    problems = check_lock(base["protocols"], base["schema"])
     if problems:
         for problem in problems:
             print("FAIL:", problem)
         print("\nthe case list and mutations.lock.json disagree")
         return 1
-
-    base = {}
-    for key, filename in FILES.items():
-        with open(os.path.join(HERE, filename), encoding="utf-8") as f:
-            base[key] = json.load(f)
 
     failures = 0
     print(f"{'case':56s} {'result':9s} rule")
