@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
+import java.util.UUID
 
 /** One exercise in a plan he built himself. */
 @Serializable
@@ -53,8 +54,12 @@ data class CustomPlan(
 object CustomPlans {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun newPlan(name: String, weekdays: List<Int> = listOf(0, 2, 4)): CustomPlan = CustomPlan(
-        id = "plan-" + System.nanoTime().toString(36),
+    fun newPlan(
+        name: String,
+        weekdays: List<Int> = listOf(0, 2, 4),
+        newId: () -> String = { "plan-" + UUID.randomUUID() }
+    ): CustomPlan = CustomPlan(
+        id = newId(),
         name = name.ifBlank { "My plan" },
         days = weekdays.mapIndexed { index, weekday ->
             CustomDay(label = "Day ${index + 1}", weekday = weekday)
