@@ -1,809 +1,1007 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://setlist.app/schemas/protocols-2.3.0.json",
-  "title": "Setlist protocol library",
-  "type": "object",
-  "required": [
-    "schema_version",
-    "library_version",
-    "generated",
-    "evidence_scale",
-    "anchors",
+ "$schema": "http://json-schema.org/draft-07/schema#",
+ "$id": "https://setlist.app/schemas/protocols-2.4.0.json",
+ "title": "Setlist protocol library",
+ "type": "object",
+ "required": [
+  "schema_version",
+  "library_version",
+  "generated",
+  "evidence_scale",
+  "anchors",
+  "protocols",
+  "day",
+  "adaptation_rules",
+  "excluded"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "schema_version": {
+   "type": "string",
+   "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "library_version": {
+   "type": "string"
+  },
+  "generated": {
+   "type": "string",
+   "format": "date"
+  },
+  "counts": {
+   "type": "object",
+   "required": [
     "protocols",
-    "day",
-    "adaptation_rules",
+    "categories",
+    "scheduled",
+    "reference_only",
     "excluded"
-  ],
-  "additionalProperties": false,
-  "properties": {
-    "schema_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+   ],
+   "properties": {
+    "protocols": {
+     "type": "integer"
     },
-    "library_version": {
+    "categories": {
+     "type": "integer"
+    },
+    "scheduled": {
+     "type": "integer"
+    },
+    "reference_only": {
+     "type": "integer"
+    },
+    "excluded": {
+     "type": "integer"
+    }
+   },
+   "additionalProperties": false
+  },
+  "evidence_scale": {
+   "type": "array",
+   "minItems": 4,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "label",
+     "definition",
+     "what_it_means"
+    ],
+    "properties": {
+     "id": {
+      "enum": [
+       "established",
+       "plausible",
+       "thin",
+       "opinion"
+      ]
+     },
+     "label": {
       "type": "string"
+     },
+     "definition": {
+      "type": "string"
+     },
+     "what_it_means": {
+      "type": "string"
+     }
     },
-    "generated": {
-      "type": "string",
-      "format": "date"
+    "additionalProperties": false
+   }
+  },
+  "anchors": {
+   "type": "object",
+   "required": [
+    "wake",
+    "sleep",
+    "meal",
+    "clock",
+    "free"
+   ],
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "protocols": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "$ref": "#/definitions/protocol"
+   }
+  },
+  "day": {
+   "type": "object",
+   "required": [
+    "phases",
+    "minimal_day"
+   ],
+   "properties": {
+    "design_note": {
+     "type": "string"
     },
-    "counts": {
+    "phases": {
+     "type": "array",
+     "items": {
       "type": "object",
       "required": [
-        "protocols",
-        "categories",
-        "scheduled",
-        "reference_only",
-        "excluded"
+       "id",
+       "name",
+       "anchor",
+       "from_min",
+       "to_min",
+       "slots"
       ],
       "properties": {
-        "protocols": {
-          "type": "integer"
-        },
-        "categories": {
-          "type": "integer"
-        },
-        "scheduled": {
-          "type": "integer"
-        },
-        "reference_only": {
-          "type": "integer"
-        },
-        "excluded": {
-          "type": "integer"
+       "id": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       },
+       "anchor": {
+        "enum": [
+         "wake",
+         "sleep",
+         "meal",
+         "clock",
+         "free"
+        ]
+       },
+       "from_min": {
+        "type": "integer"
+       },
+       "to_min": {
+        "type": "integer"
+       },
+       "intent": {
+        "type": "string"
+       },
+       "slots": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "protocol_id",
+          "role"
+         ],
+         "properties": {
+          "protocol_id": {
+           "type": "string"
+          },
+          "role": {
+           "enum": [
+            "anchor",
+            "core",
+            "optional"
+           ]
+          },
+          "order": {
+           "type": "integer"
+          }
+         },
+         "additionalProperties": false
         }
+       }
       },
       "additionalProperties": false
+     }
     },
-    "evidence_scale": {
-      "type": "array",
-      "minItems": 4,
-      "items": {
-        "type": "object",
-        "required": [
-          "id",
-          "label",
-          "definition",
-          "what_it_means"
-        ],
-        "properties": {
-          "id": {
-            "enum": [
-              "established",
-              "plausible",
-              "thin",
-              "opinion"
-            ]
-          },
-          "label": {
-            "type": "string"
-          },
-          "definition": {
-            "type": "string"
-          },
-          "what_it_means": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      }
-    },
-    "anchors": {
+    "anytime": {
+     "type": "array",
+     "items": {
       "type": "object",
       "required": [
+       "protocol_id"
+      ],
+      "properties": {
+       "protocol_id": {
+        "type": "string"
+       },
+       "label": {
+        "type": "string"
+       },
+       "when": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "minimal_day": {
+     "type": "object",
+     "required": [
+      "protocols",
+      "why"
+     ],
+     "properties": {
+      "protocols": {
+       "type": "array",
+       "items": {
+        "type": "string"
+       }
+      },
+      "why": {
+       "type": "string"
+      },
+      "source_note": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false
+    },
+    "cadence_notes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "adaptation_rules": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "when",
+     "do",
+     "why"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "when": {
+      "type": "string"
+     },
+     "do": {
+      "type": "string"
+     },
+     "why": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "excluded": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "reason"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "app_rules": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "dose_summary": {
+   "type": "object",
+   "required": [
+    "graded",
+    "by_basis",
+    "sentence"
+   ],
+   "description": "Generated by build.py from dose_basis and checked by validate.py; the one line the app can show about how much of the library is his judgement.",
+   "properties": {
+    "graded": {
+     "type": "integer"
+    },
+    "by_basis": {
+     "type": "object"
+    },
+    "by_verified": {
+     "type": "object"
+    },
+    "sentence": {
+     "type": "string",
+     "maxLength": 200,
+     "description": "The one-line honesty statement. It must state the tested, his and ours counts as numerals; the wording is free and the numbers are not."
+    },
+    "groups": {
+     "type": "object",
+     "description": "Every graded field, grouped by basis, so the app can render the full sentence with its examples rather than a count.",
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "protocol_id",
+        "field"
+       ],
+       "properties": {
+        "protocol_id": {
+         "type": "string"
+        },
+        "field": {
+         "type": "string"
+        },
+        "condition": {
+         "type": "string",
+         "description": "Present on a duration_by_condition row: which condition that row describes."
+        }
+       },
+       "description": "One graded number: the protocol and the field it lives in. A condition row names its field as duration_by_condition[<index>] and carries `condition` beside it, so the parent duration_min and its rows stay distinguishable."
+      }
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "condition_vocabulary": {
+   "type": "object",
+   "required": [
+    "conditions"
+   ],
+   "properties": {
+    "note": {
+     "type": "string"
+    },
+    "conditions": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "additionalProperties": false
+  },
+  "title": {
+   "type": "string",
+   "minLength": 1
+  },
+  "subject": {
+   "type": "string",
+   "minLength": 1
+  },
+  "read_me": {
+   "type": "string",
+   "minLength": 1
+  },
+  "notes": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   }
+  }
+ },
+ "definitions": {
+  "protocol": {
+   "type": "object",
+   "required": [
+    "id",
+    "name",
+    "category",
+    "optionality",
+    "one_liner",
+    "what_it_is",
+    "his_claim",
+    "practice",
+    "evidence",
+    "sources",
+    "safety",
+    "if_missed",
+    "app",
+    "tags"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9]*\\.[a-z0-9-]+$"
+    },
+    "name": {
+     "type": "string"
+    },
+    "category": {
+     "type": "string"
+    },
+    "optionality": {
+     "enum": [
+      "anchor",
+      "core",
+      "optional",
+      "reference_only"
+     ]
+    },
+    "one_liner": {
+     "type": "string",
+     "maxLength": 120
+    },
+    "what_it_is": {
+     "type": "string"
+    },
+    "his_claim": {
+     "type": "string",
+     "description": "What Huberman claims, in his voice. The UI must always render this under his name, never as the app's own statement, because several entries assert in his voice what the evidence summary walks back."
+    },
+    "mechanism": {
+     "type": "string"
+    },
+    "practice": {
+     "type": "object",
+     "required": [
+      "anchor",
+      "window_min",
+      "duration_min",
+      "frequency",
+      "details"
+     ],
+     "properties": {
+      "anchor": {
+       "type": [
+        "string",
+        "null"
+       ],
+       "enum": [
         "wake",
         "sleep",
         "meal",
         "clock",
-        "free"
-      ],
-      "additionalProperties": {
+        "free",
+        null
+       ]
+      },
+      "window_min": {
+       "type": [
+        "array",
+        "null"
+       ],
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "duration_min": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2
+      },
+      "duration_by_condition": {
+       "type": "array",
+       "items": {
+        "type": "object",
+        "required": [
+         "condition",
+         "minutes"
+        ],
+        "properties": {
+         "condition": {
+          "type": "string"
+         },
+         "minutes": {
+          "type": "integer"
+         },
+         "note": {
+          "type": "string"
+         },
+         "dose_basis": {
+          "$ref": "#/definitions/dose_basis_entry",
+          "description": "A condition row may carry its own grade when the number differs by condition; it counts as a number in dose_summary exactly like a field-keyed entry."
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "frequency": {
+       "type": "string"
+      },
+      "details": {
+       "type": "array",
+       "items": {
         "type": "string"
+       }
+      },
+      "sunset_clamped": {
+       "type": "boolean"
+      },
+      "window_note": {
+       "type": "string"
+      },
+      "scheduled": {
+       "type": "boolean"
+      },
+      "window_is_dose": {
+       "type": "boolean",
+       "description": "True when the window_min values are a dose Huberman or his source states, rather than the app's scheduling construction."
+      },
+      "dose_basis": {
+       "type": "object",
+       "description": "One entry per practice field that carries a dose. Answers 'is this number the one that was tested', which is a different question from the protocol's evidence tier.",
+       "additionalProperties": {
+        "$ref": "#/definitions/dose_basis_entry"
+       }
+      },
+      "per_week": {
+       "type": "object",
+       "required": [
+        "min_sessions",
+        "max_sessions"
+       ],
+       "description": "For protocols whose real unit is the week rather than the day.",
+       "properties": {
+        "min_sessions": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "max_sessions": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "minutes_total": {
+         "type": "array",
+         "items": {
+          "type": "integer"
+         },
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "note": {
+         "type": "string"
+        },
+        "total_is_dose": {
+         "type": "boolean",
+         "description": "True when the weekly minute total is itself a dose, so it must be graded."
+        }
+       },
+       "additionalProperties": false
       }
+     },
+     "additionalProperties": false
     },
-    "protocols": {
-      "type": "array",
-      "minItems": 1,
-      "items": {
-        "$ref": "#/definitions/protocol"
-      }
-    },
-    "day": {
+    "variants": {
+     "type": "array",
+     "items": {
       "type": "object",
       "required": [
-        "phases",
-        "minimal_day"
+       "source",
+       "numbers",
+       "source_key"
       ],
       "properties": {
-        "design_note": {
-          "type": "string"
-        },
-        "phases": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "id",
-              "name",
-              "anchor",
-              "from_min",
-              "to_min",
-              "slots"
-            ],
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "type": "string"
-              },
-              "anchor": {
-                "enum": [
-                  "wake",
-                  "sleep",
-                  "meal",
-                  "clock",
-                  "free"
-                ]
-              },
-              "from_min": {
-                "type": "integer"
-              },
-              "to_min": {
-                "type": "integer"
-              },
-              "intent": {
-                "type": "string"
-              },
-              "slots": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "protocol_id",
-                    "role"
-                  ],
-                  "properties": {
-                    "protocol_id": {
-                      "type": "string"
-                    },
-                    "role": {
-                      "enum": [
-                        "anchor",
-                        "core",
-                        "optional"
-                      ]
-                    },
-                    "order": {
-                      "type": "integer"
-                    }
-                  },
-                  "additionalProperties": false
-                }
-              }
-            },
-            "additionalProperties": false
-          }
-        },
-        "anytime": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "protocol_id"
-            ],
-            "properties": {
-              "protocol_id": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "when": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          }
-        },
-        "minimal_day": {
-          "type": "object",
-          "required": [
-            "protocols",
-            "why"
-          ],
-          "properties": {
-            "protocols": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "why": {
-              "type": "string"
-            },
-            "source_note": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": false
-        },
-        "cadence_notes": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        }
+       "source": {
+        "type": "string"
+       },
+       "numbers": {
+        "type": "string"
+       },
+       "source_key": {
+        "type": "string"
+       }
       },
       "additionalProperties": false
+     },
+     "additionalProperties": false
     },
-    "adaptation_rules": {
-      "type": "array",
-      "items": {
+    "evidence": {
+     "type": "object",
+     "required": [
+      "tier",
+      "summary",
+      "papers"
+     ],
+     "properties": {
+      "tier": {
+       "enum": [
+        "established",
+        "plausible",
+        "thin",
+        "opinion"
+       ]
+      },
+      "summary": {
+       "type": "string"
+      },
+      "papers": {
+       "type": "array",
+       "items": {
         "type": "object",
         "required": [
-          "id",
-          "when",
-          "do",
-          "why"
+         "key",
+         "citation"
         ],
         "properties": {
-          "id": {
-            "type": "string"
-          },
-          "when": {
-            "type": "string"
-          },
-          "do": {
-            "type": "string"
-          },
-          "why": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      }
-    },
-    "excluded": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "required": [
-          "name",
-          "reason"
-        ],
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "source": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      }
-    },
-    "app_rules": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
-    "title": {
-      "type": "string"
-    },
-    "subject": {
-      "type": "string"
-    },
-    "read_me": {
-      "type": "string"
-    },
-    "notes": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    }
-  },
-  "definitions": {
-    "protocol": {
-      "type": "object",
-      "required": [
-        "id",
-        "name",
-        "category",
-        "optionality",
-        "one_liner",
-        "what_it_is",
-        "his_claim",
-        "practice",
-        "evidence",
-        "sources",
-        "safety",
-        "if_missed",
-        "app",
-        "tags"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "id": {
+         "citation": {
           "type": "string",
-          "pattern": "^[a-z][a-z0-9]*\\.[a-z0-9-]+$"
-        },
-        "name": {
-          "type": "string"
-        },
-        "category": {
-          "type": "string"
-        },
-        "optionality": {
-          "enum": [
-            "anchor",
-            "core",
-            "optional",
-            "reference_only"
-          ]
-        },
-        "one_liner": {
+          "minLength": 1
+         },
+         "url": {
           "type": "string",
-          "maxLength": 120
-        },
-        "what_it_is": {
+          "format": "uri"
+         },
+         "note": {
           "type": "string"
-        },
-        "his_claim": {
+         },
+         "key": {
           "type": "string",
-          "description": "What Huberman claims, in his voice. The UI must always render this under his name, never as the app's own statement, because several entries assert in his voice what the evidence summary walks back."
-        },
-        "mechanism": {
-          "type": "string"
-        },
-        "practice": {
-          "type": "object",
-          "required": [
-            "anchor",
-            "window_min",
-            "duration_min",
-            "frequency",
-            "details"
-          ],
-          "properties": {
-            "anchor": {
-              "type": [
-                "string",
-                "null"
-              ],
-              "enum": [
-                "wake",
-                "sleep",
-                "meal",
-                "clock",
-                "free",
-                null
-              ]
-            },
-            "window_min": {
-              "type": [
-                "array",
-                "null"
-              ],
-              "items": {
-                "type": "integer"
-              },
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "duration_min": {
-              "type": "array",
-              "items": {
-                "type": "integer"
-              },
-              "minItems": 2,
-              "maxItems": 2
-            },
-            "duration_by_condition": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "required": [
-                  "condition",
-                  "minutes"
-                ],
-                "properties": {
-                  "condition": {
-                    "type": "string"
-                  },
-                  "minutes": {
-                    "type": "integer"
-                  },
-                  "note": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false
-              }
-            },
-            "frequency": {
-              "type": "string"
-            },
-            "details": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "sunset_clamped": {
-              "type": "boolean"
-            },
-            "window_note": {
-              "type": "string"
-            },
-            "scheduled": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
-        "variants": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$"
+         },
+         "doi": {
+          "type": "string",
+          "pattern": "^10\\.[0-9]{4,9}/\\S+$",
+          "description": "The paper's DOI, so a reader can resolve it from the citation alone."
+         },
+         "requires_disclosure": {
           "type": "array",
+          "uniqueItems": true,
           "items": {
-            "type": "object",
-            "required": [
-              "source",
-              "numbers"
-            ],
-            "properties": {
-              "source": {
-                "type": "string"
-              },
-              "numbers": {
-                "type": "string"
-              },
-              "source_key": {
-                "type": "string",
-                "description": "Key into SOURCES.md's source register."
-              }
-            },
-            "additionalProperties": false
+           "type": "string",
+           "enum": [
+            "authorship",
+            "funding",
+            "sample",
+            "design",
+            "registration",
+            "peer_review"
+           ]
           },
-          "additionalProperties": false
+          "description": "The topics this paper requires a disclosure about. A disclosure covering a topic the paper does not declare is a caveat with no home."
+         }
         },
-        "evidence": {
-          "type": "object",
-          "required": [
-            "tier",
-            "summary",
-            "papers"
-          ],
-          "properties": {
-            "tier": {
-              "enum": [
-                "established",
-                "plausible",
-                "thin",
-                "opinion"
-              ]
-            },
-            "summary": {
-              "type": "string"
-            },
-            "papers": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "required": [
-                  "id",
-                  "citation"
-                ],
-                "properties": {
-                  "id": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9][a-z0-9-]*$",
-                    "description": "Stable key for this paper inside its entry. Disclosures name this id, never the citation text, so rewording a citation cannot drop a disclosure."
-                  },
-                  "citation": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "url": {
-                    "type": "string",
-                    "format": "uri"
-                  },
-                  "doi": {
-                    "type": "string",
-                    "pattern": "^10\\.[0-9]{4,9}/\\S+$"
-                  },
-                  "note": {
-                    "type": "string"
-                  },
-                  "requires_disclosure": {
-                    "type": "array",
-                    "uniqueItems": true,
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[a-z][a-z0-9_]*$"
-                    },
-                    "description": "The facts about this paper a reader has to be told before trusting it. Every topic listed here must be covered by a disclosure naming this paper id; validate.py fails otherwise. The requirement lives on the paper so it cannot be lost by editing prose."
-                  }
-                },
-                "additionalProperties": false
-              }
-            },
-            "disclosures": {
-              "type": "array",
-              "description": "One entry per fact a reader has to be told. Each disclosure names the paper it belongs to and the topics it covers. A disclosure naming a paper the entry does not cite, or covering a topic that paper does not declare, is an error.",
-              "items": {
-                "type": "object",
-                "required": [
-                  "paper_id",
-                  "covers",
-                  "text"
-                ],
-                "properties": {
-                  "paper_id": {
-                    "type": "string",
-                    "pattern": "^[a-z0-9][a-z0-9-]*$",
-                    "description": "The id of a paper cited in this entry's evidence.papers."
-                  },
-                  "covers": {
-                    "type": "array",
-                    "minItems": 1,
-                    "uniqueItems": true,
-                    "items": {
-                      "type": "string",
-                      "pattern": "^[a-z][a-z0-9_]*$"
-                    },
-                    "description": "The requires_disclosure topics this text discharges."
-                  },
-                  "text": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "The disclosure itself. It must name, in words, every topic it claims to cover; validate.py holds the wording for each topic and fails a disclosure that does not use it."
-                  }
-                },
-                "additionalProperties": false,
-                "description": "One fact a reader has to be told, tied to the paper it belongs to."
-              }
-            },
-            "claim_tiers": {
-              "type": "array",
-              "description": "Optional split of a claim line into its parts, when one part is stronger than another. Every tier must be in evidence_scale, and no part may be stronger than the entry's own tier (established > plausible > thin > opinion): a part cannot outrank the whole.",
-              "items": {
-                "type": "object",
-                "required": [
-                  "claim",
-                  "tier"
-                ],
-                "properties": {
-                  "claim": {
-                    "type": "string"
-                  },
-                  "tier": {
-                    "enum": [
-                      "established",
-                      "plausible",
-                      "thin",
-                      "opinion"
-                    ]
-                  },
-                  "note": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          },
-          "additionalProperties": false
-        },
-        "sources": {
+        "additionalProperties": false
+       }
+      },
+      "disclosures": {
+       "type": "array",
+       "description": "Caveats about the evidence itself, each attached to the paper it qualifies. A disclosure that cannot name its paper cannot answer 'says who?'.",
+       "items": {
+        "type": "object",
+        "required": [
+         "key",
+         "covers",
+         "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "key": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "The key of the paper in this protocol's papers list that the disclosure is about."
+         },
+         "covers": {
           "type": "array",
           "minItems": 1,
+          "uniqueItems": true,
           "items": {
-            "type": "object",
-            "required": [
-              "kind",
-              "title",
-              "url"
-            ],
-            "properties": {
-              "kind": {
-                "enum": [
-                  "episode",
-                  "newsletter",
-                  "page",
-                  "paper",
-                  "book"
-                ]
-              },
-              "title": {
-                "type": "string"
-              },
-              "date": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date"
-              },
-              "url": {
-                "type": "string",
-                "format": "uri"
-              },
-              "timestamps": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$"
-                },
-                "description": "Episode offsets as HH:MM:SS, hours under 24, minutes and seconds under 60."
-              }
-            },
-            "additionalProperties": false
-          }
-        },
-        "safety": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "if_missed": {
-          "type": "object",
-          "required": [
-            "action",
-            "message"
-          ],
-          "properties": {
-            "action": {
-              "type": "string",
-              "enum": [
-                "none",
-                "guidance_only",
-                "offer_afternoon_light_early",
-                "dim_earlier",
-                "no_compensatory_sleep_in",
-                "offer_shorter",
-                "protect_bedtime",
-                "nsdr_if_waking",
-                "offer_short_version",
-                "fold_into_commute",
-                "double_up_later_in_week",
-                "offer_short_block",
-                "offer_two_minutes"
-              ],
-              "description": "Closed set, mirrored in validate.py. No value here places a protocol in the day. 'none' means the entry has nothing to say and the message must be empty; 'guidance_only' means the app shows one line and offers no substitute; every other value offers a substitute and needs its line."
-            },
-            "message": {
-              "type": "string"
-            },
-            "source_note": {
-              "type": "string"
-            }
+           "type": "string",
+           "enum": [
+            "authorship",
+            "funding",
+            "sample",
+            "design",
+            "registration",
+            "peer_review"
+           ]
           },
-          "description": "What the app says after a miss. It offers a substitute or nothing; it never schedules, prompts or reschedules a protocol. Only action, message and source_note are allowed: an unknown key is refused here and in validate.py, so a scheduler cannot ride in beside a legal action. A reference-only entry must use action 'none' with an empty message.",
-          "additionalProperties": false
-        },
-        "conflicts": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "description": "Protocol ids that collide with this one. The pair must agree: a one-way edge fires from one side only."
-        },
-        "conflict_note": {
-          "type": "string"
-        },
-        "app": {
-          "type": "object",
-          "required": [
-            "title",
-            "line",
-            "why",
-            "done"
-          ],
-          "properties": {
-            "title": {
-              "type": "string",
-              "maxLength": 24
-            },
-            "line": {
-              "type": "string",
-              "maxLength": 70
-            },
-            "why": {
-              "type": "string",
-              "maxLength": 70
-            },
-            "done": {
-              "type": "string",
-              "maxLength": 20
-            }
-          },
-          "additionalProperties": false,
-          "description": "The daily-card strings. Closed: the card renders exactly these four fields, so a scheduling-shaped key such as an anchor cannot appear here."
-        },
-        "tags": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "deviation_from_source": {
-          "type": "object",
-          "required": [
-            "applies",
-            "note"
-          ],
-          "description": "Set when the app's practice differs from what Huberman published. The UI should show it so a person can tell his rule from the app's.",
-          "properties": {
-            "applies": {
-              "type": "boolean"
-            },
-            "note": {
-              "type": "string"
-            }
-          }
+          "description": "Which parts of the evidence the disclosure qualifies."
+         },
+         "text": {
+          "type": "string",
+          "minLength": 40,
+          "description": "The caveat in one or two sentences, as the app will show it."
+         }
         }
+       }
       },
-      "allOf": [
-        {
-          "description": "An established entry's papers must each be checkable: an id, a citation, and a url or DOI.",
-          "if": {
-            "required": [
-              "evidence"
-            ],
-            "properties": {
-              "evidence": {
-                "required": [
-                  "tier"
-                ],
-                "properties": {
-                  "tier": {
-                    "const": "established"
-                  }
-                }
-              }
-            }
-          },
-          "then": {
-            "properties": {
-              "evidence": {
-                "properties": {
-                  "papers": {
-                    "minItems": 1,
-                    "items": {
-                      "required": [
-                        "id",
-                        "citation"
-                      ],
-                      "anyOf": [
-                        {
-                          "required": [
-                            "url"
-                          ]
-                        },
-                        {
-                          "required": [
-                            "doi"
-                          ]
-                        }
-                      ]
-                    }
-                  }
-                }
-              }
-            }
-          }
+      "claim_tiers": {
+       "type": "array",
+       "description": "A claim split into parts when one part is stronger than another. No part may be stronger than the entry, and the entry may not be stronger than its strongest part.",
+       "items": {
+        "type": "object",
+        "required": [
+         "claim",
+         "tier"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "claim": {
+          "type": "string"
+         },
+         "tier": {
+          "enum": [
+           "established",
+           "plausible",
+           "thin",
+           "opinion"
+          ]
+         },
+         "note": {
+          "type": "string"
+         }
         }
+       }
+      }
+     },
+     "additionalProperties": false
+    },
+    "sources": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "required": [
+       "key",
+       "kind",
+       "title",
+       "url"
       ],
-      "description": "One protocol. The object is closed: a key that is not declared here is an error in validate.py, so a field the app does not know about cannot ride along unseen."
+      "properties": {
+       "kind": {
+        "enum": [
+         "episode",
+         "newsletter",
+         "page",
+         "paper",
+         "book"
+        ]
+       },
+       "title": {
+        "type": "string"
+       },
+       "date": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date"
+       },
+       "url": {
+        "type": "string",
+        "format": "uri"
+       },
+       "timestamps": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$"
+        }
+       },
+       "key": {
+        "type": "string",
+        "pattern": "^[a-z0-9][a-z0-9-]*$",
+        "description": "Stable identifier for the source within this protocol; dose_basis.source_key and the sources register both refer to it."
+       }
+      },
+      "additionalProperties": false
+     }
+    },
+    "safety": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "if_missed": {
+     "type": "object",
+     "required": [
+      "action",
+      "message"
+     ],
+     "properties": {
+      "action": {
+       "type": "string",
+       "minLength": 1,
+       "description": "The fallback the app offers. A string, not an enum: the vocabulary is descriptive and grows as protocols find different fallbacks, so the constraint is semantic rather than a list. validate.py refuses a scheduling verb, refuses 'none' with a message, refuses any other action without one, and requires a reference-only entry to be 'none' with an empty message. 'guidance_only' offers a suggestion without rescheduling."
+      },
+      "message": {
+       "type": "string"
+      },
+      "source_note": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false
+    },
+    "conflicts": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "conflict_note": {
+     "type": "string"
+    },
+    "app": {
+     "type": "object",
+     "required": [
+      "title",
+      "line",
+      "why",
+      "done"
+     ],
+     "properties": {
+      "title": {
+       "type": "string",
+       "maxLength": 24
+      },
+      "line": {
+       "type": "string",
+       "maxLength": 70
+      },
+      "why": {
+       "type": "string",
+       "maxLength": 70
+      },
+      "done": {
+       "type": "string",
+       "maxLength": 20
+      }
+     },
+     "additionalProperties": false
+    },
+    "tags": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "deviation_from_source": {
+     "type": "object",
+     "required": [
+      "applies",
+      "note"
+     ],
+     "description": "Set when the app's practice differs from what Huberman published. The UI should show it so a person can tell his rule from the app's.",
+     "properties": {
+      "applies": {
+       "type": "boolean"
+      },
+      "note": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false
+    },
+    "contraindications": {
+     "type": "array",
+     "description": "Conditions the app must route around. The action is always ask_a_clinician or skip; the library never diagnoses and never changes a dose.",
+     "items": {
+      "type": "object",
+      "required": [
+       "condition",
+       "action",
+       "note"
+      ],
+      "properties": {
+       "condition": {
+        "type": "string"
+       },
+       "action": {
+        "enum": [
+         "ask_a_clinician",
+         "skip"
+        ]
+       },
+       "note": {
+        "type": "string"
+       },
+       "source_key": {
+        "type": "string",
+        "description": "The source key this caution comes from, when it is his."
+       },
+       "app_authored": {
+        "type": "boolean",
+        "description": "True when the caution is ours rather than sourced."
+       },
+       "app_reason": {
+        "type": "string",
+        "description": "Why we added a caution he did not state."
+       }
+      },
+      "additionalProperties": false,
+      "description": "A caution that blocks a protocol. Every row says where it comes from, and only one place: a source_key, or app_authored true with a reason. A row that is both says 'he said this' and 'we made this up' at once, and a reader of a safety block cannot act on that, so both is refused as well as neither.",
+      "oneOf": [
+       {
+        "required": [
+         "source_key"
+        ]
+       },
+       {
+        "required": [
+         "app_authored",
+         "app_reason"
+        ],
+        "properties": {
+         "app_authored": {
+          "const": true
+         }
+        }
+       }
+      ]
+     }
     }
+   }
+  },
+  "dose_basis_entry": {
+   "type": "object",
+   "required": [
+    "basis",
+    "note"
+   ],
+   "properties": {
+    "basis": {
+     "enum": [
+      "tested",
+      "within_tested_range",
+      "his_heuristic",
+      "app_default"
+     ]
+    },
+    "note": {
+     "type": "string"
+    },
+    "source_key": {
+     "type": "string",
+     "description": "A source key from this protocol, when the basis is a Huberman page."
+    },
+    "paper": {
+     "type": "string",
+     "description": "The start of one of this protocol's paper citations, when the basis is a study."
+    },
+    "verified": {
+     "enum": [
+      "abstract_read",
+      "methods_read",
+      "as_described"
+     ],
+     "description": "Required when the basis is tested or within_tested_range. methods_read means the paper's methods section was read and it states the dose directly; abstract_read means only the abstract was read and it implies the dose; as_described means it comes from Huberman's description and the paper was not opened."
+    },
+    "verified_note": {
+     "type": "string"
+    },
+    "effect_size_note": {
+     "type": "string",
+     "description": "What is known about the size of the effect at this value, when the provenance is settled and the size is not."
+    },
+    "verified_guard": {
+     "type": "object",
+     "required": [
+      "value",
+      "reason"
+     ],
+     "description": "Pins a verified value so a later pass cannot upgrade it silently. The validator fails if verified differs from the guard.",
+     "properties": {
+      "value": {
+       "enum": [
+        "abstract_read",
+        "methods_read",
+        "as_described"
+       ],
+       "description": "Required when the basis is tested or within_tested_range. methods_read means the paper's methods section was read and it states the dose directly; abstract_read means only the abstract was read and it implies the dose; as_described means it comes from Huberman's description and the paper was not opened."
+      },
+      "reason": {
+       "type": "string"
+      }
+     },
+     "additionalProperties": false
+    }
+   },
+   "additionalProperties": false
   }
+ }
 }
