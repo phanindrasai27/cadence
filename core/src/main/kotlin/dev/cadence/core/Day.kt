@@ -221,7 +221,11 @@ object DayPlanner {
         add("focus.block", wake + 120, wake + 210)
 
         // 4. The middle: the cut-off is a marker, the dip is a slot, lunch has a walk.
-        add("caffeine.cutoff", bedOffset(-600), bedOffset(-600), SlotRole.Anchor)
+        // The offset is the entry's own window start, not a literal: the library states the
+        // number and where it came from, and a marker anchored on a constant drifts from the
+        // data the first time the data moves.
+        val cutoff = bedOffset(windowStart(library, "caffeine.cutoff", -600))
+        add("caffeine.cutoff", cutoff, cutoff, SlotRole.Anchor)
         // The meal default is six hours after waking, not 13:00 on a clock: someone who
         // wakes at 18:00 does not have lunch at one in the afternoon.
         val lunch = inputs.lastMeal?.let { absolute(it) } ?: (wake + 360)
@@ -490,6 +494,14 @@ object DayPlanner {
      * ordinary case. Cloud and overcast numbers are in the library for a later pass;
      * the app has no weather source to choose between them yet.
      */
+    /**
+     * A bed-relative marker's offset, read from the entry that states it. The fallback keeps the
+     * first run working if the library is missing the entry, and is the one place the old literal
+     * still lives.
+     */
+    private fun windowStart(library: ProtocolLibrary, id: String, fallback: Int): Int =
+        library.byId(id)?.practice?.windowMin?.first ?: fallback
+
     private fun lightMinutes(library: ProtocolLibrary, inputs: DayInputs): Int {
         val durations = library.byId("light.morning")?.practice?.durationMin
         return durations?.first ?: 10
