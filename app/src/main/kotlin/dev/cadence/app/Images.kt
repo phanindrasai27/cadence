@@ -66,7 +66,8 @@ object Art {
      */
     fun cachedThumb(path: String, maxPx: Int): Bitmap? {
         thumbs.get(thumbKey(path, maxPx))?.let { return it }
-        val full = cache.get(path) ?: return null
+        val full = cache.get(path)
+        if (full == null) return null
         val longest = maxOf(full.width, full.height)
         if (longest <= 0) return null
         val scale = maxPx.toFloat() / longest
