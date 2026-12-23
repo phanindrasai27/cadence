@@ -51,12 +51,21 @@ class LibraryRenderTest {
     val compose = createAndroidComposeRule<ScreenshotActivity>()
 
     /**
-     * The row's empty box, as the library screen tags it. LibraryScreen.kt owns this string as
-     * a public constant and this test will reference it as soon as both are on the same branch;
-     * until then the copy is here, and the pass-one count printed below is what says whether the
-     * tag is still being found.
+     * The row's empty box, as the library screen tags it: `THUMB_PLACEHOLDER_TAG` in
+     * LibraryScreen.kt, which is the UI lane's file. The copy is here because that constant is
+     * not on this branch yet; the pass-one count printed below is what says whether the tag is
+     * still being found, so a stale copy shows up as zero rows rather than as a silent pass.
      */
     private val placeholder = "exercise-thumb-placeholder"
+
+    /**
+     * The size the rows ask for: a 56dp box at this device's density. Measured at runtime rather
+     * than written down, because the cache key is the path plus this number, and a warm-up at a
+     * different size fills a key nothing reads, which is the failure this whole test exists to
+     * catch one layer down.
+     */
+    private fun thumbPx(): Int =
+        (56 * RuntimeEnvironment.getApplication().resources.displayMetrics.density).toInt()
 
     private val library: List<Exercise> = run {
         val file = File("../library/library.json")
@@ -94,7 +103,7 @@ class LibraryRenderTest {
         // that is present, and a cache already at its cap explains holes that no filter would.
         println("library render, pass 1: ${holes.size} holes of ${names.size} tagged rows, " +
             "${rowExercises.size} exercises identified, ${library.size} in the library; " +
-            "frame cache ${Art.sizeKb()} of ${Art.CAP_KB} KB before warming")
+            "thumbnails ${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB before warming")
 
         if (holes.isEmpty()) {
             // Nothing to warm: this tree's rows carry no drawing, so there is no hole to fill.
@@ -111,17 +120,23 @@ class LibraryRenderTest {
         )
 
         val app = RuntimeEnvironment.getApplication()
-        val paths = rowExercises.flatMap { it.images }
+        val px = thumbPx()
+        // The drawings the rows actually show: the first of each exercise's frames, decoded into
+        // the thumbnail cache at the size the row asks for. Full-size frames were what filled the
+        // 32 MB cache to its cap and left rows empty, so warming them would repeat the bug.
+        val paths = rowExercises.mapNotNull { it.images.firstOrNull() }
         val warm = kotlinx.coroutines.runBlocking {
-            paths.count { path -> Art.load(app, path) != null }
+            paths.count { path -> Art.loadThumb(app, path, px) != null }
         }
-        assertTrue("decoded $warm of ${paths.size} drawings for the rows on screen", warm == paths.size)
+        println("library render: thumbnails at ${px}px, ${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB")
+        assertTrue("decoded $warm of ${paths.size} thumbnails at ${px}px for the rows on screen", warm == paths.size)
 
         pass.value = 1
         compose.waitForIdle()
         val after = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
         println("library render, pass 2: ${after.size} holes after warming ${paths.size} drawings " +
-            "for ${rowExercises.size} rows; frame cache ${Art.sizeKb()} of ${Art.CAP_KB} KB")
+            "for ${rowExercises.size} rows; thumbnails ${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB, " +
+            "frames ${Art.sizeKb()} of ${Art.CAP_KB} KB")
         assertTrue(
             "${after.size} rows still carry the empty box after their drawings were decoded, " +
                 "so the pictures on this screen are not the pictures the data holds",
@@ -141,7 +156,8 @@ class LibraryRenderTest {
      */
     @Composable
     private fun StubRow(exercise: Exercise) {
-        val cached = exercise.images.firstOrNull()?.let { Art.cached(it) }
+        val px = thumbPx()
+        val cached = exercise.images.firstOrNull()?.let { Art.cachedThumb(it, px) }
         Row(
             Modifier
                 .size(320.dp, 48.dp)
@@ -154,7 +170,10 @@ class LibraryRenderTest {
 
     @Test
     fun `the two-pass harness finds a hole, identifies its exercise and clears it`() {
-        val row = library.first { it.images.isNotEmpty() }
+        // The last exercise in the library, not the first: the JVM is shared between test classes
+        // and a decoded thumbnail outlives the test that made it, so a row the library render has
+        // just warmed would start this test warm and its first pass would prove nothing.
+        val row = library.last { it.images.isNotEmpty() }
         val pass = mutableStateOf(0)
 
         compose.setContent {
@@ -162,13 +181,20 @@ class LibraryRenderTest {
         }
         compose.waitForIdle()
         val holes = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
-        assertTrue("the stand-in row with a cold cache did not tag its empty box", holes.size == 1)
+        assertTrue(
+            "the stand-in row with a cold cache did not tag its empty box; if ${row.slug}'s " +
+                "thumbnail was already decoded by another test in this JVM, this test starts warm " +
+                "and its first pass proves nothing",
+            holes.size == 1
+        )
         val text = holes.single().config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
         assertTrue("the hole's row text is '${text}', not '${row.name}'", text != null && text.startsWith(row.name))
 
         val app = RuntimeEnvironment.getApplication()
-        val warm = kotlinx.coroutines.runBlocking { row.images.count { Art.load(app, it) != null } }
-        assertTrue("decoded $warm of ${row.images.size} drawings", warm == row.images.size)
+        val px = thumbPx()
+        val paths = row.images
+        val warm = kotlinx.coroutines.runBlocking { paths.count { Art.loadThumb(app, it, px) != null } }
+        assertTrue("decoded $warm of ${paths.size} thumbnails at ${px}px", warm == paths.size)
 
         pass.value = 1
         compose.waitForIdle()
