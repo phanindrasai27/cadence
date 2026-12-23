@@ -159,6 +159,8 @@ data class Protocol(
     val deviationFromSource: String?,
     /** What can hurt you. The library carries it; the sheet shows it without a tap. */
     val safety: List<String>,
+    /** Conditions that mean ask a clinician or skip, as the library words them. */
+    val contraindications: List<Contraindication> = emptyList(),
     val ifMissed: IfMissed?,
     /** False for reference-only entries, which are never scheduled and never prompted. */
     val scheduled: Boolean,
@@ -166,6 +168,16 @@ data class Protocol(
 ) {
     val isReferenceOnly: Boolean get() = optionality == "reference_only" || !scheduled
 }
+
+/**
+ * Something that means ask first or skip: the library routes conditions to a clinician
+ * rather than to a dose change, and the app shows it as written.
+ */
+data class Contraindication(
+    val condition: String,
+    val action: String,
+    val note: String
+)
 
 /**
  * What the library itself says an evidence tier means. The parser used to keep only the id
@@ -187,6 +199,8 @@ data class ProtocolLibrary(
     val doseSummary: String = "",
     /** Tier id to what the library says that tier means. Empty is allowed and means unknown. */
     val evidenceMeanings: Map<String, EvidenceMeaning> = emptyMap(),
+    /** The only conditions the library is allowed to route, in its own words. */
+    val conditionVocabulary: List<String> = emptyList(),
     /**
      * Unknown keys, missing required fields and the like. The schema closes every
      * object, so an unknown key is a load failure rather than something to ignore:
@@ -210,22 +224,37 @@ object Protocols {
     private val ROOT_KEYS = setOf(
         "schema_version", "library_version", "generated", "title", "subject", "counts", "read_me",
         "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded", "app_rules",
-        "dose_summary"
+        "dose_summary", "condition_vocabulary"
     )
     private val PROTOCOL_KEYS = setOf(
         "id", "name", "category", "optionality", "one_liner", "what_it_is", "his_claim", "mechanism",
         "practice", "variants", "evidence", "sources", "safety", "if_missed", "app", "tags", "conflicts",
-        "conflict_note", "deviation_from_source"
+        "conflict_note", "deviation_from_source", "contraindications"
     )
     private val APP_KEYS = setOf("title", "line", "why", "done")
     private val PRACTICE_KEYS = setOf(
         "anchor", "window_min", "duration_min", "duration_by_condition", "frequency", "details",
-        "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis", "effect_size_note"
+        "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis", "effect_size_note",
+        "per_week"
     )
     private val EVIDENCE_KEYS = setOf("tier", "summary", "papers", "disclosures", "claim_tiers")
-    private val PAPER_KEYS = setOf("id", "citation", "note", "url", "doi", "requires_disclosure")
-    private val DISCLOSURE_KEYS = setOf("paper_id", "covers", "text")
-    private val SOURCE_KEYS = setOf("kind", "title", "date", "url", "timestamps")
+    // The library moved a paper's identifier from "id" to "key" in schema 1.0.0; both are
+    // accepted so one app reads either library.
+    private val PAPER_KEYS = setOf("id", "key", "citation", "note", "url", "doi", "requires_disclosure")
+    private val DISCLOSURE_KEYS = setOf("paper_id", "key", "covers", "text")
+
+    /**
+     * What a disclosure is allowed to say it covers. Closed, so a caveat cannot invent a
+     * topic nobody has defined. The six current tokens are the agreed set; the five legacy
+     * names are what the shipped 2.x library uses, and they stay accepted until the tree's
+     * data moves to 1.0.0, at which point they should be deleted rather than left here.
+     */
+    private val COVER_TOKENS = setOf(
+        "authorship", "funding", "sample", "design", "registration", "peer_review",
+        "industry_funding", "author_overlap", "retrospective_registration", "methods_disputed",
+        "published_reply"
+    )
+    private val SOURCE_KEYS = setOf("kind", "title", "date", "url", "timestamps", "key")
     private val IF_MISSED_KEYS = setOf("action", "message", "source_note")
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -254,8 +283,23 @@ object Protocols {
                     (evidence["papers"] as? JsonArray)?.forEach { paper ->
                         (paper as? JsonObject)?.let { checkKeys(it, PAPER_KEYS, "$id.paper", errors) }
                     }
+                    // verified says how far someone read; methods_read only means anything
+                    // with a note saying what the methods said.
+                    (obj["practice"] as? JsonObject)?.let { practice ->
+                        ((practice["dose_basis"] as? JsonObject)?.get("duration_min") as? JsonObject)
+                            ?.let { basis -> checkVerified(basis, "$id.duration_min", errors) }
+                        ((practice["dose_basis"] as? JsonObject)?.get("window_min") as? JsonObject)
+                            ?.let { basis -> checkVerified(basis, "$id.window_min", errors) }
+                    }
                     (evidence["disclosures"] as? JsonArray)?.forEach { disclosure ->
-                        (disclosure as? JsonObject)?.let { checkKeys(it, DISCLOSURE_KEYS, "$id.disclosure", errors) }
+                        val obj = disclosure as? JsonObject ?: return@forEach
+                        checkKeys(obj, DISCLOSURE_KEYS, "$id.disclosure", errors)
+                        (obj["covers"] as? JsonArray)?.forEach { token ->
+                            val value = (token as? JsonPrimitive)?.content ?: return@forEach
+                            if (value !in COVER_TOKENS) {
+                                errors += "$id.disclosure: covers \"$value\", which is not one of $COVER_TOKENS"
+                            }
+                        }
                     }
                 }
                 (obj["sources"] as? JsonArray)?.forEach { source ->
@@ -263,6 +307,9 @@ object Protocols {
                 }
                 record(obj)
             }
+            ?: emptyList()
+        val conditions = ((root["condition_vocabulary"] as? JsonObject)?.get("conditions") as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.content?.takeIf { text -> text.isNotBlank() } }
             ?: emptyList()
         val meanings = (root["evidence_scale"] as? JsonArray)
             ?.mapNotNull { element ->
@@ -292,6 +339,7 @@ object Protocols {
             protocols = protocols,
             evidenceScale = scale,
             evidenceMeanings = meanings,
+            conditionVocabulary = conditions,
             errors = errors
         )
     }
@@ -329,6 +377,14 @@ object Protocols {
             },
             deviationFromSource = deviation(o),
             safety = strings(o, "safety"),
+            contraindications = (o["contraindications"] as? JsonArray)?.mapNotNull { element ->
+                val entry = element as? JsonObject ?: return@mapNotNull null
+                Contraindication(
+                    condition = string(entry, "condition") ?: return@mapNotNull null,
+                    action = string(entry, "action") ?: "",
+                    note = string(entry, "note") ?: ""
+                )
+            } ?: emptyList(),
             scheduled = scheduled,
             card = (o["app"] as? JsonObject)?.let { card ->
                 AppCard(
@@ -350,7 +406,7 @@ object Protocols {
     private fun papers(evidence: JsonObject): List<Paper> =
         (evidence["papers"] as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
-            val id = string(obj, "id") ?: return@mapNotNull null
+            val id = string(obj, "id") ?: string(obj, "key") ?: return@mapNotNull null
             Paper(
                 id = id,
                 citation = string(obj, "citation") ?: "",
@@ -362,13 +418,31 @@ object Protocols {
             )
         } ?: emptyList()
 
+    /**
+     * A disclosure names the paper it belongs to and what it covers. The library's own
+     * ruling is that an unattributed disclosure is the thing this file exists to prevent,
+     * so a bare sentence is a load error rather than a statement the screen cannot source.
+     */
+    private val VERIFIED_VALUES = setOf("abstract_read", "methods_read", "unverified")
+
+    private fun checkVerified(basis: JsonObject, where: String, errors: MutableList<String>) {
+        val value = string(basis, "verified") ?: return
+        if (value !in VERIFIED_VALUES) {
+            errors += "$where: verified \"$value\" is not one of $VERIFIED_VALUES"
+        }
+        if (value == "methods_read" && string(basis, "verified_note").isNullOrBlank()) {
+            errors += "$where: methods_read needs a verified_note saying what the methods said"
+        }
+    }
+
     private fun disclosures(evidence: JsonObject): List<Disclosure> =
         (evidence["disclosures"] as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
-            val paperId = string(obj, "paper_id") ?: return@mapNotNull null
+            val paperId = string(obj, "paper_id") ?: string(obj, "key") ?: return@mapNotNull null
             Disclosure(
                 paperId = paperId,
-                covers = (obj["covers"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(),
+                covers = (obj["covers"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }
+                    ?: emptyList(),
                 text = string(obj, "text") ?: ""
             )
         } ?: emptyList()
