@@ -133,5 +133,19 @@
       "id": "c01",
       "rule": null
     }
+  ],
+  "no_case": [
+    {
+      "rule": "R8",
+      "why": "A departure from him is disclosed in the entry. No data edit falsifies that; a reader does."
+    },
+    {
+      "rule": "R12",
+      "why": "The sheet is generated. build.py --check in CI is the referee; there is no data edit to mutate."
+    },
+    {
+      "rule": "R7",
+      "why": "Enforced by review until the dose_basis change lands; that change brings m33 and m34, and this exception comes out with it."
+    }
   ]
 }

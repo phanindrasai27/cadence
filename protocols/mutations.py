@@ -292,6 +292,10 @@ CASES = [
 ]
 
 
+def text_why(value):
+    return isinstance(value, str) and len(value.strip()) >= 10
+
+
 def check_lock():
     """The case list and the lock have to agree, or a case can be deleted and the suite still says ok.
 
@@ -354,6 +358,36 @@ def check_lock():
                 f"{case_id} targets {rule}, which is not a rule in CHALLENGES.md; a case cannot point at a "
                 "rule that no longer exists"
             )
+
+    # The reverse question, which the case list cannot ask: does every rule have a case?
+    # Without this, a rule can lose its last case and the suite still prints a green count.
+    exempt = {}
+    for entry in lock.get("no_case") or []:
+        if not isinstance(entry, dict):
+            problems.append("mutations.lock.json: every no_case entry must be an object")
+            continue
+        rule = entry.get("rule")
+        if not isinstance(rule, str):
+            problems.append("mutations.lock.json: a no_case entry needs a rule")
+            continue
+        if not text_why(entry.get("why")):
+            problems.append(f"mutations.lock.json: {rule} is excused without a why; an exception is a reason")
+        if rule in locked.values():
+            problems.append(
+                f"mutations.lock.json: {rule} is excused from having a case, but a case targets it; "
+                "remove the exception"
+            )
+        exempt[rule] = entry.get("why")
+    for rule in sorted(rules):
+        if rule in locked.values() or rule in exempt:
+            continue
+        problems.append(
+            f"{rule} has no mutation case and no no_case entry; a rule with no failing case is a sentence, "
+            "not a check"
+        )
+    for rule in sorted(exempt):
+        if rules and rule not in rules:
+            problems.append(f"mutations.lock.json: {rule} is excused, but it is not a rule in CHALLENGES.md")
     return problems
 
 
