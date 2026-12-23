@@ -57,12 +57,20 @@ def m01_brown_reworded_no_disclosure(f):
     p["evidence"]["disclosures"] = []
 
 
-def m02_industry_disclosure_on_other_paper(f):
-    """The industry-funding disclosure re-filed against a paper that does not declare it."""
-    src = protocol(f["protocols"], "light.morning")
-    moved = src["evidence"]["disclosures"].pop()
-    moved["paper_id"] = "mason-2022-pnas-light-sleep"
-    protocol(f["protocols"], "light.evening-dim")["evidence"]["disclosures"] = [moved]
+def m46_disclosure_dropped_from_the_entry_that_needs_it(f):
+    """The industry-funding disclosure is deleted from the entry whose paper requires it."""
+    protocol(f["protocols"], "light.morning")["evidence"]["disclosures"] = []
+
+
+def m47_disclosure_on_a_paper_that_does_not_require_it(f):
+    """A disclosure is filed against a paper whose requires_disclosure never asked for that topic."""
+    protocol(f["protocols"], "light.evening-dim")["evidence"]["disclosures"] = [
+        {
+            "paper_id": "mason-2022-pnas-light-sleep",
+            "covers": ["industry_funding"],
+            "text": "Industry funding is disclosed here, against a paper that does not declare it.",
+        }
+    ]
 
 
 def m03_balban_no_disclosure(f):
@@ -89,13 +97,15 @@ def m06_blog_post(f):
 
 def m10_orphan_paper_id(f):
     """A disclosure naming a paper this entry does not cite."""
-    protocol(f["protocols"], "light.morning")["evidence"]["disclosures"] = [
+    # Appended, not substituted: the entry keeps the disclosure it owes, so the only thing wrong
+    # is the stray one, and the case fails on that rule alone.
+    protocol(f["protocols"], "light.morning")["evidence"]["disclosures"].append(
         {
             "paper_id": "balban-2023-cell-rep-med",
             "covers": ["industry_funding"],
-            "text": "A disclosure that belongs to a paper this entry never cites.",
+            "text": "Industry funding is disclosed here, against a paper this entry never cites.",
         }
-    ]
+    )
 
 
 def m14_requirement_edited_away(f):
@@ -120,6 +130,20 @@ def m17_paper_id_renamed(f):
 
 
 # --- if_missed --------------------------------------------------------------
+
+def m48_established_paper_with_no_address(f):
+    """An established paper keeps its citation and loses both the DOI and the URL a reader would open."""
+    pap = paper(f["protocols"], "light.morning", "brown-2022-plos-biology")
+    pap.pop("doi", None)
+    pap.pop("url", None)
+    # The lock is the independent record, so it has to agree that the paper never had an address.
+    # Leaving the pins in place would fire the lock comparison as well, and the case would be
+    # rejected twice for one edit.
+    for entry in f["papers"]["papers"]:
+        if entry.get("id") == "brown-2022-plos-biology":
+            entry.pop("doi", None)
+            entry.pop("url", None)
+
 
 def m07_reference_only_prompt_today(f):
     """A reference-only entry scheduled through if_missed.action = prompt_today."""
@@ -226,9 +250,11 @@ def m20_headline_stronger_than_every_part(f):
 def m32_subclaim_repeats_the_headline(f):
     """A split that does not split: the sub-claim is the entry's own headline, at a lower tier.
 
-    food.window is the only entry the library still splits, so it is the only subject this case
-    can have: a case pointed at an entry that no longer carries a split mutates nothing and passes
-    for the wrong reason.
+    food.window is the only entry the split survives the library migration in. Until that migration
+    lands five entries carry one - light.morning, sleep.environment, caffeine.cutoff, food.window and
+    move.morning - and afterwards only food.window does, so this is the one target that keeps a
+    subject at both heads. A case pointed at an entry with no split mutates nothing and passes for
+    the wrong reason.
     """
     p = protocol(f["protocols"], "food.window")
     p["evidence"]["claim_tiers"][0]["claim"] = p["his_claim"]
@@ -262,11 +288,13 @@ def c01_reworded_citation_everywhere(f):
 
 CASES = [
     ("m01 Brown reworded, disclosure dropped", m01_brown_reworded_no_disclosure, "requires a disclosure covering 'industry_funding'"),
-    ("m02 industry disclosure on another paper", m02_industry_disclosure_on_other_paper, "does not declare"),
+    ("m46 disclosure dropped from the entry that needs it", m46_disclosure_dropped_from_the_entry_that_needs_it, "requires a disclosure covering 'industry_funding'"),
+    ("m47 disclosure on a paper that does not require it", m47_disclosure_on_a_paper_that_does_not_require_it, "does not declare"),
     ("m03 Balban cited, no disclosure", m03_balban_no_disclosure, "requires a disclosure covering 'author_overlap'"),
     ("m04 papers: [{}]", m04_empty_paper_object, "has no id"),
     ("m05 papers: [{citation: ''}]", m05_empty_citation, "has an empty citation"),
     ("m06 citation: 'some blog post'", m06_blog_post, "needs a url or a DOI"),
+    ("m48 established paper with no address", m48_established_paper_with_no_address, "needs a url or a DOI"),
     ("m07 reference-only via prompt_today", m07_reference_only_prompt_today, "is not in the closed set"),
     ("m08 reference-only via schedule", m08_reference_only_schedule, "is not in the closed set"),
     ("m09 thin parent, established sub-claim", m09_thin_parent_established_subclaim, "stronger than"),

@@ -100,6 +100,20 @@ jobs:
              protocols/papers.lock.json protocols/protocols.id-lock.json protocols/mutations.py \
              protocols/mutations.lock.json protocols/CHALLENGES.md protocols/build.py "$work"/
           ( cd "$work" && python3 mutations.py )
+      # A case can be rejected for the wrong reason: the suite's own verdict is "rejected, and the
+      # expected text appears", which also passes when a different rule did the rejecting. This
+      # asks every case what it actually produced, and fails when a case is accepted or is rejected
+      # without ever naming the rule it targets.
+      - name: Every case fails on the rule it names
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cp protocols/protocols.json protocols/validate.py protocols/protocols.schema.json \
+             protocols/papers.lock.json protocols/protocols.id-lock.json protocols/mutations.py \
+             protocols/mutations.lock.json protocols/CHALLENGES.md protocols/build.py \
+             protocols/mutation_reasons.py "$work"/
+          ( cd "$work" && python3 mutation_reasons.py )
+
       # The id lock fails closed: a validator that passes without it would let a renamed
       # or deleted protocol through unnoticed, so the gate proves the lock is required.
       - name: A missing id lock must fail
