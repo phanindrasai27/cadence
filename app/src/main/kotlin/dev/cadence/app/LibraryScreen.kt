@@ -10,7 +10,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,13 +114,19 @@ fun LibraryScreen(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { it.slug }) { exercise ->
                 Card(onClick = { onOpen(exercise.slug) }) {
-                    Text(exercise.name, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        text = exercise.primary.joinToString(", ") { it.label } +
-                            " · " + exercise.equipment.joinToString(", "),
-                        color = Ink.muted,
-                        style = Type.micro
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ExerciseThumb(exercise.images)
+                        Spacer(Modifier.width(Space.m))
+                        Column(Modifier.weight(1f)) {
+                            Text(exercise.name, color = Ink.text, style = Type.bodyStrong)
+                            Text(
+                                text = exercise.primary.joinToString(", ") { it.label } +
+                                    " · " + exercise.equipment.joinToString(", "),
+                                color = Ink.muted,
+                                style = Type.micro
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -235,6 +248,37 @@ fun ExercisePicker(
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * The library is the one screen with pictures in it and it shipped them blank, which made
+ * 337 exercises read as a list of words. This is the START drawing at 56dp, decoded off the
+ * main thread, inside a fixed box so a row is the same height before and after its image
+ * lands and the list cannot jump under a thumb.
+ */
+@Composable
+private fun ExerciseThumb(images: List<String>, size: Int = 56) {
+    val context = LocalContext.current
+    val path = images.firstOrNull()
+    val bitmap by produceState<android.graphics.Bitmap?>(null, path) {
+        value = path?.let { runCatching { Art.load(context, it) }.getOrNull() }
+    }
+    Box(
+        Modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape(Radius.chip))
+            .background(Ink.surfaceHigh.copy(alpha = 0.5f)),
+        contentAlignment = Alignment.Center
+    ) {
+        bitmap?.let {
+            Image(
+                bitmap = it.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(4.dp)
+            )
         }
     }
 }
