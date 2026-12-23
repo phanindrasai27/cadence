@@ -18,6 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -265,11 +266,16 @@ private fun ExerciseThumb(images: List<String>, size: Int = 56) {
     val bitmap by produceState<android.graphics.Bitmap?>(null, path) {
         value = path?.let { runCatching { Art.load(context, it) }.getOrNull() }
     }
+    // While there is no drawing, the box carries a tag. Any render can then assert that no
+    // placeholder is present, which catches a cold image cache on every screen that shows
+    // pictures, rather than relying on each screen's test to remember to warm one.
+    val placeholder = if (bitmap == null) Modifier.testTag(THUMB_PLACEHOLDER_TAG) else Modifier
     Box(
         Modifier
             .size(size.dp)
             .clip(RoundedCornerShape(Radius.chip))
-            .background(Ink.surfaceHigh.copy(alpha = 0.5f)),
+            .background(Ink.surfaceHigh.copy(alpha = 0.5f))
+            .then(placeholder),
         contentAlignment = Alignment.Center
     ) {
         bitmap?.let {
@@ -282,3 +288,9 @@ private fun ExerciseThumb(images: List<String>, size: Int = 56) {
         }
     }
 }
+
+/**
+ * The tag a thumbnail box carries while it has no drawing. A render that finds this tag
+ * anywhere on screen is a render of holes, whatever else it shows.
+ */
+const val THUMB_PLACEHOLDER_TAG = "exercise-thumb-placeholder"
