@@ -263,8 +263,12 @@ fun ExercisePicker(
 private fun ExerciseThumb(images: List<String>, size: Int = 56) {
     val context = LocalContext.current
     val path = images.firstOrNull()
-    val bitmap by produceState<android.graphics.Bitmap?>(null, path) {
-        value = path?.let { runCatching { Art.load(context, it) }.getOrNull() }
+    // Seeded from the cache, the way MovementFrames already does it: a drawing that has been
+    // decoded once draws on the first frame instead of after a decode, so a library scrolled
+    // back over does not flash grey. A cold one still arrives asynchronously.
+    val px = (size * context.resources.displayMetrics.density).toInt()
+    val bitmap by produceState(initialValue = path?.let { Art.cachedThumb(it, px) }, path, px) {
+        if (value == null) value = path?.let { runCatching { Art.loadThumb(context, it, px) }.getOrNull() }
     }
     // While there is no drawing, the box carries a tag. Any render can then assert that no
     // placeholder is present, which catches a cold image cache on every screen that shows
