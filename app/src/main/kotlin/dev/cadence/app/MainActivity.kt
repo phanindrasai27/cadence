@@ -343,7 +343,7 @@ private fun CadenceApp() {
                 is Screen.ProtocolDetail -> {
                     val protocol = protocols?.byId(place.id)
                     if (protocol != null) {
-                        ProtocolSheet(protocol, protocols?.version ?: "", onClose = { screen = Screen.Today })
+                        ProtocolSheet(protocol, protocols?.version ?: "", doseSummary = protocols?.doseSummary ?: "", onClose = { screen = Screen.Today })
                     } else {
                         TodayScreen(
                             session = session, loggedToday = loggedToday, profile = profile,

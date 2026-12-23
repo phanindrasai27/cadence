@@ -147,6 +147,43 @@ class ProtocolTest {
     }
 
     @Test
+    fun `a number carries where it came from, and the library says so in a closed key set`() {
+        assertTrue(library.valid, "the shipped library reports errors: ${library.errors.take(3)}")
+        // The schema the library loop is adding: dose_basis on the parameter, window_is_dose where
+        // window_min is a time he states, and the two notes that carry the reason.
+        val withBasis = File("../protocols/protocols.json").readText().replaceFirst(
+            "\"anchor\": \"wake\",",
+            "\"anchor\": \"wake\", \"dose_basis\": {\"duration_min\": {\"basis\": \"his_heuristic\", " +
+                "\"source_key\": \"page-daily-blueprint\", " +
+                "\"effect_size_note\": \"How much longer helps is unmeasured.\"}}, " +
+                "\"window_is_dose\": true, \"window_note\": \"His boundary, not a tested one.\","
+        )
+        val parsed = Protocols.parse(withBasis)
+        assertTrue(parsed.valid, "a practice carrying the basis keys is a load error: ${parsed.errors.take(3)}")
+        val practice = parsed.protocols.first { it.practice?.doseBasis?.isNotEmpty() == true }.practice!!
+        assertEquals(true, practice.windowIsDose)
+        val basis = practice.graded().single()
+        assertEquals("His number, not tested", basis.label)
+        assertEquals("Nobody has measured this dose against another.", basis.secondLine)
+        assertEquals("How much longer helps is unmeasured.", basis.effectSizeNote)
+        assertEquals("page-daily-blueprint", basis.sourceKey)
+    }
+
+    @Test
+    fun `safety is carried into the model, so the screen can show it without a tap`() {
+        assertTrue(library.valid, "the shipped library reports errors: ${library.errors.take(3)}")
+        val withSafety = library.protocols.filter { it.safety.isNotEmpty() }
+        assertTrue(withSafety.size >= 10, "only ${withSafety.size} protocols carry safety lines")
+        val lines = withSafety.sumOf { it.safety.size }
+        assertTrue(lines >= 20, "only $lines safety lines reached the model")
+        val light = library.protocols.first { it.id == "light.morning" }
+        assertTrue(
+            light.safety.any { it.contains("Never look directly at the sun") },
+            "the sun warning did not reach the model: ${light.safety}"
+        )
+    }
+
+    @Test
     fun `a missed protocol has three outcomes, not two`() {
         val outcomes = library.protocols.mapNotNull { it.ifMissed?.outcome }.toSet()
         assertTrue(MissedOutcome.Guidance in outcomes, "no protocol uses guidance_only")
