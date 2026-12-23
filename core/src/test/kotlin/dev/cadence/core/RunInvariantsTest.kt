@@ -7,15 +7,52 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The runner's invariants over random sessions and random behaviour.
+ * The runner's invariants over random sessions and over the cases that are easy to get
+ * quietly wrong.
  *
  * The number this protects is the week's volume: it is what the progress maths and the
  * plan adaptation both read, so a session that reports more or fewer sets than the person
  * actually did is a wrong number at the centre of the product.
+ *
+ * The random sweep is the wide instrument: 400 sessions with random plans, random
+ * behaviour and random weights. The focused cases below it are the narrow one: each names
+ * a rule a person would notice breaking (a skip that still counted, a swap that lost the
+ * sets already done, rest offered after the last set). This file absorbed the sweep's
+ * RunPropertyTest, which covered the same runner; one home for one runner.
  */
 class RunInvariantsTest {
 
     private val catalog: List<Exercise> by lazy { Catalog.bundled() }
+
+    private val today = LocalDate.of(2026, 12, 23)
+
+    private fun exercise(timed: Boolean = false, unilateral: Boolean = false): Exercise =
+        catalog.first { it.timed == timed && it.unilateral == unilateral && it.met > 0 }
+
+    private fun block(
+        sets: Int = 3,
+        reps: Int = 10,
+        rest: Int = 60,
+        seconds: Int = 0,
+        unilateral: Boolean = false
+    ): PlannedBlock = PlannedBlock(
+        exercise = exercise(timed = seconds > 0, unilateral = unilateral),
+        sets = sets,
+        reps = reps,
+        restSeconds = rest,
+        seconds = seconds,
+        role = "Main"
+    )
+
+    private fun session(vararg blocks: PlannedBlock): Session = Session(
+        day = today,
+        blocks = blocks.toList(),
+        workSeconds = blocks.sumOf { it.workSeconds },
+        clockSeconds = blocks.sumOf { it.clockSeconds },
+        kcal = 0.0
+    )
+
+    private fun run(vararg blocks: PlannedBlock) = SessionRun(session(*blocks))
 
     @Test
     fun `what the log records is what he actually did`() {
@@ -78,5 +115,122 @@ class RunInvariantsTest {
         }
         println("run invariants: 400 random sessions, $completed sets completed, $swaps swaps, $skips skips")
         assertTrue(swaps > 0 && skips > 0, "the sweep never exercised a swap ($swaps) or a skip ($skips)")
+    }
+
+    @Test
+    fun `finishing every set logs the work that was prescribed`() {
+        val blocks = arrayOf(block(), block(sets = 2, reps = 12), block(seconds = 30))
+        val run = run(*blocks)
+        var guard = 0
+        while (!run.finished && guard++ < 200) run.completeSet()
+
+        val log = run.log(72.0)
+        assertTrue(run.finished, "the run never finished")
+        assertTrue(run.doneSets == run.totalSets, "done ${run.doneSets} of ${run.totalSets} sets")
+        assertTrue(log.blocks.size == blocks.size, "logged ${log.blocks.size} blocks for ${blocks.size}")
+        log.blocks.zip(blocks).forEach { (logged, planned) ->
+            assertTrue(!logged.skipped, "${logged.name} was logged as skipped after every set was done")
+            assertTrue(
+                logged.completedSets == planned.sets,
+                "${logged.name}: logged ${logged.completedSets} sets of ${planned.sets}"
+            )
+            assertTrue(logged.workSeconds > 0, "${logged.name}: finished with no work recorded")
+            assertTrue(logged.kcal > 0, "${logged.name}: finished with no energy recorded")
+        }
+        assertTrue(log.sets == run.totalSets, "the log credits ${log.sets} sets, the run did ${run.totalSets}")
+    }
+
+    @Test
+    fun `a skipped exercise earns no volume and no energy`() {
+        val run = run(block(), block(sets = 4))
+        run.skipExercise() // the first block, untouched
+        val log = run.log(72.0)
+        val first = log.blocks.first()
+        assertTrue(first.skipped, "the skipped block is not marked skipped")
+        assertTrue(first.creditedSets == 0, "the skipped block credits ${first.creditedSets} sets")
+        assertTrue(first.workSeconds == 0, "the skipped block records ${first.workSeconds} seconds of work")
+        assertTrue(first.kcal == 0.0, "the skipped block records ${first.kcal} kcal")
+        assertTrue(Balance.credits(first).isEmpty(), "the skipped block still credits muscles")
+    }
+
+    @Test
+    fun `skipping after some sets keeps the sets that were done`() {
+        val run = run(block(sets = 3))
+        run.completeSet()
+        run.completeSet()
+        run.skipExercise()
+        val logged = run.log(72.0).blocks.first()
+        assertTrue(
+            logged.creditedSets == 2,
+            "two sets were done before the skip and ${logged.creditedSets} were credited"
+        )
+    }
+
+    @Test
+    fun `quitting mid-session credits only what was done`() {
+        val run = run(block(sets = 3), block(sets = 3), block(sets = 3))
+        run.completeSet()
+        val log = run.log(72.0)
+        assertTrue(log.sets == 1, "one set was done and the log credits ${log.sets}")
+        assertTrue(
+            log.blocks.drop(1).all { it.creditedSets == 0 },
+            "an exercise that was never reached was credited"
+        )
+    }
+
+    @Test
+    fun `rest is offered between sets and never after the last one`() {
+        val run = run(block(sets = 3, rest = 45))
+        run.completeSet()
+        assertTrue(run.restAfterSet() == 45, "no rest after the first set of three")
+        run.completeSet()
+        assertTrue(run.restAfterSet() == 45, "no rest after the second set of three")
+        run.completeSet()
+        assertTrue(run.restAfterSet() == 0, "rest was offered after the last set")
+        assertTrue(run.restAfterSet() == 0, "rest was offered once the session had finished")
+    }
+
+    @Test
+    fun `a swap keeps the prescription and never loses sets already done`() {
+        val run = run(block(sets = 3, reps = 8, rest = 90))
+        run.completeSet()
+        run.completeSet()
+        val replacement = catalog.first { it.slug != run.current!!.block.exercise.slug && !it.timed }
+        run.swap(replacement)
+
+        assertTrue(run.current!!.block.sets == 3, "the swap changed the number of sets")
+        assertTrue(run.current!!.block.reps == 8, "the swap changed the reps")
+        assertTrue(run.current!!.block.restSeconds == 90, "the swap changed the rest")
+        assertTrue(run.current!!.block.exercise.slug == replacement.slug, "the swap did not take")
+        assertTrue(
+            run.current!!.completedSets == 2,
+            "two sets were done before the swap and the new block shows ${run.current!!.completedSets}"
+        )
+        assertTrue(run.doneSets == 2, "the swap changed the sets done from 2 to ${run.doneSets}")
+    }
+
+    @Test
+    fun `logging twice reports the same session`() {
+        val run = run(block(), block())
+        run.completeSet()
+        val once = run.log(72.0)
+        val twice = run.log(72.0)
+        assertTrue(once.blocks == twice.blocks, "the log changed between two calls")
+    }
+
+    @Test
+    fun `nothing in a log is negative`() {
+        val run = run(block(), block(seconds = 20))
+        run.completeSet()
+        run.skipExercise()
+        val log = run.log(72.0)
+        log.blocks.forEach { b ->
+            assertTrue(b.workSeconds >= 0, "${b.name}: negative work")
+            assertTrue(b.restSeconds >= 0, "${b.name}: negative rest")
+            assertTrue(b.kcal >= 0.0, "${b.name}: negative energy")
+            assertTrue(b.completedSets in 0..b.sets, "${b.name}: ${b.completedSets} completed of ${b.sets}")
+        }
+        assertTrue(run.doneSets <= run.totalSets, "${run.doneSets} sets done of ${run.totalSets}")
+        assertTrue(run.progress in 0f..1f, "progress ${run.progress}")
     }
 }
