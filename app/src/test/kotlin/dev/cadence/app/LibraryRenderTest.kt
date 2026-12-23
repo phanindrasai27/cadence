@@ -112,28 +112,34 @@ class LibraryRenderTest {
         }.distinct()
         // The cache's own size, read rather than assumed: a warm-up that returns is not a bitmap
         // that is present, and a cache already at its cap explains holes that no filter would.
+        // The identity step runs against every drawn row, not only against the holes: a row whose
+        // merged text stops starting with the exercise's name is the thing the warm-up depends on,
+        // and when there are no holes a version that only identified holes would never run it.
+        val rows = rowsDrawn()
         println("library render, pass 1: ${holes.size} holes of ${names.size} tagged rows, " +
-            "${rowExercises.size} exercises identified, ${library.size} in the library; " +
+            "$rows rows identified of ${library.size} in the library, " +
             "thumbnails ${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB before warming")
 
+        // Zero holes means one of two things and they are not the same: every row drew, or no row
+        // was looked at. The row count is what separates them. A device's cache is warm in the
+        // ordinary case, so this is the state to assert in rather than a cold one.
+        assertTrue(
+            "no row was drawn at all, so ${holes.size} holes is a statement about an empty screen " +
+                "rather than about pictures; thumbnails ${Art.thumbSizeKb()} KB of ${Art.THUMB_CAP_KB} KB",
+            rows > 0
+        )
+        // A hole is a row, so there cannot be more holes than rows. This is the identity step
+        // firing on every run: if the row's text stops naming its exercise, rows falls to zero
+        // while the tags remain, and the failure names both counts.
+        assertTrue(
+            "the screen tagged ${holes.size} rows as empty and only $rows rows could be identified " +
+                "by their text, so the warm-up would have nothing to warm",
+            holes.size <= rows
+        )
+
         if (holes.isEmpty()) {
-            // Zero holes means one of two things and they are not the same: every row drew, or no
-            // row was looked at. Counting the rows the screen drew is what tells them apart, so a
-            // zero here is a claim with a number behind it rather than a silent pass.
-            val rows = rowsDrawn()
             println("library render: no holes among $rows drawn rows; thumbnails " +
                 "${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB, frames ${Art.sizeKb()} of ${Art.CAP_KB} KB")
-            // Zero holes means one of two things and they are not the same: every row drew, or no
-            // row was looked at. The row count is what separates them. A device's cache is warm
-            // in the ordinary case, so this is the state to assert in rather than a cold one.
-            assertTrue(
-                "no row was drawn at all, so zero holes is a statement about an empty screen rather " +
-                    "than about pictures; thumbnails ${Art.thumbSizeKb()} KB of ${Art.THUMB_CAP_KB} KB",
-                rows > 0
-            )
-            // Not a second assertion: with rows above zero, "the cache is non-empty or rows were
-            // drawn" is true by construction, and an assertion that cannot fail is decoration.
-            // The cache figure is printed beside the count instead, where a reader can use it.
             return
         }
 
