@@ -74,14 +74,14 @@ fun ProgressScreen(
             Text(
                 text = dev.cadence.core.DayPlanner.morningsInWords(mornings),
                 color = Ink.text,
-                fontSize = 15.sp
+                style = Type.body
             )
             if (adherence != null) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     "${adherence.done} of ${adherence.planned} planned sessions done in ${program?.name ?: "the program"}",
                     color = Ink.muted,
-                    fontSize = 12.sp
+                    style = Type.caption
                 )
             }
         }
@@ -100,7 +100,7 @@ fun ProgressScreen(
                     Text(
                         if (count == 0) "" else "$count",
                         color = if (week == Balance.weekStart(today)) Ink.accent else Ink.muted,
-                        fontSize = 10.sp
+                        style = Type.micro
                     )
                     Spacer(Modifier.height(2.dp))
                     Box(
@@ -125,7 +125,7 @@ fun ProgressScreen(
         Text(
             "${trained.size} days trained in the last eight weeks",
             color = Ink.muted,
-            fontSize = 11.sp
+            style = Type.micro
         )
 
         Spacer(Modifier.height(18.dp))
@@ -140,7 +140,7 @@ fun ProgressScreen(
                     "A set counts fully for the muscle that drives it and half for the one that helps. " +
                         "The bands are ordinary volume guidance, not data from the exercise library.",
                     color = Ink.muted,
-                    fontSize = 11.sp
+                    style = Type.micro
                 )
             }
             if (sessions.isNotEmpty()) {
@@ -156,13 +156,13 @@ fun ProgressScreen(
                             Text(
                                 session.day.format(DateTimeFormatter.ofPattern("EEE d MMM")),
                                 color = Ink.text,
-                                fontSize = 13.sp,
+                                style = Type.label,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
                                 "${session.sets} sets · ${session.kcal.roundToInt()} kcal",
                                 color = Ink.muted,
-                                fontSize = 12.sp
+                                style = Type.caption
                             )
                         }
                     }
@@ -177,7 +177,7 @@ fun ProgressScreen(
 private fun Figure(value: String, label: String) {
     Column {
         Text(label.uppercase(), color = Ink.muted, fontSize = 9.sp, letterSpacing = 1.sp)
-        Text(value, color = Ink.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        Text(value, color = Ink.text, style = Type.headline)
     }
 }
 
@@ -193,11 +193,11 @@ private fun BalanceRow(muscle: Muscle, sets: Double) {
     }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(muscle.label, color = Ink.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text(muscle.label, color = Ink.text, style = Type.body, modifier = Modifier.weight(1f))
             Text(
                 "${sets.roundToInt()} / ${band.first}–${band.last}",
                 color = if (status == BalanceStatus.Short) Ink.warn else Ink.muted,
-                fontSize = 12.sp
+                style = Type.caption
             )
         }
         Spacer(Modifier.height(6.dp))

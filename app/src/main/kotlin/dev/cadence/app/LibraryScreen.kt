@@ -100,7 +100,7 @@ fun LibraryScreen(
             text = if (onlyMyKit) "${results.size} of ${index.all.size} exercises, with your kit"
             else "${results.size} of ${index.all.size} exercises",
             color = Ink.muted,
-            fontSize = 12.sp
+            style = Type.caption
         )
         Spacer(Modifier.height(6.dp))
 
@@ -112,7 +112,7 @@ fun LibraryScreen(
                         text = exercise.primary.joinToString(", ") { it.label } +
                             " · " + exercise.equipment.joinToString(", "),
                         color = Ink.muted,
-                        fontSize = 11.sp
+                        style = Type.micro
                     )
                 }
             }
@@ -130,12 +130,12 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String =
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         if (value.isEmpty()) {
-            Text(placeholder, color = Ink.muted, fontSize = 14.sp)
+            Text(placeholder, color = Ink.muted, style = Type.body)
         }
         BasicTextField(
             value = value,
             onValueChange = onChange,
-            textStyle = TextStyle(color = Ink.text, fontSize = 14.sp),
+            textStyle = Type.body.copy(color = Ink.text),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -158,12 +158,12 @@ fun ExerciseDetailScreen(exercise: Exercise?, onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        ScreenHeader(exercise.name, action = "Back", onAction = onBack)
+        ScreenHeader(exercise.name, onBack = onBack)
         Text(
             exercise.category.label + " · " + exercise.difficulty.name.lowercase() +
                 if (exercise.timed) " · timed" else " · reps",
             color = Ink.muted,
-            fontSize = 12.sp
+            style = Type.caption
         )
         Spacer(Modifier.height(12.dp))
         MovementFrames(exercise, height = 170)
@@ -182,13 +182,13 @@ fun ExerciseDetailScreen(exercise: Exercise?, onBack: () -> Unit) {
             SectionLabel("How it is done")
             Spacer(Modifier.height(6.dp))
             exercise.instructions.forEach { line ->
-                Text("• $line", color = Ink.text, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
+                Text("• $line", color = Ink.text, style = Type.label, modifier = Modifier.padding(bottom = 4.dp))
             }
             Spacer(Modifier.height(6.dp))
             Text(
                 "These come from the exercise dataset and are written for someone in a gym, not as coaching.",
                 color = Ink.muted,
-                fontSize = 11.sp
+                style = Type.micro
             )
         }
 
@@ -200,7 +200,7 @@ fun ExerciseDetailScreen(exercise: Exercise?, onBack: () -> Unit) {
                 dev.cadence.core.MetSource.Default -> "no measured MET: kcal shown as an estimate"
             },
             color = Ink.muted,
-            fontSize = 10.sp
+            style = Type.micro
         )
         Spacer(Modifier.height(24.dp))
     }
@@ -226,12 +226,12 @@ fun ExercisePicker(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { it.slug }) { exercise ->
                 Card(onClick = { onPick(exercise) }) {
-                    Text(exercise.name, color = Ink.text, fontSize = 15.sp)
+                    Text(exercise.name, color = Ink.text, style = Type.body)
                     Text(
                         exercise.primary.joinToString(", ") { it.label } +
                             " · " + exercise.equipment.joinToString(", "),
                         color = Ink.muted,
-                        fontSize = 11.sp
+                        style = Type.micro
                     )
                 }
             }
