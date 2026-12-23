@@ -72,6 +72,11 @@ class ProtocolSheetTest {
         }
         // The sheet must print the library's own label for the tier. If the library renames
         // a tier, this fails until the sheet follows it.
-        compose.onNodeWithText(meaning!!.label, substring = true).assertExists()
+        //
+        // Exact, not substring: the sheet names the tier twice on purpose, once for the
+        // entry ("How strong the evidence is") and once for each claim in parts
+        // ("<tier>: “<claim>”"). A substring match finds both and cannot say which one the
+        // assertion is about, so it broke the moment the claim-in-parts block landed.
+        compose.onNodeWithText(meaning!!.label).assertExists()
     }
 }
