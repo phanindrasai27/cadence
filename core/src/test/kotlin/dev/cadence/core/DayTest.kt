@@ -631,4 +631,63 @@ class DayTest {
         assertTrue(!withSunset.usingDefaultLightTimes, "a day with a real sunset claims to be using defaults")
     }
 
+    // The three below are the exact inputs the random sweep found, kept as named cases so
+    // a regression is caught by its own name rather than by a seed nobody re-reads.
+
+    @Test
+    fun `a collapsed day does not count its marker as a wanted slot`() {
+        val day = DayPlanner.assemble(
+            library,
+            DayInputs(
+                wake = LocalTime.of(20, 40),
+                bed = LocalTime.of(15, 35),
+                missedShown = 4,
+                now = LocalTime.of(11, 20)
+            )
+        )
+        assertTrue(day.minimal)
+        assertEquals(day.wanted, real(day).size + day.unplaced.size, "the short day counted a marker as a slot")
+    }
+
+    @Test
+    fun `a collapsed day never puts a slot before the wake`() {
+        val day = DayPlanner.assemble(
+            library,
+            DayInputs(
+                wake = LocalTime.of(18, 45),
+                bed = LocalTime.of(19, 0),
+                missedShown = 4,
+                now = LocalTime.of(14, 40)
+            )
+        )
+        assertTrue(day.minimal)
+        day.slots.forEach { slot ->
+            assertTrue(
+                slot.startMinute >= day.wakeMinute,
+                "${slot.protocolId} starts at ${slot.start}, before the 18:45 wake"
+            )
+        }
+    }
+
+    @Test
+    fun `a collapsed day with no room stays coherent rather than stacking`() {
+        // A zero-length day and a two-hour day: nothing fits, so the three must not pile up.
+        for ((wake, bed) in listOf(LocalTime.of(17, 50) to LocalTime.of(17, 50), LocalTime.of(2, 35) to LocalTime.of(4, 40))) {
+            val day = DayPlanner.assemble(
+                library,
+                DayInputs(wake = wake, bed = bed, missedShown = 4, now = wake)
+            )
+            assertTrue(day.minimal, "a missed morning did not collapse the day")
+            val starts = real(day).map { it.startMinute }
+            assertEquals(starts.distinct().size, starts.size, "two of the three share a minute: $starts")
+            real(day).forEach { slot ->
+                assertTrue(
+                    slot.startMinute >= day.wakeMinute && slot.endMinute <= day.absolute(bed),
+                    "${slot.protocolId} runs from ${slot.start} to ${slot.end}, outside $wake to $bed"
+                )
+            }
+            assertEquals(day.wanted, real(day).size + day.unplaced.size, "the short day lost a slot silently")
+        }
+    }
+
 }
