@@ -64,7 +64,7 @@ fun SetupScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        ScreenHeader("Setup", action = "Cancel", onAction = onBack)
+        ScreenHeader("Setup", onBack = onBack)
 
         Spacer(Modifier.height(16.dp))
         SectionLabel("Body weight")
@@ -85,15 +85,15 @@ fun SetupScreen(
         Spacer(Modifier.height(20.dp))
         SectionLabel("Wake and bed")
         Spacer(Modifier.height(4.dp))
-        Text("The day is built from these two, not from the clock.", color = Ink.muted, fontSize = 11.sp)
+        Text("The day is built from these two, not from the clock.", color = Ink.muted, style = Type.micro)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Wake", color = Ink.text, fontSize = 14.sp, modifier = Modifier.width(70.dp))
+            Text("Wake", color = Ink.text, style = Type.body, modifier = Modifier.width(70.dp))
             Stepper("-") { onWake(wake.minusMinutes(15)) }
             Text(
                 text = wake.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
                 color = Ink.text,
-                fontSize = 18.sp,
+                style = Type.headline,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(90.dp)
             )
@@ -101,12 +101,12 @@ fun SetupScreen(
         }
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Bed", color = Ink.text, fontSize = 14.sp, modifier = Modifier.width(70.dp))
+            Text("Bed", color = Ink.text, style = Type.body, modifier = Modifier.width(70.dp))
             Stepper("-") { onBed(bed.minusMinutes(15)) }
             Text(
                 text = bed.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
                 color = Ink.text,
-                fontSize = 18.sp,
+                style = Type.headline,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(90.dp)
             )
@@ -123,12 +123,15 @@ fun SetupScreen(
                 else -> "The afternoon light follows your wake time. Let the app read this phone's location and it will use the real sunset instead. Only the sunset time is kept, and nothing leaves the phone."
             },
             color = Ink.muted,
-            fontSize = 13.sp,
+            style = Type.label,
             lineHeight = 18.sp
         )
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (hasSunset) Choice("Forget the sunset time", true) { onForgetSunset() }
+            // Forgetting the sunset is the one destructive control here and it used to be
+            // drawn in the accent colour, which made it the most prominent thing on a screen
+            // about weight, sleep and training hours. It is quiet now, and it says what it does.
+            if (hasSunset) Choice("Forget the sunset time", false) { onForgetSunset() }
             else Choice("Use this phone's location", false) { onUseLocation() }
         }
 
@@ -153,7 +156,7 @@ fun SetupScreen(
         Text(
             "If it costs you sleep, a hard session is kept out of the three hours before bed.",
             color = Ink.muted,
-            fontSize = 11.sp
+            style = Type.micro
         )
 
         Spacer(Modifier.height(20.dp))
@@ -167,7 +170,7 @@ fun SetupScreen(
         Text(
             "Minutes for a generated session. Programs set their own length.",
             color = Ink.muted,
-            fontSize = 11.sp,
+            style = Type.micro,
             modifier = Modifier.padding(top = 6.dp)
         )
 
@@ -183,7 +186,7 @@ fun SetupScreen(
         Spacer(Modifier.height(20.dp))
         SectionLabel("What you have")
         Spacer(Modifier.height(4.dp))
-        Text("Bodyweight is always available.", color = Ink.muted, fontSize = 11.sp)
+        Text("Bodyweight is always available.", color = Ink.muted, style = Type.micro)
         Spacer(Modifier.height(8.dp))
         equipmentOptions.chunked(3).forEach { row ->
             Row(
@@ -209,7 +212,7 @@ fun SetupScreen(
                 "No images from Free Exercise DB are shipped. Full notices are in the " +
                 "repository at library/NOTICE.md.",
             color = Ink.muted,
-            fontSize = 11.sp
+            style = Type.micro
         )
 
         Spacer(Modifier.height(24.dp))
