@@ -1,0 +1,3 @@
+# The forms are the entry points. An empty box is how a report arrives without a device, an Android version or
+# a stack trace, so there is no empty box.
+blank_issues_enabled: false

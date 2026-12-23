@@ -1,0 +1,55 @@
+name: Bug report
+description: Something behaves differently from what the app or the library says it does.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A bug report is checkable or it is a conversation. The two things that decide whether it can be fixed
+        are what you saw and what you expected, so start there.
+
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you saw, in your own words. Paste the exact message or number if there is one.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What the app or the library says should happen, and where it says so.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest path from opening the app to seeing it.
+      placeholder: |
+        1. Open the app on a Monday
+        2. ...
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      description: Settings, About phone gives both. On the JVM tests, say which command you ran instead.
+      placeholder: Pixel 7, Android 14
+    validations:
+      required: true
+
+  - type: textarea
+    id: logcat
+    attributes:
+      label: logcat, if the app crashed
+      description: The stack trace from `adb logcat`, trimmed to the crash. Leave empty if nothing crashed.
+      render: text
+    validations:
+      required: false
