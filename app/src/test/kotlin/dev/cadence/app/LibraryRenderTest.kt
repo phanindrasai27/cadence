@@ -27,6 +27,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
@@ -44,6 +46,13 @@ import java.io.File
  * decoding, not about the screen. This asks the screen.
  */
 @RunWith(RobolectricTestRunner::class)
+// These two are load-bearing, not decoration: NATIVE graphics so Compose actually rasterises, and
+// a phone-sized window so the list composes the rows a phone would show. Without them the window
+// is a 320x470 box, one row composes, and the test passes while testing a one-row screen. The
+// qualifier is not tuned to a number: 411dp by 891dp is a phone, and whatever it composes is the
+// count this test then asserts on.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class LibraryRenderTest {
 
     @get:Rule
