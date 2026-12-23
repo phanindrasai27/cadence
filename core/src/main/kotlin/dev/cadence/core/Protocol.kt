@@ -67,6 +67,47 @@ data class IfMissed(val action: String, val message: String, val sourceNote: Str
 
 enum class MissedOutcome { Nothing, Guidance, Substitute }
 
+/**
+ * Where a number comes from. The basis is one of tested, within_tested_range, his_heuristic or
+ * app_default; the source_key names what it points at; verified says whether anyone opened that
+ * source and checked the number, and verified_note says what was checked.
+ */
+data class DoseBasis(
+    val basis: String,
+    /** abstract_read or as_described, required when the basis is tested or inside a tested range. */
+    val verified: String? = null,
+    val sourceKey: String? = null,
+    val effectSizeNote: String? = null
+) {
+    /** The contract's label, in the app's voice. Two lines, and never a grade. */
+    val label: String
+        get() = when (basis) {
+            "tested" -> if (verified == "abstract_read") "Tested at this dose" else "Tested, as he describes it"
+            "within_tested_range" ->
+                if (verified == "abstract_read") "Inside a tested range" else "Inside a range he describes"
+            "his_heuristic" -> "His number, not tested"
+            "app_default" -> "Our default"
+            else -> basis
+        }
+
+    val secondLine: String
+        get() = when (basis) {
+            "tested" -> if (verified == "abstract_read") {
+                "The study ran this exact number."
+            } else {
+                "He reports the study; the paper was not opened here."
+            }
+            "within_tested_range" -> if (verified == "abstract_read") {
+                "The study tested a range that includes this."
+            } else {
+                "He reports the study; the paper was not opened here."
+            }
+            "his_heuristic" -> "Nobody has measured this dose against another."
+            "app_default" -> "We chose this number; his instruction is in the text."
+            else -> ""
+        }
+}
+
 /** A second claim in the same line that is weaker than the first, kept apart on purpose. */
 data class ClaimTier(val claim: String, val tier: String)
 
@@ -80,10 +121,24 @@ data class Practice(
     val durationMin: IntRange?,
     val durationByCondition: List<Pair<String, Int>>,
     val frequency: String?,
-    val details: List<String>
+    val details: List<String>,
+    /** Where each number comes from, keyed by the practice field it grades. */
+    val doseBasis: Map<String, DoseBasis> = emptyMap(),
+    /** True when window_min is a time he states rather than a placement the app chose. */
+    val windowIsDose: Boolean = false,
+    val windowNote: String? = null,
+    /** Set where the open question is how much, not whether. */
+    val effectSizeNote: String? = null
 ) {
     /** True when the scheduler can place this one on a clock at all. */
     val schedulable: Boolean get() = anchor != null && windowMin != null
+
+    /**
+     * One sentence saying where the number on the screen comes from. The app puts a dose in
+     * front of a person; this is the part that says whether anyone measured it.
+     */
+    /** The graded numbers in the order the screen reads them, with the field they belong to. */
+    fun graded(): List<DoseBasis> = doseBasis.entries.sortedBy { it.key }.map { it.value }
 }
 
 data class Protocol(
@@ -102,6 +157,8 @@ data class Protocol(
     val evidence: Evidence,
     /** Set when the app's number is not his, and says so on screen. */
     val deviationFromSource: String?,
+    /** What can hurt you. The library carries it; the sheet shows it without a tap. */
+    val safety: List<String>,
     val ifMissed: IfMissed?,
     /** False for reference-only entries, which are never scheduled and never prompted. */
     val scheduled: Boolean,
@@ -120,7 +177,9 @@ data class ProtocolLibrary(
      * object, so an unknown key is a load failure rather than something to ignore:
      * a silently defaulted field is how a wrong number reaches the screen.
      */
-    val errors: List<String> = emptyList()
+    val errors: List<String> = emptyList(),
+    /** The generated line about the whole library. Shown as written, never recomputed. */
+    val doseSummary: String = ""
 ) {
     val valid: Boolean get() = errors.isEmpty()
 
@@ -137,7 +196,8 @@ object Protocols {
     // the contract: a key that is not here is a load error, not something to ignore.
     private val ROOT_KEYS = setOf(
         "schema_version", "library_version", "generated", "title", "subject", "counts", "read_me",
-        "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded", "app_rules"
+        "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded", "app_rules",
+        "dose_summary"
     )
     private val PROTOCOL_KEYS = setOf(
         "id", "name", "category", "optionality", "one_liner", "what_it_is", "his_claim", "mechanism",
@@ -147,7 +207,7 @@ object Protocols {
     private val APP_KEYS = setOf("title", "line", "why", "done")
     private val PRACTICE_KEYS = setOf(
         "anchor", "window_min", "duration_min", "duration_by_condition", "frequency", "details",
-        "scheduled", "sunset_clamped", "window_note"
+        "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis", "effect_size_note"
     )
     private val EVIDENCE_KEYS = setOf("tier", "summary", "papers", "disclosures", "claim_tiers")
     private val PAPER_KEYS = setOf("id", "citation", "note", "url", "doi", "requires_disclosure")
@@ -196,6 +256,7 @@ object Protocols {
             ?: emptyList()
         return ProtocolLibrary(
             version = string(root, "library_version") ?: "",
+            doseSummary = string(root, "dose_summary") ?: "",
             schemaVersion = string(root, "schema_version") ?: "",
             protocols = protocols,
             evidenceScale = scale,
@@ -227,6 +288,7 @@ object Protocols {
                 papers = evidenceObject?.let(::papers) ?: emptyList(),
                 disclosures = evidenceObject?.let(::disclosures) ?: emptyList()
             ),
+            safety = (o["safety"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(),
             ifMissed = (o["if_missed"] as? JsonObject)?.let { missed ->
                 IfMissed(
                     action = string(missed, "action") ?: "none",
@@ -307,6 +369,20 @@ object Protocols {
         )
     }
 
+    private fun doseBasis(o: JsonObject): Map<String, DoseBasis> {
+        val map = o["dose_basis"] as? JsonObject ?: return emptyMap()
+        return map.entries.mapNotNull { (field, value) ->
+            val obj = value as? JsonObject ?: return@mapNotNull null
+            val basis = string(obj, "basis") ?: return@mapNotNull null
+            field to DoseBasis(
+                basis = basis,
+                verified = string(obj, "verified"),
+                sourceKey = string(obj, "source_key"),
+                effectSizeNote = string(obj, "effect_size_note")
+            )
+        }.toMap()
+    }
+
     private fun practice(o: JsonObject): Practice {
         val anchor = string(o, "anchor")
         val window = range(o, "window_min")
@@ -325,7 +401,11 @@ object Protocols {
             durationMin = duration,
             durationByCondition = conditions,
             frequency = string(o, "frequency"),
-            details = details
+            details = details,
+            doseBasis = doseBasis(o),
+            windowIsDose = (o["window_is_dose"] as? JsonPrimitive)?.booleanOrNull == true,
+            windowNote = string(o, "window_note"),
+            effectSizeNote = string(o, "effect_size_note")
         )
     }
 

@@ -50,6 +50,40 @@ def tier_cell(p, labels, order):
     return labels[entry] + " (parts: " + ", ".join(labels[t].lower() for t in weaker) + ")"
 
 
+# The labels are the ones in CONTRACT.md, so the sheet and the screen use one vocabulary.
+BASIS_WORDS = {
+    "tested": "Tested at this dose",
+    "within_tested_range": "Inside a tested range",
+    "his_heuristic": "His number, not tested",
+    "app_default": "Our default",
+}
+
+
+def numbers(lib):
+    """Every number the library puts in front of a person, and where it came from.
+
+    The tier column says how strong the claim is. This says whether anyone measured the
+    number, which is the question a person acting on ten minutes is actually asking.
+    """
+    rows = []
+    for p in lib["protocols"]:
+        pr = p.get("practice") or {}
+        graded = pr.get("dose_basis") or {}
+        duration_basis = graded.get("duration_min") or {}
+        window_basis = graded.get("window_min") or {}
+        duration = pr.get("duration_min")
+        if duration_basis and isinstance(duration, list) and len(duration) == 2 and duration != [0, 0]:
+            span = f"{duration[0]} min" if duration[0] == duration[1] else f"{duration[0]} to {duration[1]} min"
+            rows.append((p["name"], p["id"], span, duration_basis))
+        for c in pr.get("duration_by_condition") or []:
+            if duration_basis:
+                rows.append((p["name"], p["id"], f"{c.get('minutes')} min, {c.get('condition')}", duration_basis))
+        window = pr.get("window_min")
+        if window_basis and isinstance(window, list) and len(window) == 2 and window != [0, 0]:
+            rows.append((p["name"], p["id"], f"window {offset(window[0])} to {offset(window[1])}", window_basis))
+    return rows
+
+
 def render(lib):
     scale = lib["evidence_scale"]
     labels = {t["id"]: t["label"] for t in scale}
@@ -101,6 +135,27 @@ def render(lib):
     for t in scale:
         out.append(f"- **{t['label']}**: {t['what_it_means']}")
     out.append("")
+
+    rows = numbers(lib)
+    if rows:
+        out.append("## Where each number comes from")
+        out.append("")
+        out.append(
+            "A tier says how strong a claim is. This says whether anyone measured the number, "
+            "which is the part a person acts on."
+        )
+        out.append("")
+        out.append("| Protocol | Number | Basis | Source |")
+        out.append("| --- | --- | --- | --- |")
+        for name, pid, number, basis in rows:
+            label = BASIS_WORDS.get(basis.get("basis"), basis.get("basis") or "")
+            if basis.get("verified") == "as_described" and basis.get("basis") in ("tested", "within_tested_range"):
+                label = ("Tested, as he describes it" if basis.get("basis") == "tested"
+                         else "Inside a range he describes")
+            word = label
+            source = basis.get("source_key") or ""
+            out.append(f"| {name} (`{pid}`) | {number} | {word} | {source} |")
+        out.append("")
 
     out.append("## Where the app departs from Huberman")
     out.append("")

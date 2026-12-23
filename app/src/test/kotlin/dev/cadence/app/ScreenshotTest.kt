@@ -72,7 +72,7 @@ class ScreenshotTest {
         org.junit.Assert.assertTrue(bitmap!!.width > 0 && bitmap.height > 0)
     }
 
-    private fun render(name: String, height: Int = 2340, content: @Composable () -> Unit) {
+    private fun render(name: String, height: Int = 4800, content: @Composable () -> Unit) {
         val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
         val activity = controller.get()
         val view = ComposeView(activity).apply {
@@ -87,11 +87,16 @@ class ScreenshotTest {
         activity.setContentView(view)
         val looper = shadowOf(Looper.getMainLooper())
         looper.idle()
+        // A fixed height silently stops being evidence the moment a section is added below
+        // it: the suite stays green while the new section is never drawn. The sheet scrolls,
+        // so its height cannot be measured unconstrained; instead the frame has to prove it
+        // reached the end of the content, which the bottom-margin check below does.
         view.measure(
             View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
         )
         view.layout(0, 0, width, height)
+        val frame = height
         // Image decoding runs off the main thread; pump a little so the frames land
         // before the bitmap is drawn.
         repeat(12) {
@@ -99,13 +104,39 @@ class ScreenshotTest {
             view.invalidate()
         }
 
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(width, frame, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
+        // The frame height is derived from the content, not chosen: draw at a generous cap,
+        // then cut the bitmap back to the last row that is not background. A frame that
+        // still reaches the cap is the one case the cap cannot resolve, so that fails.
+        val background = bitmap.getPixel(1, 1)
+        var lastContent = 0
+        var y = frame - 1
+        while (y >= 0) {
+            var x = 0
+            var rowHasContent = false
+            while (x < width) {
+                if (bitmap.getPixel(x, y) != background) { rowHasContent = true; break }
+                x += 2
+            }
+            if (rowHasContent) { lastContent = y; break }
+            y -= 1
+        }
+        assertTrue(
+            "$name.png still has content on its last row at the ${frame}px cap, so the sheet is taller than the frame it was drawn in",
+            lastContent < frame - 1
+        )
+        val croppedHeight = minOf(frame, lastContent + 1 + 48)
+        val cropped = Bitmap.createBitmap(bitmap, 0, 0, width, minOf(frame, lastContent + 1 + 48))
         val out = File("/tmp/shots").apply { mkdirs() }
         val file = File(out, "$name.png")
         FileOutputStream(file).use { stream ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            cropped.compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
+        // Eighteen full-height frames in one JVM is enough to get the test process killed for
+        // memory (exit 137), which reads as a failing build. Drop each frame once it is written.
+        bitmap.recycle()
+        cropped.recycle()
         controller.pause().stop().destroy()
 
         // A screenshot that renders nothing must fail the build. The upload alone cannot
@@ -116,7 +147,19 @@ class ScreenshotTest {
         val decoded = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
         assertTrue("$name.png does not decode", decoded != null)
         assertEquals("$name.png is not $width px wide", width, decoded.width)
-        assertEquals("$name.png is not $height px tall", height, decoded.height)
+        assertEquals("$name.png is not $croppedHeight px tall", croppedHeight, decoded.height)
+        // The bottom 48px must be background: that is the proof the crop landed after the
+        // last thing drawn rather than through it.
+        val backgroundColour = decoded.getPixel(1, 1)
+        var cut = false
+        for (y in decoded.height - 24 until decoded.height) {
+            for (x in 0 until decoded.width step 4) {
+                if (decoded.getPixel(x, y) != backgroundColour) { cut = true; break }
+            }
+            if (cut) break
+        }
+        assertTrue("$name.png reaches the bottom edge after cropping: content is cut off", !cut)
+
         val colours = buildSet {
             var y = 0
             while (y < decoded.height) {
@@ -129,6 +172,7 @@ class ScreenshotTest {
             }
         }
         assertTrue("$name.png has only ${colours.size} colours, so it is not a rendered screen", colours.size > 3)
+        decoded.recycle()
     }
 
     @Test
@@ -203,7 +247,7 @@ class ScreenshotTest {
 
     @Test
     fun programDetail() {
-        render("05-program") {
+        render("05-program", height = 7600) {
             ProgramDetailScreen(
                 program = Programs.couchTo5k,
                 library = library,
@@ -218,7 +262,7 @@ class ScreenshotTest {
 
     @Test
     fun libraryList() {
-        render("06-library") {
+        render("06-library", height = 6200) {
             LibraryScreen(index = LibraryIndex(library), profile = profile, onOpen = {})
         }
     }
@@ -347,7 +391,7 @@ class ScreenshotTest {
                 now = java.time.LocalTime.of(23, 30)
             )
         )
-        render("14-done", height = 2600) {
+        render("14-done", height = 3600) {
             DayScreen(
                 day = day,
                 date = today,
@@ -489,7 +533,7 @@ class ScreenshotTest {
         val protocol = protocols.byId("light.morning") ?: protocols.protocols.first()
         // Taller frame: the sheet is longer than a screen, and a card below the fold is
         // not evidence of anything.
-        render("12-protocol", height = 4400) { ProtocolSheet(protocol, protocols.version, onClose = {}) }
+        render("12-protocol", height = 8000) { ProtocolSheet(protocol, protocols.version, doseSummary = protocols.doseSummary, onClose = {}) }
     }
 
     @Test
