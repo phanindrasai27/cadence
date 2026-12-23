@@ -1,0 +1,175 @@
+package dev.cadence.app
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.unit.dp
+import dev.cadence.core.Builtin
+import dev.cadence.core.Catalog
+import dev.cadence.core.Exercise
+import dev.cadence.core.LibraryIndex
+import dev.cadence.core.Profile
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+
+/**
+ * Every row on the library's first page draws its picture, and the test finds that out by
+ * looking at the screen rather than by repeating the screen's own filter.
+ *
+ * Two passes. The first draws the screen as it comes and asks it which rows are holes: the row
+ * tags its empty box, so a hole is a fact the screen reports rather than a fact the test
+ * computes. Those rows' drawings are then decoded, and a second composition is drawn and
+ * asserted to carry no hole at all.
+ *
+ * The reason it is built this way: an earlier version warmed the first page of its own search,
+ * which was a different page from the one the screen shows, so it reported "48 of 48 drawings
+ * warm" while two of the four visible rows were empty. The number was true and it was about
+ * decoding, not about the screen. This asks the screen.
+ */
+@RunWith(RobolectricTestRunner::class)
+class LibraryRenderTest {
+
+    @get:Rule
+    // Hosted on the debug screenshot activity: createComposeRule cannot resolve its own
+    // ComponentActivity in this module under Robolectric.
+    val compose = createAndroidComposeRule<ScreenshotActivity>()
+
+    /**
+     * The row's empty box, as the library screen tags it. LibraryScreen.kt owns this string as
+     * a public constant and this test will reference it as soon as both are on the same branch;
+     * until then the copy is here, and the pass-one count printed below is what says whether the
+     * tag is still being found.
+     */
+    private val placeholder = "exercise-thumb-placeholder"
+
+    private val library: List<Exercise> = run {
+        val file = File("../library/library.json")
+        val shipped = if (file.exists()) Catalog.parse(file.readText()) else emptyList()
+        Builtin.merge(shipped)
+    }
+
+    private val profile = Profile(weightKg = 72.0, minutes = 30, equipment = setOf("Bodyweight", "Dumbbell", "Band"))
+
+    @Test
+    fun `every row on the first page draws its drawing`() {
+        val index = LibraryIndex(library)
+        // setContent may be called once per test, so the second pass is a new key on the same
+        // content: the screen's own state is built again, which is when a warm cache is read.
+        val pass = mutableStateOf(0)
+
+        compose.setContent {
+            // A fixed frame: Robolectric's window has no size, and a row laid out at zero
+            // pixels is not displayed whatever it contains.
+            CadenceTheme {
+                Box(Modifier.size(400.dp, 2400.dp)) {
+                    key(pass.value) { LibraryScreen(index = index, profile = profile, onOpen = {}) }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val holes = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
+        val names = holes.mapNotNull { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+        }
+        val rowExercises = names.mapNotNull { text ->
+            library.firstOrNull { text.startsWith(it.name) }
+        }.distinct()
+        println("library render, pass 1: ${holes.size} holes of ${names.size} tagged rows, " +
+            "${rowExercises.size} exercises identified, ${library.size} in the library")
+
+        if (holes.isEmpty()) {
+            // Nothing to warm: this tree's rows carry no drawing, so there is no hole to fill.
+            // Said out loud rather than passing quietly, because a silent zero here looks
+            // exactly like a screen with no pictures in it.
+            println("library render: no holes to warm, so this test asserted nothing about pictures")
+            return
+        }
+
+        assertTrue(
+            "the screen reported ${holes.size} holes and only ${rowExercises.size} of them could be " +
+                "matched to an exercise by their row text, so the warm-up would be guesswork",
+            rowExercises.size == holes.size
+        )
+
+        val app = RuntimeEnvironment.getApplication()
+        val paths = rowExercises.flatMap { it.images }
+        val warm = kotlinx.coroutines.runBlocking {
+            paths.count { path -> Art.load(app, path) != null }
+        }
+        assertTrue("decoded $warm of ${paths.size} drawings for the rows on screen", warm == paths.size)
+
+        pass.value = 1
+        compose.waitForIdle()
+        val after = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
+        println("library render, pass 2: ${after.size} holes after warming ${paths.size} drawings " +
+            "for ${rowExercises.size} rows")
+        assertTrue(
+            "${after.size} rows still carry the empty box after their drawings were decoded, " +
+                "so the pictures on this screen are not the pictures the data holds",
+            after.isEmpty()
+        )
+    }
+
+    /**
+     * A stand-in for a library row, with the row's contract and nothing else: it draws the
+     * drawing when the cache holds it, and tags the empty box when it does not, on a node whose
+     * merged text is the exercise's name.
+     *
+     * It exists because the two-pass machinery needs proving on the same branch it lives on, and
+     * the real row's drawings are not in this tree. The stand-in is not evidence about the
+     * screen; it is evidence that the test can find a hole, identify the exercise behind it,
+     * warm it, and see the hole go.
+     */
+    @Composable
+    private fun StubRow(exercise: Exercise) {
+        val cached = exercise.images.firstOrNull()?.let { Art.cached(it) }
+        Row(
+            Modifier
+                .size(320.dp, 48.dp)
+                .then(if (cached == null) Modifier.testTag(placeholder) else Modifier)
+                .semantics(mergeDescendants = true) {}
+        ) {
+            Text(exercise.name)
+        }
+    }
+
+    @Test
+    fun `the two-pass harness finds a hole, identifies its exercise and clears it`() {
+        val row = library.first { it.images.isNotEmpty() }
+        val pass = mutableStateOf(0)
+
+        compose.setContent {
+            CadenceTheme { Box(Modifier.size(400.dp, 2400.dp)) { key(pass.value) { StubRow(row) } } }
+        }
+        compose.waitForIdle()
+        val holes = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
+        assertTrue("the stand-in row with a cold cache did not tag its empty box", holes.size == 1)
+        val text = holes.single().config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+        assertTrue("the hole's row text is '${text}', not '${row.name}'", text != null && text.startsWith(row.name))
+
+        val app = RuntimeEnvironment.getApplication()
+        val warm = kotlinx.coroutines.runBlocking { row.images.count { Art.load(app, it) != null } }
+        assertTrue("decoded $warm of ${row.images.size} drawings", warm == row.images.size)
+
+        pass.value = 1
+        compose.waitForIdle()
+        val after = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
+        assertTrue("the hole survived a warm cache, so the second pass proves nothing", after.isEmpty())
+    }
+}

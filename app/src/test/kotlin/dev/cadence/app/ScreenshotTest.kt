@@ -240,7 +240,9 @@ class ScreenshotTest {
         val warm = kotlinx.coroutines.runBlocking {
             paths.count { path -> Art.load(RuntimeEnvironment.getApplication(), path) != null }
         }
-        println("library render: $warm of ${paths.size} drawings warm for ${firstPage.size} rows")
+        // A statement about decoding, not about the screen: the rows this warms are this
+        // test's selection, and the screen makes its own. LibraryRenderTest asks the screen.
+        println("library render: $warm of ${paths.size} drawings decode for ${firstPage.size} rows")
         org.junit.Assert.assertEquals(
             "the library render warmed $warm of ${paths.size} drawings; a cold one draws empty boxes",
             paths.size,
