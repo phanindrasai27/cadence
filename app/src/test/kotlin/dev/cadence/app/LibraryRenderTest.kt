@@ -13,7 +13,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.unit.dp
 import dev.cadence.core.Builtin
 import dev.cadence.core.Catalog
@@ -25,6 +29,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 
@@ -43,6 +49,8 @@ import java.io.File
  * decoding, not about the screen. This asks the screen.
  */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
 class LibraryRenderTest {
 
     @get:Rule
@@ -66,6 +74,16 @@ class LibraryRenderTest {
      */
     private fun thumbPx(): Int =
         (56 * RuntimeEnvironment.getApplication().resources.displayMetrics.density).toInt()
+
+    /** The rows the screen actually drew: a merged node whose first text names an exercise. */
+    private fun rowsDrawn(): Int {
+        val matcher = SemanticsMatcher("a library row") { node ->
+            val texts = node.config.getOrNull(SemanticsProperties.Text) ?: return@SemanticsMatcher false
+            val first = texts.firstOrNull()?.text ?: return@SemanticsMatcher false
+            library.any { first.startsWith(it.name) }
+        }
+        return compose.onAllNodes(matcher).fetchSemanticsNodes().size
+    }
 
     private val library: List<Exercise> = run {
         val file = File("../library/library.json")
@@ -105,11 +123,55 @@ class LibraryRenderTest {
             "${rowExercises.size} exercises identified, ${library.size} in the library; " +
             "thumbnails ${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB before warming")
 
+        // A picture from the harness that waits. ScreenshotTest draws once and captures the
+        // frame before a decode lands, so it cannot show a drawing; this composition has
+        // already waited for the images, so the same screen photographed here has them.
+        runCatching {
+            val image = compose.onRoot().captureToImage().asAndroidBitmap()
+            java.io.File("/tmp/shots").mkdirs()
+            java.io.FileOutputStream("/tmp/shots/library-warm.png").use { out ->
+                image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }
+            println("library render: captured /tmp/shots/library-warm.png at ${image.width}x${image.height}")
+        }.onFailure { failure ->
+            println("library render: captureToImage unavailable: ${failure::class.simpleName}: ${failure.message}")
+            // Second and last attempt: draw the window the composition is already laid out in.
+            // No idle wait, because that is what timed out.
+            runCatching {
+                val view = compose.activity.window.decorView
+                val bitmap = android.graphics.Bitmap.createBitmap(
+                    view.width.coerceAtLeast(1), view.height.coerceAtLeast(1),
+                    android.graphics.Bitmap.Config.ARGB_8888
+                )
+                view.draw(android.graphics.Canvas(bitmap))
+                java.io.File("/tmp/shots").mkdirs()
+                java.io.FileOutputStream("/tmp/shots/library-warm.png").use { out ->
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+                }
+                println("library render: captured window at ${bitmap.width}x${bitmap.height}")
+            }.onFailure { second ->
+                println("library render: window capture unavailable: ${second::class.simpleName}: ${second.message}")
+            }
+        }
+
         if (holes.isEmpty()) {
-            // Nothing to warm: this tree's rows carry no drawing, so there is no hole to fill.
-            // Said out loud rather than passing quietly, because a silent zero here looks
-            // exactly like a screen with no pictures in it.
-            println("library render: no holes to warm, so this test asserted nothing about pictures")
+            // Zero holes means one of two things and they are not the same: every row drew, or no
+            // row was looked at. Counting the rows the screen drew is what tells them apart, so a
+            // zero here is a claim with a number behind it rather than a silent pass.
+            val rows = rowsDrawn()
+            println("library render: no holes among $rows drawn rows; thumbnails " +
+                "${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB, frames ${Art.sizeKb()} of ${Art.CAP_KB} KB")
+            // Zero holes means one of two things and they are not the same: every row drew, or no
+            // row was looked at. The row count is what separates them. A device's cache is warm
+            // in the ordinary case, so this is the state to assert in rather than a cold one.
+            assertTrue(
+                "no row was drawn at all, so zero holes is a statement about an empty screen rather " +
+                    "than about pictures; thumbnails ${Art.thumbSizeKb()} KB of ${Art.THUMB_CAP_KB} KB",
+                rows > 0
+            )
+            // Not a second assertion: with rows above zero, "the cache is non-empty or rows were
+            // drawn" is true by construction, and an assertion that cannot fail is decoration.
+            // The cache figure is printed beside the count instead, where a reader can use it.
             return
         }
 
