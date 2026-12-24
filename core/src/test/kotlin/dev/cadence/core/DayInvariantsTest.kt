@@ -72,7 +72,7 @@ class DayInvariantsTest {
             val ordered = real.sortedBy { it.startMinute }
             ordered.zipWithNext().forEach { (a, b) ->
                 assertTrue(
-                    b.startMinute >= a.endMinute || b.startMinute > a.startMinute,
+                    b.startMinute >= a.endMinute,
                     "$label: ${a.protocolId} and ${b.protocolId} overlap"
                 )
             }
