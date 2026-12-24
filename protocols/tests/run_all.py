@@ -57,6 +57,8 @@ TABLE = {
     "coverage.py": ("bare", "the proven-rule count must hold at its committed baseline"),
     "rule-deletion-gate.py": ("bare", "a rule that a named case used to fire must still fire, or be "
                                       "recorded in protocols/DEAD-RULES.md as gone"),
+    "test_rule_deletion_gate.py": ("bare", "the gate's refusal path must be witnessed: run_all only "
+                                           "exercises the pass path against a clean tree"),
     "make-rule-firing-lock.py": ("not a check",
                                  "a generator, not a check: it rewrites rule-firing.lock.json, which is "
                                  "what rule-deletion-gate.py compares against, and running it on every "

@@ -488,7 +488,7 @@ def m43_expected(base):
     for name, n in claimed_numbers(base["protocols"]).items():
         if states(sentence, n):
             m43_sentence_wrong_count.target = name
-            return f"does not state {name}={n}"
+            return f"does not state {name}={n} in its own clause"
     raise Precondition("the sentence states none of the four counts as a whole number")
 
 
@@ -511,7 +511,7 @@ def m44_sentence_count_only_inside_another(f):
 
 def m44_expected(base):
     dose_summary(base)
-    return f"does not state app_default={claimed_numbers(base['protocols'])['app_default']}"
+    return f"does not state app_default={claimed_numbers(base['protocols'])['app_default']} in its own clause"
 
 
 def m45_condition_row_graded_but_uncounted(f):
@@ -626,13 +626,36 @@ def dose_summary(f):
 
 
 def claimed_numbers(lib):
+    """Every count the sentence states, so a case can target any clause.
+
+    This listed the original four and stopped, so m43 and m44 could only ever aim
+    at those: a regression in the pooled-range clause or in either verified clause
+    would have passed the suite that exists to catch exactly that.
+    """
     counts = dose_counts(lib)
-    return {
+    numbers = {
         "graded": sum(counts.values()),
         "his_heuristic": counts.get("his_heuristic", 0),
         "study_backed": counts.get("tested", 0) + counts.get("within_tested_range", 0),
         "app_default": counts.get("app_default", 0),
     }
+    if counts.get("pooled_range", 0):
+        numbers["pooled_range"] = counts["pooled_range"]
+    verified = {}
+    for p in lib["protocols"]:
+        practice = p["practice"]
+        grades = list((practice.get("dose_basis") or {}).values())
+        for row in practice.get("duration_by_condition") or []:
+            grade = row.get("dose_basis")
+            if grade and row.get("duration_min") != [0, 0] and row.get("minutes") != [0, 0]:
+                grades.append(grade)
+        for grade in grades:
+            if grade.get("verified"):
+                verified[grade["verified"]] = verified.get(grade["verified"], 0) + 1
+    for name in ("methods_read", "abstract_read"):
+        if verified.get(name, 0):
+            numbers[name] = verified[name]
+    return numbers
 
 
 def states(sentence, n):
