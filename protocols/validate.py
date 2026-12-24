@@ -968,16 +968,32 @@ def main():
     # What is not loosened: the match is on a whole number, so a count of 3 is not
     # satisfied by the 3 inside 23. That is the difference between checking a
     # sentence and checking that a character occurs in one.
+    # The sentence's shape states four counts always, and states the others only when
+    # they are not zero: a basis with no entries is not mentioned at all, so a check
+    # that demanded a zero would refuse every library that does not use every word.
+    # A count that drops to zero is therefore not caught here; the counts it leaves
+    # behind are, because the sentence would still state the old number.
     sentence = summary.get("sentence") or ""
+    by_verified = summary.get("by_verified") or {}
     claimed = {
-        "graded": sum(counts_b.values()),
-        "his_heuristic": counts_b.get("his_heuristic", 0),
-        "study_backed": counts_b.get("tested", 0) + counts_b.get("within_tested_range", 0),
-        "app_default": counts_b.get("app_default", 0),
+        "graded": (sum(counts_b.values()), "numbers"),
+        "his_heuristic": (counts_b.get("his_heuristic", 0), "Huberman's"),
+        "study_backed": (counts_b.get("tested", 0) + counts_b.get("within_tested_range", 0), "rest on a study"),
+        "app_default": (counts_b.get("app_default", 0), "ours"),
     }
-    for name, n in claimed.items():
-        if not re.search(r"(?<![0-9])%d(?![0-9])" % n, sentence):
-            err(f"dose_summary.sentence does not state {name}={n}; run build.py")
+    if counts_b.get("pooled_range", 0):
+        claimed["pooled_range"] = (counts_b["pooled_range"], "pooled range")
+    for verified, word in (("methods_read", "at methods level"), ("abstract_read", "at abstract level")):
+        if by_verified.get(verified, 0):
+            claimed[verified] = (by_verified[verified], word)
+    # The number has to sit in its own clause, not merely appear somewhere. Presence
+    # alone was the earlier rule and it cannot tell "4 rest on a study" from "5 rest on
+    # a study" while a 4 appears elsewhere: the review bot changed a clause's number and
+    # the check stayed green. A keyword anchor per clause is not parsing English - it is
+    # the smallest thing that says the number belongs to the claim it counts.
+    for name, (n, anchor) in claimed.items():
+        if not re.search(r"(?<![0-9])%d\b[^.;]*?%s" % (n, re.escape(anchor)), sentence):
+            err(f"dose_summary.sentence does not state {name}={n} in its own clause; run build.py")
     grouped = {}
     for p in protocols:
         for field, g in (p.get("practice") or {}).get("dose_basis", {}).items():
