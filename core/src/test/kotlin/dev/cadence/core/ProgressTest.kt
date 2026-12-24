@@ -24,6 +24,20 @@ class ProgressTest {
     }
 
     @Test
+    fun `total minutes is the sum of the rows, not the sum divided once`() {
+        // Two sessions of ninety seconds each. Every row floors to one minute, so the total the
+        // screen shows is two, and a reader can add it up. Summing the seconds first and dividing
+        // once gives three: the more accurate number, and the one that reads as a bug beside the
+        // rows it claims to total.
+        val sessions = listOf(logged("2026-12-21", "", block()), logged("2026-12-22", "", block()))
+        assertEquals(
+            1, Progress.totalMinutes(listOf(logged("2026-12-21", "", block()))),
+            "one row of ninety seconds floors to a minute"
+        )
+        assertEquals(2, Progress.totalMinutes(sessions), "two rows of ninety seconds total two minutes")
+    }
+
+    @Test
     fun `a streak survives until the end of the day it is shown on`() {
         val sessions = listOf(logged("2026-12-21", "", block()), logged("2026-12-22", "", block()))
         // Nothing trained yet on the 23rd: the streak still reads two, not zero.
