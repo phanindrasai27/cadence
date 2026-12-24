@@ -43,6 +43,9 @@ data class TrainingWindow(val start: LocalTime, val end: LocalTime, val hard: Bo
 
 enum class SlotRole { Anchor, Core, Optional }
 
+/** Slots that say "by this minute". They move earlier and never later; see the collision rules. */
+private val DEADLINES = setOf("caffeine.cutoff", "food.window")
+
 /**
  * One thing the day asks for.
  *
@@ -251,10 +254,14 @@ object DayPlanner {
         // The eating window closes three hours before bed. It is never dropped: with no
         // sunset it is the one marker that tells him the kitchen is closed.
         add("food.window", bedOffset(-180), bedOffset(-180))
-        // The shower is an hour before bed; lights down is two hours before, as the day
-        // design's worked example has it.
-        add("sleep.winddown", bedOffset(-60), bedOffset(-50))
-        add("light.evening-dim", bedOffset(-120), bedOffset(-60), SlotRole.Anchor)
+        // The shower is one to two hours before bed, which is what the library's own entry
+        // says: "Ten to twenty minutes of warm water, one to two hours before bed". The note
+        // here used to say an hour, which put the shower fifty minutes too late.
+        add("sleep.winddown", bedOffset(-115), bedOffset(-105))
+        // Lights down is a state that begins two hours before bed, not a two-hour block. Drawn
+        // as a block it occupied the whole of the shower's window, so collision placement pushed
+        // the shower back to the last possible minute; drawn as a minute it frees the hour.
+        add("light.evening-dim", bedOffset(-120), bedOffset(-120), SlotRole.Anchor)
         add("sleep.environment", bedOffset(-30), bedOffset(-30), SlotRole.Anchor)
 
         // The training session, and the cold-exposure rule around it.
@@ -274,6 +281,15 @@ object DayPlanner {
         }
 
         // 7. Resolve collisions: fixed beats flexible, anchor beats core, earlier beats later.
+        //
+        // A marker is a label on the timeline and it moves rather than vanishing when a block
+        // covers its minute: a label a few minutes off beats a label that is silently absent.
+        // A deadline moves earlier but never later, because a cut-off that slides later lies
+        // about the only thing it exists to say. caffeine.cutoff is a deadline; food.window's
+        // close is one too (the entry says "last food two to three hours before sleep"), while
+        // its start is a hunger signal rather than a time, so only the close is classified here.
+        // light.evening-dim, sleep.environment and sleep.consistency are states and may move
+        // either way.
         // Anchors are placed first and hold their minute, but two anchors on the same
         // minute is a contradiction in the inputs, so the later one is recorded as
         // unplaced rather than stacked. A collision never deletes a core slot: it moves it
@@ -300,11 +316,12 @@ object DayPlanner {
             .filter { it.role == SlotRole.Anchor && !it.isMarker && it.protocolId != "train.timing" }
             .sortedBy { it.startMinute }
             .forEach { anchor ->
-                when {
-                    inBounds(anchor, wake, bed) && clashOf(placed, anchor) == null -> placed += anchor
-                    anchor.minutes > 0 -> moveToFreeWindow(placed, anchor, wake, bed)?.let { placed += it }
-                        ?: unplaced.add(anchor.protocolId)
-                    else -> unplaced += anchor.protocolId
+                if (inBounds(anchor, wake, bed) && clashOf(placed, anchor) == null) {
+                    placed += anchor
+                } else {
+                    val earlierOnly = anchor.protocolId in DEADLINES
+                    val moved = moveToFreeWindow(placed, anchor, wake, bed, earlierOnly)
+                    if (moved != null) placed += moved else unplaced += anchor.protocolId
                 }
             }
         candidates
@@ -343,7 +360,18 @@ object DayPlanner {
      * left a 20:00 session on a 22:00 bed with nowhere to go even though the whole
      * afternoon was empty. Null means it does not fit anywhere.
      */
-    private fun moveToFreeWindow(kept: List<DaySlot>, slot: DaySlot, wake: Int, bed: Int): DaySlot? {
+    /**
+     * The next window of this slot's own length. [earlierOnly] is for deadlines: a cut-off may
+     * move earlier, because earlier is stricter, but never later, because a cut-off that slides
+     * later is no longer the thing it says it is.
+     */
+    private fun moveToFreeWindow(
+        kept: List<DaySlot>,
+        slot: DaySlot,
+        wake: Int,
+        bed: Int,
+        earlierOnly: Boolean = false
+    ): DaySlot? {
         val length = slot.minutes
         fun free(start: Int): DaySlot? {
             val end = start + length
@@ -354,10 +382,12 @@ object DayPlanner {
             }
             return if (blocked) null else slot.copy(startMinute = start, endMinute = end)
         }
-        var forward = slot.startMinute
-        while (forward + length <= bed) {
-            free(forward)?.let { return it }
-            forward += 5
+        if (!earlierOnly) {
+            var forward = slot.startMinute
+            while (forward + length <= bed) {
+                free(forward)?.let { return it }
+                forward += 5
+            }
         }
         var backward = slot.startMinute
         while (backward >= wake) {
