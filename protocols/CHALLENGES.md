@@ -45,7 +45,7 @@ A challenge is not a preference. "I don't like the ten minutes" is not a challen
 
 1. File an issue with the challenge template. An argument on its own gets an answer, not a merge.
 2. A challenge that carries a change becomes a pull request against `protocols/protocols.json`, or against the validator when the rule itself is the thing that is wrong.
-3. CI runs the referee, which is `validate.py`, the mutation suite in `mutations.py` and `build.py --check` in `ci.yml`. A pull request that changes the data must also name the rule it tests, and the gate in `challenge.yml` fails it otherwise. That is the line between an argument and a change.
+3. CI runs the referee, which is `validate.py`, the mutation suite in `protocols/tests/mutations.py` and `build.py --check` in `ci.yml`. A pull request that changes the data must also name the rule it tests, and the gate in `challenge.yml` fails it otherwise. That is the line between an argument and a change.
 4. It merges when the data validates, the mutation suite still rejects every case it is meant to reject, the sheet is rebuilt, and a person has read the tier you propose. CI checks the arithmetic of a tier. Only a reader can check whether the tier is honest, and that is the part worth arguing about.
 
 ## The rules
@@ -66,7 +66,7 @@ A challenge is not a preference. "I don't like the ten minutes" is not a challen
 | R12 | The sheet is generated, never edited. | `build.py --check` |
 | R13 | The library's shape is closed and its references resolve: an unknown key, a protocol placed twice, a one-way conflict, a self-conflict or a dangling id fails the validator. | `validate.py`: the closed objects, the day template and the conflicts; mutations m21, m22, m26 to m30 |
 
-`mutations.lock.json` records every case in the suite and the rule each one targets, and `mutations.py` fails when its own case list and the lock disagree. Deleting a case is therefore a deliberate edit to a file the suite does not own, which is the same arrangement as `papers.lock.json`: the requirement cannot be deleted along with the thing it governs.
+`mutations.lock.json` records every case in the suite and the rule each one targets, and `protocols/tests/mutations.py` fails when its own case list and the lock disagree. Deleting a case is therefore a deliberate edit to a file the suite does not own, which is the same arrangement as `papers.lock.json`: the requirement cannot be deleted along with the thing it governs.
 
 R7 and R8 have no mechanical referee, and saying so is part of the point. A suite can check that a split exists and that its arithmetic holds. It cannot check that the tier you gave a number is the right one.
 
@@ -74,10 +74,10 @@ R7 and R8 have no mechanical referee, and saying so is part of the point. A suit
 
 A pull request that changes any of these has to name its rule, because each one can weaken the record or the referee that guards it:
 
-`protocols/protocols.json`, `protocols/protocols.schema.json`, `protocols/validate.py`, `protocols/mutations.py`, `protocols/mutations.lock.json`, `protocols/challenge_gate.py`, `protocols/test_challenge_gate.py`, `protocols/papers.lock.json`, `protocols/protocols.id-lock.json`, `protocols/build.py`, `protocols/CHALLENGES.md`.
+`protocols/protocols.json`, `protocols/protocols.schema.json`, `protocols/validate.py`, `protocols/tests/mutations.py`, `protocols/mutations.lock.json`, `protocols/challenge_gate.py`, `protocols/test_challenge_gate.py`, `protocols/papers.lock.json`, `protocols/protocols.id-lock.json`, `protocols/build.py`, `protocols/CHALLENGES.md`.
 
 Removing a rule, a case or a lock entry is a change to the argument, so it needs an argument.
 
 ## When the rule itself is wrong
 
-A rule can be challenged like a claim. That is a pull request against `validate.py`, `mutations.py` and this file together, and the mutation suite has to gain the case that proves the new rule rejects something. A rule with no failing case is a sentence, not a check.
+A rule can be challenged like a claim. That is a pull request against `validate.py`, `protocols/tests/mutations.py` and this file together, and the mutation suite has to gain the case that proves the new rule rejects something. A rule with no failing case is a sentence, not a check.

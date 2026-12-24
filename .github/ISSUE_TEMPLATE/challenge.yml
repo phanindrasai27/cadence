@@ -78,6 +78,6 @@ body:
       label: What you ran
       value: |
         python3 protocols/validate.py
-        python3 protocols/mutations.py
+        python3 protocols/tests/mutations.py
     validations:
       required: false

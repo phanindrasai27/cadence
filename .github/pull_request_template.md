@@ -10,7 +10,7 @@ any of those four sections is missing or empty, and protocols/CHALLENGES.md says
 <!-- One paragraph. What the diff does, and why. -->
 
 ### Proof
-<!-- The command you ran and what it printed: gradle :core:test, gradle :app:testDebugUnitTest --tests "...", python3 protocols/mutations.py. A test that would have failed before the change is the strongest proof there is. -->
+<!-- The command you ran and what it printed: gradle :core:test, gradle :app:testDebugUnitTest --tests "...", python3 protocols/tests/mutations.py. A test that would have failed before the change is the strongest proof there is. -->
 
 ### Screenshot, if this changes what the app shows
 <!-- Attach the render for a UI change. Write "not a UI change" otherwise. -->
@@ -33,4 +33,4 @@ any of those four sections is missing or empty, and protocols/CHALLENGES.md says
 <!-- Which field, from what to what. One change per pull request where you can. -->
 
 ### What I ran
-<!-- python3 protocols/validate.py, python3 protocols/mutations.py, python3 protocols/build.py --check -->
+<!-- python3 protocols/validate.py, python3 protocols/tests/mutations.py, python3 protocols/build.py --check -->
