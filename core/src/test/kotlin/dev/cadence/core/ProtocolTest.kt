@@ -217,4 +217,21 @@ class ProtocolTest {
         assertTrue(library.byId("caffeine.cutoff")?.practice?.anchor == "sleep")
         assertTrue(library.byId("light.evening-dim")?.practice?.anchor == "sleep")
     }
+
+    @Test
+    fun `each boundary says what it is allowed to do`() {
+        val lib = Protocols.parse(File("../protocols/protocols.json").readText())
+        // A cut-off is a deadline at both ends: earlier is stricter, later lies.
+        assertEquals(BoundaryKind.Required, lib.byId("caffeine.cutoff")!!.practice!!.windowStartKind)
+        assertEquals(BoundaryKind.Required, lib.byId("caffeine.cutoff")!!.practice!!.windowEndKind)
+        // A window splits: the close is a deadline ("last food two to three hours before sleep"),
+        // the start is a hunger signal rather than a time, so it may move either way.
+        assertEquals(BoundaryKind.Preferred, lib.byId("food.window")!!.practice!!.windowStartKind)
+        assertEquals(BoundaryKind.Required, lib.byId("food.window")!!.practice!!.windowEndKind)
+        // States may move either way.
+        listOf("light.evening-dim", "sleep.environment", "sleep.consistency").forEach { id ->
+            assertEquals(BoundaryKind.Preferred, lib.byId(id)!!.practice!!.windowStartKind, id)
+            assertEquals(BoundaryKind.Preferred, lib.byId(id)!!.practice!!.windowEndKind, id)
+        }
+    }
 }
