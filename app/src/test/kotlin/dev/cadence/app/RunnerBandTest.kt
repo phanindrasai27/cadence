@@ -60,7 +60,17 @@ class RunnerBandTest {
             { exercise -> (1..30).map { exercise.copy(slug = exercise.slug + "-alt-" + it) } }
 
         compose.setContent {
-            RunScreen(run = run, profile = profile, alternatives = many, onFinish = {}, onQuit = {})
+            RunScreen(
+                run = run,
+                profile = profile,
+                alternatives = many,
+                // Passed rather than defaulted: this test is about the action band and the
+                // fixture is a 72 kg profile, so the screen under test is the one that shows
+                // energy. Naming it here also means removing the default cannot break this file.
+                hasWeight = true,
+                onFinish = {},
+                onQuit = {}
+            )
         }
 
         val root = compose.onRoot().getBoundsInRoot()
