@@ -410,7 +410,10 @@ def run(files, files_on_disk):
             if key not in files:
                 continue
             with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
-                json.dump(files[key], f, indent=2, ensure_ascii=False)
+                # Each file is written in the convention the validator checks it
+                # against, or the fixture fails a rule the data never reached.
+                json.dump(files[key], f, indent=1 if name.endswith(".schema.json") else 2, ensure_ascii=False)
+                f.write("\n")
         proc = subprocess.run(
             [sys.executable, "validate.py"], cwd=tmp, capture_output=True, text=True
         )

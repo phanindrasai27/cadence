@@ -587,6 +587,47 @@ def check_schema_agreement(lib):
             )
 
 
+# The convention each committed file is written in. These are facts about the
+# repository, not preferences: the schema is hand-maintained at one-space indent,
+# everything else at two.
+CANONICAL = {
+    "protocols.json": (2, False),
+    "papers.lock.json": (2, False),
+    "protocols.id-lock.json": (2, False),
+    "protocols.schema.json": (1, False),
+}
+
+
+def check_canonical_form():
+    """Every committed file must be byte-identical to its own serialization.
+
+    A file that differs only by whitespace, an escape or a trailing newline looks like a
+    legitimate state and nothing says otherwise, which is how a copy becomes a tree. So
+    each file is re-serialized from its parsed content and compared byte for byte, and
+    the message names the byte where they part.
+    """
+    for name, (indent, ensure_ascii) in CANONICAL.items():
+        path = os.path.join(HERE, name)
+        if not os.path.exists(path):
+            continue  # a missing file is its own rule's business
+        with open(path, "rb") as f:
+            raw = f.read()
+        try:
+            parsed = json.loads(raw.decode("utf-8"))
+        except ValueError:
+            continue  # not JSON at all is reported elsewhere
+        canonical = (json.dumps(parsed, indent=indent, ensure_ascii=ensure_ascii) + "\n").encode("utf-8")
+        if raw == canonical:
+            continue
+        limit = min(len(raw), len(canonical))
+        at = next((i for i in range(limit) if raw[i] != canonical[i]), limit)
+        note = "" if raw.endswith(b"\n") else "; it has no trailing newline, which is what a script writes"
+        err(
+            f"{name}: not byte-identical to its canonical form (first difference at byte {at})"
+            f"{note}; a writer changed this file, not the generator"
+        )
+
+
 def main():
     lib = load(LIB)
     # These reads are tolerant rather than subscripted: a library missing a top-level
@@ -598,6 +639,7 @@ def main():
     ids = [p.get("id") for p in protocols]
 
     check_schema_agreement(lib)
+    check_canonical_form()
 
     if len(ids) != len(set(ids)):
         seen, dupes = set(), set()
@@ -972,6 +1014,11 @@ if __name__ == "__main__":
                 },
                 f,
                 indent=2,
+                # Every other generator in the tree writes with ensure_ascii off. Left at the
+                # default, this one writes \u escapes the moment an id carries a non-ASCII
+                # character, and the canonical rule would then fire on a file the generator
+                # itself produced.
+                ensure_ascii=False,
             )
             f.write("\n")
         print(f"wrote {LOCK}")
