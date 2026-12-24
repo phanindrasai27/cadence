@@ -363,13 +363,35 @@
       },
       "evidence": {
         "tier": "established",
-        "summary": "Light at night suppresses melatonin and delays circadian phase, and even ordinary room light during sleep has measurable metabolic effects in a controlled study. That dimming the evening protects sleep follows from well-replicated physiology. The mood and dopamine clause is his, and the evidence behind it is largely preclinical.",
+        "summary": "Light at night suppresses melatonin and delays circadian phase: in a controlled crossover study, reading on a light-emitting screen for the hours before bed suppressed melatonin, delayed the clock, lengthened sleep onset and reduced next-morning alertness, and the consensus paper on indoor light exposure recommends dim, low light in the hours before bed for the same reason. Even ordinary room light during sleep has measurable metabolic effects in a controlled study. That dimming the evening protects sleep follows from that physiology rather than from a trial of the practice: no study here compares an evening of dim light against an ordinary one. The mood and dopamine clause is his, and the evidence behind it is largely preclinical.",
         "papers": [
+          {
+            "citation": "Chang AM et al., Evening use of light-emitting eReaders negatively affects sleep, circadian timing, and next-morning alertness, PNAS 112(4):1232-1237, 2015",
+            "url": "https://doi.org/10.1073/pnas.1418490112",
+            "doi": "10.1073/pnas.1418490112",
+            "note": "evening screen light suppressed melatonin, delayed circadian phase, lengthened sleep onset and lowered next-morning alertness",
+            "key": "chang-2015-pnas-ereader"
+          },
           {
             "citation": "Mason IC et al., Light exposure during sleep impairs cardiometabolic function, PNAS 119(12):e2113290119, 2022",
             "url": "https://www.pnas.org/doi/10.1073/pnas.2113290119",
             "note": "one night at 100 lux during sleep raised heart rate, lowered HRV and increased next-morning insulin resistance",
             "key": "mason-2022-pnas-light-sleep"
+          }
+        ],
+        "claim_tiers": [
+          {
+            "claim": "Evening and nighttime light suppresses melatonin and shifts circadian phase later.",
+            "tier": "established"
+          },
+          {
+            "claim": "Ordinary room light during sleep has a measurable metabolic and cardiovascular cost.",
+            "tier": "established"
+          },
+          {
+            "claim": "Dimming artificial light from sunset to bed is what protects sleep.",
+            "tier": "thin",
+            "note": "No study here compares an evening of dim light against an ordinary one, so the practice rests on the mechanism rather than on a trial of the practice. His instruction, not a tested dose."
           }
         ]
       },
