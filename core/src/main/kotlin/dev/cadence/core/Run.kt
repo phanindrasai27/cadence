@@ -60,11 +60,21 @@ class SessionRun(val session: Session) {
     }
 
     /** Swap the current exercise for another, keeping sets, reps and rest. */
+    /**
+     * Swap the movement mid-block. The sets already done carry over to the new block:
+     * the log records one block per slot, so a fresh BlockRun would erase work that
+     * happened, and the week's volume is what the progress maths and the plan adaptation
+     * both read. The movement name is the one he finished on, which is the honest reading
+     * of "what did you do" when the answer is two sets of one and one of the other.
+     */
     fun swap(exercise: Exercise) {
         val at = index
         val block = runs.getOrNull(at) ?: return
-        runs[at] = BlockRun(block.block.copy(exercise = exercise))
-        setIndex = 1
+        val done = block.completedSets
+        val fresh = BlockRun(block.block.copy(exercise = exercise))
+        fresh.completedSets = done.coerceAtMost(fresh.block.sets)
+        runs[at] = fresh
+        setIndex = if (fresh.completedSets > 0) fresh.completedSets + 1 else 1
     }
 
     /** Seconds of rest to run after the set just finished, 0 when the block is done. */

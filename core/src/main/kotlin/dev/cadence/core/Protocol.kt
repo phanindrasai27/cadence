@@ -150,36 +150,51 @@ object Protocols {
 
     // The schema closes every object (additionalProperties: false), so these sets are
     // the contract: a key that is not here is a load error, not something to ignore.
-    private val ROOT_KEYS = setOf(
+    // Internal rather than private so ProtocolSchemaContractTest can compare the schema's
+    // keys against the sets the app actually enforces. The alternative - the test keeping its
+    // own copy, or parsing them out of this file - tests the copy rather than the check, which
+    // is the defect the contract test exists to catch. Nothing outside this module can see them.
+    internal val ROOT_KEYS = setOf(
         "schema_version", "library_version", "generated", "title", "subject", "counts", "read_me",
         "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded",
-        "app_rules", "dose_summary"
+        "app_rules", "dose_summary",
+        // The schema declares a condition vocabulary the app does not use yet. Accepting it is
+        // not the same as reading it: the app's closed key sets exist so a library that carries
+        // an unknown key fails to load rather than loading with something dropped, and this key
+        // is known and deliberately ignored. Found by ProtocolSchemaContractTest, which is the
+        // check that compares these sets against the schema instead of against memory.
+        "condition_vocabulary"
     )
-    private val PROTOCOL_KEYS = setOf(
+    internal val PROTOCOL_KEYS = setOf(
         "id", "name", "category", "optionality", "one_liner", "what_it_is", "his_claim", "mechanism",
         "practice", "variants", "evidence", "sources", "safety", "if_missed", "app", "tags", "conflicts",
-        "conflict_note", "deviation_from_source"
+        "conflict_note", "deviation_from_source",
+        // Declared by the schema and carried by entries the app places without reading them:
+        // the contraindication text is shown as part of the entry, and the app has no rule of
+        // its own over the field. Accepting a key is not reading it; refusing it would make a
+        // library that carries one fail to load.
+        "contraindications"
     )
-    private val APP_KEYS = setOf("title", "line", "why", "done")
-    private val PRACTICE_KEYS = setOf(
+    internal val APP_KEYS = setOf("title", "line", "why", "done")
+    internal val PRACTICE_KEYS = setOf(
         "anchor", "window_min", "duration_min", "duration_by_condition", "frequency", "details",
         "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis",
         "window_start_kind", "window_end_kind"
     )
     // 2.4.0 grades the dose instead of asserting it. The grade is closed like everything
     // else, so a basis the schema does not name is a load error rather than a field to skip.
-    private val DOSE_BASIS_KEYS = setOf("duration_min", "window_min")
-    private val DOSE_KEYS = setOf(
+    internal val DOSE_BASIS_KEYS = setOf("duration_min", "window_min")
+    internal val DOSE_KEYS = setOf(
         "basis", "note", "effect_size_note", "source_key", "verified", "verified_note"
     )
-    private val EVIDENCE_KEYS = setOf("tier", "summary", "papers", "disclosures", "claim_tiers")
+    internal val EVIDENCE_KEYS = setOf("tier", "summary", "papers", "disclosures", "claim_tiers")
     // 2.3.0 filed a paper by `id` and a disclosure by `paper_id`; 2.4.0 files both by `key`.
     // Both names are legal because the phone may hold either file, and neither is optional
     // to the parser: a disclosure that names no paper is still a load error.
-    private val PAPER_KEYS = setOf("id", "key", "citation", "note", "url", "doi", "requires_disclosure")
-    private val DISCLOSURE_KEYS = setOf("paper_id", "key", "covers", "text")
-    private val SOURCE_KEYS = setOf("kind", "key", "title", "date", "url", "timestamps")
-    private val IF_MISSED_KEYS = setOf("action", "message", "source_note")
+    internal val PAPER_KEYS = setOf("id", "key", "citation", "note", "url", "doi", "requires_disclosure")
+    internal val DISCLOSURE_KEYS = setOf("paper_id", "key", "covers", "text")
+    internal val SOURCE_KEYS = setOf("kind", "key", "title", "date", "url", "timestamps")
+    internal val IF_MISSED_KEYS = setOf("action", "message", "source_note")
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 

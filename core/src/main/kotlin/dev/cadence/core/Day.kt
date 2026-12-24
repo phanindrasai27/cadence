@@ -91,6 +91,11 @@ data class Day(
     /** The wake time this day is anchored to, in minutes from midnight. */
     val wakeMinute: Int = 7 * 60,
     /**
+     * The bedtime this day is anchored to, in the same minutes. The day is over at this
+     * minute: a card whose window runs past it is not the thing to do now.
+     */
+    val bedMinute: Int = 24 * 60,
+    /**
      * Slots the day wanted and could not place before lights down. Empty on any normal
      * day; a test asserts that the placed slots plus these equal what the day asked for,
      * so a slot can never be dropped silently again.
@@ -128,6 +133,7 @@ data class Day(
      */
     val current: DaySlot?
         get() {
+            if (nowMinute >= bedMinute) return null
             val open = slots.filter { !it.done && it.prompted }
             return open.firstOrNull { nowMinute in it.startMinute..it.endMinute }
                 ?: open.firstOrNull { it.startMinute > nowMinute }
@@ -180,6 +186,17 @@ object DayPlanner {
      * The screen and the tests both read this, so neither can hold a different idea of
      * how far behind the day is.
      */
+    /**
+     * The day as the app builds it: assemble once, count the slots he was shown and did not
+     * do, then assemble the day that follows from the count. Both the screen and the tests
+     * call this, so the count has one implementation and a test cannot mirror it wrongly.
+     */
+    fun assembleToday(library: ProtocolLibrary, inputs: DayInputs): Day {
+        val provisional = assemble(library, inputs)
+        val missed = missedShownSlots(provisional, inputs.now, inputs.shown)
+        return assemble(library, inputs.copy(missedShown = missed))
+    }
+
     fun missedShownSlots(day: Day, now: LocalTime, shown: Set<String>): Int {
         val at = day.absolute(now)
         return day.slots.count { slot ->
@@ -484,6 +501,7 @@ object DayPlanner {
             minimal = true,
             nowMinute = nowMinute,
             wakeMinute = wake,
+            bedMinute = bed,
             unplaced = unplaced,
             unplacedTitles = titles,
             // Only the real slots count as wanted: the cut-off in the short day is a label.
@@ -532,6 +550,7 @@ object DayPlanner {
             minimal = false,
             nowMinute = nowMinute,
             wakeMinute = wake,
+            bedMinute = bed,
             unplaced = unplaced,
             unplacedTitles = unplacedTitles,
             unplacedReasons = unplacedReasons,
