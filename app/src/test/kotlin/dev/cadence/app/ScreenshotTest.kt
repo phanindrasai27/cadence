@@ -51,7 +51,12 @@ import java.time.LocalDate
 class ScreenshotTest {
 
     private val width = 1080
+    /** A phone viewport, used only to report how far a screen runs past it. */
     private val height = 2340
+    /** Tall enough for the longest sheet in the app; a render that reaches it fails. */
+    private val cap = 4800
+    /** A little air under the last row so a crop does not look like a cut. */
+    private val margin = 48
 
     private val library: List<Exercise> = run {
         val file = File("../library/library.json")
@@ -63,6 +68,44 @@ class ScreenshotTest {
 
     private val today = LocalDate.of(2026, 12, 23)
 
+
+    /**
+     * The background, taken as the most common colour in the frame rather than from a corner:
+     * a screen that paints content in the corner would otherwise make every row read as content
+     * and the scan would report the cap as the content's height.
+     */
+    private fun backgroundColour(bitmap: Bitmap): Int {
+        val counts = HashMap<Int, Int>()
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                val c = bitmap.getPixel(x, y)
+                counts[c] = (counts[c] ?: 0) + 1
+                x += 8
+            }
+            y += 8
+        }
+        return counts.maxByOrNull { it.value }?.key ?: bitmap.getPixel(2, 2)
+    }
+
+    /** The last row that is not background, which is where the content actually ends. */
+    private fun lastPaintedRow(bitmap: Bitmap): Int {
+        val background = backgroundColour(bitmap)
+        var row = bitmap.height - 1
+        while (row > 0) {
+            var x = 0
+            var painted = false
+            while (x < bitmap.width && !painted) {
+                if (bitmap.getPixel(x, row) != background) painted = true
+                x += 3
+            }
+            if (painted) return row
+            row--
+        }
+        return 0
+    }
+
     @Test
     fun artDecodesFromTheBundledLibrary() {
         val app = RuntimeEnvironment.getApplication()
@@ -72,7 +115,21 @@ class ScreenshotTest {
         org.junit.Assert.assertTrue(bitmap!!.width > 0 && bitmap.height > 0)
     }
 
-    private fun render(name: String, height: Int = 2340, content: @Composable () -> Unit) {
+    /**
+     * Draw at a generous cap, find the last row that is not background, and crop to it.
+     *
+     * The frame used to be a fixed 2340 px, which is 891 dp: a Column with verticalScroll inside
+     * it lays out at exactly the frame height, so anything past it was never drawn. The assertions
+     * after the draw could not see that, because a truncated screen is a valid PNG of the right
+     * size with plenty of colours. Three screens had their frame raised by hand, which proved
+     * nothing except that the default was too short.
+     *
+     * So: lay out tall, scan the pixels for the real bottom, fail if the content still reaches the
+     * cap (that means the sheet is taller than the cap, not that it ended), and crop to the content
+     * plus a small margin. The overflow against a phone viewport is printed for every screen, so
+     * "which of these is taller than a phone" is a number rather than a guess.
+     */
+    private fun render(name: String, content: @Composable () -> Unit) {
         val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
         val activity = controller.get()
         val view = ComposeView(activity).apply {
@@ -87,24 +144,57 @@ class ScreenshotTest {
         activity.setContentView(view)
         val looper = shadowOf(Looper.getMainLooper())
         looper.idle()
-        view.measure(
-            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
-        )
-        view.layout(0, 0, width, height)
-        // Image decoding runs off the main thread; pump a little so the frames land
-        // before the bitmap is drawn.
-        repeat(12) {
-            looper.idleFor(java.time.Duration.ofMillis(100))
-            view.invalidate()
+        var capNow = cap
+        var tall: Bitmap
+        var lastContentRow: Int
+        var attempts = 0
+        while (true) {
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(capNow, View.MeasureSpec.EXACTLY)
+            )
+            view.layout(0, 0, width, capNow)
+            // Image decoding runs off the main thread; pump a little so the frames land
+            // before the bitmap is drawn.
+            repeat(12) {
+                looper.idleFor(java.time.Duration.ofMillis(100))
+                view.invalidate()
+            }
+            tall = Bitmap.createBitmap(width, capNow, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(tall))
+            lastContentRow = lastPaintedRow(tall)
+            val reachesCap = lastContentRow >= capNow - 1
+            // A lazy list composes only what fits, and a root that fills the frame paints to its
+            // edge, so both report a bottom that is the frame's rather than the content's. The
+            // signature is a bottom sitting on the frame's own margin line at every cap.
+            val tracksTheFrame = lastContentRow >= capNow - margin - 2
+            if (!reachesCap && !tracksTheFrame) break
+            tall.recycle()
+            attempts++
+            if (attempts >= 3) {
+                throw AssertionError(
+                    "$name cannot be measured by rendering it: at caps ${cap}, ${cap * 2} and " +
+                        "${cap * 4} px its bottom tracked the frame every time, which means either " +
+                        "a lazy list that never composes its tail or a root that fills the frame. " +
+                        "A number here would be the cap, not the screen. Use a viewport render, " +
+                        "which this harness does not have yet, and do not raise the cap."
+                )
+            }
+            capNow *= 2
         }
+        val contentHeight = lastContentRow + 1
+        val cropped = Bitmap.createBitmap(width, minOf(capNow, contentHeight + margin), Bitmap.Config.ARGB_8888)
+        Canvas(cropped).drawBitmap(tall, 0f, 0f, null)
+        tall.recycle()
+        println(
+            "$name: content ${contentHeight}px, cropped to ${cropped.height}px, " +
+                "phone viewport ${height}px, overflow ${contentHeight - height}px, cap ${capNow}px"
+        )
 
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
         val out = File("/tmp/shots").apply { mkdirs() }
         val file = File(out, "$name.png")
         FileOutputStream(file).use { stream ->
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+            cropped.compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
         controller.pause().stop().destroy()
 
@@ -116,7 +206,7 @@ class ScreenshotTest {
         val decoded = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
         assertTrue("$name.png does not decode", decoded != null)
         assertEquals("$name.png is not $width px wide", width, decoded.width)
-        assertEquals("$name.png is not $height px tall", height, decoded.height)
+        assertEquals("$name.png is not ${cropped.height} px tall", cropped.height, decoded.height)
         val colours = buildSet {
             var y = 0
             while (y < decoded.height) {
@@ -386,7 +476,7 @@ class ScreenshotTest {
                 now = java.time.LocalTime.of(23, 30)
             )
         )
-        render("14-done", height = 2600) {
+        render("14-done") {
             DayScreen(
                 day = day,
                 date = today,
@@ -463,7 +553,7 @@ class ScreenshotTest {
                 )
             )
         )
-        render("16-conflict", height = 2600) {
+        render("16-conflict") {
             DayScreen(
                 day = day,
                 date = today,
@@ -528,7 +618,7 @@ class ScreenshotTest {
         val protocol = protocols.byId("light.morning") ?: protocols.protocols.first()
         // Taller frame: the sheet is longer than a screen, and a card below the fold is
         // not evidence of anything.
-        render("12-protocol", height = 4400) { ProtocolSheet(protocol, protocols.version, onClose = {}) }
+        render("12-protocol") { ProtocolSheet(protocol, protocols.version, onClose = {}) }
     }
 
     @Test
