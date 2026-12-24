@@ -73,11 +73,26 @@ data class ClaimTier(val claim: String, val tier: String)
 /** The short form the day screen shows, in the library's own words. */
 data class AppCard(val title: String, val line: String, val why: String, val done: String)
 
+/**
+ * What a boundary of a window is allowed to do.
+ *
+ * A window has two boundaries and they are not the same kind of thing. [Required] is a deadline:
+ * it may move earlier and never later, because a cut-off that slides later lies about the only
+ * thing it exists to say. [Preferred] is a preference or a state, and may move either way. The
+ * classification lives in the library rather than in the planner, so it can be checked against
+ * the entry it describes.
+ */
+enum class BoundaryKind { Preferred, Required }
+
 data class Practice(
     /** wake, sleep, meal, clock or free. Null for a reference-only entry. */
     val anchor: String?,
     val windowMin: IntRange?,
     val durationMin: IntRange?,
+    /** What the start of the window may do when something covers it. */
+    val windowStartKind: BoundaryKind = BoundaryKind.Preferred,
+    /** What the end of the window may do. Required means earlier only. */
+    val windowEndKind: BoundaryKind = BoundaryKind.Preferred,
     val durationByCondition: List<Pair<String, Int>>,
     val frequency: String?,
     val details: List<String>
@@ -148,7 +163,8 @@ object Protocols {
     private val APP_KEYS = setOf("title", "line", "why", "done")
     private val PRACTICE_KEYS = setOf(
         "anchor", "window_min", "duration_min", "duration_by_condition", "frequency", "details",
-        "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis"
+        "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis",
+        "window_start_kind", "window_end_kind"
     )
     // 2.4.0 grades the dose instead of asserting it. The grade is closed like everything
     // else, so a basis the schema does not name is a load error rather than a field to skip.
@@ -327,10 +343,19 @@ object Protocols {
         )
     }
 
+    private fun boundaryKind(value: String?): BoundaryKind = when (value) {
+        "required" -> BoundaryKind.Required
+        else -> BoundaryKind.Preferred
+    }
+
     private fun practice(o: JsonObject): Practice {
         val anchor = string(o, "anchor")
         val window = range(o, "window_min")
         val duration = range(o, "duration_min")
+        // Absent reads as preferred, which is the safe direction: a boundary nobody classified
+        // may move rather than being frozen into a deadline by omission.
+        val startKind = boundaryKind(string(o, "window_start_kind"))
+        val endKind = boundaryKind(string(o, "window_end_kind"))
         val conditions = (o["duration_by_condition"] as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
             val condition = string(obj, "condition") ?: return@mapNotNull null
@@ -345,7 +370,9 @@ object Protocols {
             durationMin = duration,
             durationByCondition = conditions,
             frequency = string(o, "frequency"),
-            details = details
+            details = details,
+            windowStartKind = startKind,
+            windowEndKind = endKind
         )
     }
 

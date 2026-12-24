@@ -66,7 +66,14 @@ REQUIRED = [
     "his_claim", "practice", "evidence", "sources", "safety", "if_missed",
     "app", "tags",
 ]
-PRACTICE_KEYS = ["anchor", "window_min", "duration_min", "frequency", "details"]
+PRACTICE_KEYS = [
+    "anchor", "window_min", "duration_min", "frequency", "details",
+    "window_start_kind", "window_end_kind",
+]
+# A window has two boundaries and they are not the same kind of thing. "required" is a
+# deadline: it may move earlier and never later. "preferred" is a preference or a state: it may
+# move either way. The planner reads the boundary it is moving, not the entry.
+BOUNDARY_KINDS = {"preferred", "required"}
 ROLES = {"anchor", "core", "optional"}
 OPTIONALITY = {"anchor", "core", "optional", "reference_only"}
 KINDS = {"episode", "newsletter", "page", "paper", "book"}
@@ -667,6 +674,18 @@ def main():
         for key in PRACTICE_KEYS:
             if key not in practice:
                 err(f"{pid}: practice missing {key}")
+        for key in ("window_start_kind", "window_end_kind"):
+            kind = practice.get(key)
+            if kind not in BOUNDARY_KINDS:
+                err(f"{pid}: {key} {kind!r} not in {sorted(BOUNDARY_KINDS)}")
+        # A boundary that does not exist cannot be classified. An entry with no window has
+        # nothing to hold, so both boundaries must read as preferred rather than claiming a
+        # deadline the planner could then refuse to move.
+        if practice.get("window_min") is None and (
+            practice.get("window_start_kind") == "required"
+            or practice.get("window_end_kind") == "required"
+        ):
+            err(f"{pid}: no window_min, so neither boundary can be required")
         if p.get("optionality") == "reference_only":
             if practice.get("anchor") is not None:
                 err(f"{pid}: reference_only must have a null anchor so no scheduler can place it")
@@ -706,17 +725,6 @@ def main():
                 err(f"{pid}: window is the app's construction but has no window_note")
             if "window_min" in graded:
                 err(f"{pid}: grades window_min but window_is_dose is not set")
-        week = practice.get("per_week")
-        if week:
-            if week.get("min_sessions", 0) < 1 or week.get("max_sessions", 0) < week.get("min_sessions", 0):
-                err(f"{pid}: per_week sessions must satisfy 1 <= min <= max")
-            if week.get("total_is_dose") and "per_week_minutes" not in graded:
-                err(f"{pid}: per_week.total_is_dose is set but per_week_minutes is ungraded")
-            if week.get("max_sessions", 0) > 7:
-                err(f"{pid}: per_week cannot ask for more than seven sessions")
-            total = week.get("minutes_total")
-            if total and not (isinstance(total, list) and len(total) == 2 and total[0] <= total[1]):
-                err(f"{pid}: per_week.minutes_total must be [min, max]")
         for field, g in graded.items():
             if field not in DOSE_FIELDS:
                 err(f"{pid}: dose_basis names an unknown field {field!r}")

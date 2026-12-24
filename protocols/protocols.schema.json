@@ -523,6 +523,16 @@
       "window_note": {
        "type": "string"
       },
+      "window_start_kind": {
+       "type": "string",
+       "enum": ["preferred", "required"],
+       "description": "What the start of the window may do when something covers it. Required is a deadline and may only move earlier; preferred may move either way."
+      },
+      "window_end_kind": {
+       "type": "string",
+       "enum": ["preferred", "required"],
+       "description": "What the end of the window may do. Required is a deadline and may only move earlier."
+      },
       "scheduled": {
        "type": "boolean"
       },
@@ -536,40 +546,6 @@
        "additionalProperties": {
         "$ref": "#/definitions/dose_basis_entry"
        }
-      },
-      "per_week": {
-       "type": "object",
-       "required": [
-        "min_sessions",
-        "max_sessions"
-       ],
-       "description": "For protocols whose real unit is the week rather than the day.",
-       "properties": {
-        "min_sessions": {
-         "type": "integer",
-         "minimum": 1
-        },
-        "max_sessions": {
-         "type": "integer",
-         "minimum": 1
-        },
-        "minutes_total": {
-         "type": "array",
-         "items": {
-          "type": "integer"
-         },
-         "minItems": 2,
-         "maxItems": 2
-        },
-        "note": {
-         "type": "string"
-        },
-        "total_is_dose": {
-         "type": "boolean",
-         "description": "True when the weekly minute total is itself a dose, so it must be graded."
-        }
-       },
-       "additionalProperties": false
       }
      },
      "additionalProperties": false

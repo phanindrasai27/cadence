@@ -72,6 +72,8 @@
           5,
           30
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "duration_by_condition": [
           {
             "condition": "clear or mostly clear sky",
@@ -262,6 +264,8 @@
           10,
           20
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "daily when possible, especially on days the morning light was missed",
         "details": [
           "Before sunset, not after.",
@@ -347,6 +351,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "every night",
         "details": [
           "Only as much light as safety requires; candlelight and moonlight are fine.",
@@ -439,6 +445,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "daily",
         "details": [
           "Plus or minus one hour, days off included.",
@@ -517,6 +525,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "every night",
         "details": [
           "Blackout blinds or an eye mask.",
@@ -604,6 +614,8 @@
           10,
           20
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "nightly, or on nights sleep does not come easily",
         "details": [
           "Water at 40-42.5C, 10 to 20 minutes, finishing one to two hours before bed.",
@@ -693,6 +705,8 @@
           10,
           30
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "daily if useful; the default slot is the afternoon dip",
         "details": [
           "Lying down, eyes closed, no movement.",
@@ -812,6 +826,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "daily, if you use caffeine",
         "details": [
           "If you train first thing, caffeine before training is fine; expect an earlier dip.",
@@ -907,6 +923,8 @@
           0,
           0
         ],
+        "window_start_kind": "required",
+        "window_end_kind": "required",
         "frequency": "daily",
         "details": [
           "Set the cut-off from your actual bedtime, not a fixed clock time.",
@@ -1036,6 +1054,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "a rule for the nights before important days, and a default otherwise",
         "details": [
           "He says it plainly: drinking messes up sleep, as do most sleep medications.",
@@ -1137,6 +1157,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "required",
         "frequency": "daily",
         "details": [
           "The end of the window matters more than the start.",
@@ -1232,6 +1254,8 @@
           5,
           30
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "after the meals that matter; daily is the target",
         "details": [
           "Sooner is better: the effect shrinks as the gap between eating and walking grows.",
@@ -1327,6 +1351,8 @@
           5,
           30
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "daily",
         "details": [
           "This is not the workout; it is the wake-up. The training session is a separate protocol.",
@@ -1423,6 +1449,8 @@
           1,
           5
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "2-4 sessions a week, about 11 minutes total per week",
         "details": [
           "Early in the day, not close to bedtime: it heats you up afterwards.",
@@ -1525,6 +1553,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "whatever the training programme says; this protocol governs when, not what",
         "details": [
           "Preferred windows in his sources: within 30 minutes of waking, about three hours after, or about eleven hours after.",
@@ -1614,6 +1644,8 @@
           90,
           90
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "one to two blocks a day, the first in the 1-4 hours after waking",
         "details": [
           "Phone out of reach, one tab, one task.",
@@ -1698,6 +1730,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "as needed, at the start of a focus block",
         "details": [
           "Headphones for binaural beats; they need separate signals per ear.",
@@ -1771,6 +1805,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "during work, and on breaks",
         "details": [
           "Laptop stand or a stack of books; the camera should be at eye level.",
@@ -1852,6 +1888,8 @@
           1,
           1
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "as needed, any time of day",
         "details": [
           "Inhale through the nose, then a second short inhale on top, then exhale all the way out through the mouth.",
@@ -1927,6 +1965,8 @@
           5,
           5
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "daily",
         "details": [
           "Sitting or lying down, eyes closed if you like.",
@@ -2023,6 +2063,8 @@
           2,
           3
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "1-2 times a week",
         "details": [
           "The CO2 tolerance test: normal breaths, full inhale, then time the slowest possible full exhale.",
@@ -2092,6 +2134,8 @@
           1,
           5
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "as needed",
         "details": [
           "Walking outside is the easiest version: the world moves past you and the gaze widens on its own.",
@@ -2164,6 +2208,8 @@
           0,
           0
         ],
+        "window_start_kind": "preferred",
+        "window_end_kind": "preferred",
         "frequency": "never scheduled",
         "details": [
           "Reference only. Reachable from the library, never shown on the daily screen.",
