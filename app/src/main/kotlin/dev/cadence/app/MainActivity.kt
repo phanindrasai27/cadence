@@ -266,6 +266,7 @@ private fun CadenceApp() {
             run = current,
             profile = profile,
             alternatives = { exercise -> swapOptions(exercise, records, profile) },
+            hasWeight = store.hasWeight,
             onFinish = {
                 val logged = current.log(profile.weightKg)
                 if (logged.blocks.any { it.completedSets > 0 }) {
@@ -346,7 +347,6 @@ private fun CadenceApp() {
                     onProgress = { screen = Screen.Progress },
                     onLibrary = { screen = Screen.Library },
                     now = minute,
-                    needsWeight = !store.hasWeight,
                     bed = java.time.LocalTime.of(store.bedHour, store.bedMinute),
                     onSetup = { screen = Screen.Setup }
                 ) else TodaySkeleton()
@@ -372,6 +372,7 @@ private fun CadenceApp() {
                     active = training.active,
                     program = activeProgram,
                     mornings = store.morningsWithLight(today),
+                    hasWeight = store.hasWeight,
                     onBack = { screen = Screen.Today }
                 )
 

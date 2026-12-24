@@ -42,6 +42,8 @@ fun ProgressScreen(
     active: ActiveProgram?,
     program: Program?,
     mornings: Int,
+    /** False until he sets a weight, which is when an energy figure stops being a guess. */
+    hasWeight: Boolean = true,
     onBack: () -> Unit
 ) {
     val weekly = Balance.weekly(sessions, today)
@@ -168,7 +170,14 @@ fun ProgressScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                "${session.sets} sets · ${session.kcal.roundToInt()} kcal",
+                                if (hasWeight) {
+                                    "${session.sets} sets · ${session.kcal.roundToInt()} kcal"
+                                } else {
+                                    // Store says the app never shows energy from a weight he never
+                                    // gave. Until there is a weight there is no honest number here,
+                                    // so the row shows what was actually done instead.
+                                    "${session.sets} sets · ${session.workSeconds / 60} work min"
+                                },
                                 color = Ink.muted,
                                 style = Type.caption
                             )

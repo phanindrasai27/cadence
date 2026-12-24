@@ -58,13 +58,27 @@ fun SetupScreen(
     var difficulty by remember { mutableStateOf(profile.maxDifficulty) }
     var kit by remember { mutableStateOf(profile.equipment) }
 
+    // One commit for both ways out. The arrow is the exit a thumb reaches without
+    // scrolling past the credits block, so it must keep what he set rather than
+    // silently drop it; Save below is the same action for anyone who scrolls.
+    val commit: () -> Unit = {
+        onSave(
+            profile.copy(
+                weightKg = weight,
+                minutes = minutes,
+                maxDifficulty = difficulty,
+                equipment = kit + Equipment.Bodyweight
+            )
+        )
+    }
+
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        ScreenHeader("Setup", onBack = onBack)
+        ScreenHeader("Setup", onBack = { commit(); onBack() })
 
         Spacer(Modifier.height(16.dp))
         SectionLabel("Body weight")
@@ -214,16 +228,7 @@ fun SetupScreen(
         )
 
         Spacer(Modifier.height(24.dp))
-        PrimaryButton("Save") {
-            onSave(
-                profile.copy(
-                    weightKg = weight,
-                    minutes = minutes,
-                    maxDifficulty = difficulty,
-                    equipment = kit + Equipment.Bodyweight
-                )
-            )
-        }
+        PrimaryButton("Save") { commit() }
         Spacer(Modifier.height(24.dp))
     }
 }

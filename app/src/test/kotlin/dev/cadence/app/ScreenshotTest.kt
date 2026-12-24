@@ -575,4 +575,45 @@ class ScreenshotTest {
             )
         }
     }
+
+    /**
+     * The two places an energy figure is printed, with no weight set. Store states the rule:
+     * "False until he sets it, so the app never shows energy from a number he never gave."
+     * These renders are that rule as pixels: sets and work minutes only, no kcal anywhere.
+     */
+    @Test
+    fun noWeightMeansNoEnergyFigure() {
+        val program = Programs.firstPullUp
+        val run = SessionRun(ProgramResolver.resolve(program, 1, 0, library, profile, today).session)
+        while (!run.finished) run.completeSet()
+        val logged = listOf(
+            run.log(profile.weightKg),
+            run.log(profile.weightKg, today.minusDays(2)),
+            run.log(profile.weightKg, today.minusDays(4))
+        )
+        render("18-progress-no-weight") {
+            ProgressScreen(
+                sessions = logged,
+                today = today,
+                active = null,
+                program = null,
+                mornings = 0,
+                hasWeight = false,
+                onBack = {}
+            )
+        }
+
+        val done = SessionRun(ProgramResolver.resolve(program, 1, 0, library, profile, today).session)
+        while (!done.finished) done.completeSet()
+        render("19-run-summary-no-weight") {
+            RunScreen(
+                run = done,
+                profile = profile,
+                alternatives = { emptyList() },
+                hasWeight = false,
+                onFinish = {},
+                onQuit = {}
+            )
+        }
+    }
 }

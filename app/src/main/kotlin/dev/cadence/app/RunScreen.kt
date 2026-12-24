@@ -60,6 +60,8 @@ fun RunScreen(
     run: SessionRun,
     profile: Profile,
     alternatives: (Exercise) -> List<Exercise>,
+    /** False until he sets a weight, which is when an energy figure stops being a guess. */
+    hasWeight: Boolean = true,
     onFinish: () -> Unit,
     onQuit: () -> Unit
 ) {
@@ -135,7 +137,12 @@ fun RunScreen(
                     Text("Session done", style = Type.headline, color = Ink.text)
                     Spacer(Modifier.height(Space.s))
                     Text(
-                        "${done.sets} sets · ${done.workSeconds / 60} work min · ${done.kcal.roundToInt()} kcal",
+                        if (hasWeight) {
+                            "${done.sets} sets · ${done.workSeconds / 60} work min · ${done.kcal.roundToInt()} kcal"
+                        } else {
+                            // No weight means no energy figure: the same rule the store states.
+                            "${done.sets} sets · ${done.workSeconds / 60} work min"
+                        },
                         style = Type.body,
                         color = Ink.dim
                     )
