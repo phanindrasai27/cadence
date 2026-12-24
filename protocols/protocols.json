@@ -1,6 +1,6 @@
 {
-  "schema_version": "2.3.0",
-  "library_version": "2026.12.23.9",
+  "schema_version": "2.4.0",
+  "library_version": "2026.12.24.2",
   "generated": "2026-12-23",
   "title": "Setlist protocol library",
   "subject": "Andrew Huberman's published behavioural protocols, as sources rather than as advice",
@@ -75,16 +75,28 @@
         "duration_by_condition": [
           {
             "condition": "clear or mostly clear sky",
-            "minutes": 10
+            "minutes": 10,
+            "dose_basis": {
+              "basis": "his_heuristic",
+              "note": "Ten minutes on a clear day is his number. No study tested a duration; the light-level studies measured intensity and timing, not minutes outdoors."
+            }
           },
           {
             "condition": "cloud cover",
-            "minutes": 15
+            "minutes": 15,
+            "dose_basis": {
+              "basis": "his_heuristic",
+              "note": "Fifteen minutes under cloud is his scaling of the same advice, not a measured dose. It follows from the lux difference he cites rather than from a trial."
+            }
           },
           {
             "condition": "heavy overcast or rain",
             "minutes": 20,
-            "note": "up to 30 in his earliest version"
+            "note": "up to 30 in his earliest version",
+            "dose_basis": {
+              "basis": "his_heuristic",
+              "note": "Twenty minutes, up to thirty in his earliest version, is his scaling again; the number moved between his 2021 and 2023 tellings, which is the mark of a heuristic rather than a finding."
+            }
           }
         ],
         "frequency": "daily, at least 80% of days",
@@ -94,7 +106,19 @@
           "If it is still dark when you wake, turn on the brightest indoor lights you have, then get outside once the sun is up.",
           "Indoor light is around 1,000 lux; outdoor light on a cloudy day is around 10,000. This is why the window and the sunglasses defeat the practice.",
           "In heat and humidity, the coolest hour is the right hour, shade still counts (outdoor shade is far brighter than indoors), and water comes with you."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "his_heuristic",
+            "note": "His published durations changed four times between 2021 and 2023; nobody tested a dose-response.",
+            "effect_size_note": "Whether ten minutes beats five is unmeasured; the established part is the timing, not the dose."
+          },
+          "window_min": {
+            "basis": "his_heuristic",
+            "note": "\"Within 30 to 60 minutes of waking\" is his instruction, not a tested boundary."
+          }
+        },
+        "window_is_dose": true
       },
       "variants": [
         {
@@ -136,21 +160,21 @@
           {
             "citation": "Brown TM et al., Recommendations for daytime, evening, and nighttime indoor light exposure to best support physiology, sleep, and wakefulness in healthy adults, PLOS Biology, 2022",
             "note": "consensus recommendations on light timing and intensity",
-            "id": "brown-2022-plos-biology",
             "requires_disclosure": [
-              "industry_funding"
+              "funding"
             ],
             "doi": "10.1371/journal.pbio.3001571",
-            "url": "https://doi.org/10.1371/journal.pbio.3001571"
+            "url": "https://doi.org/10.1371/journal.pbio.3001571",
+            "key": "brown-2022-plos-biology"
           }
         ],
         "disclosures": [
           {
-            "paper_id": "brown-2022-plos-biology",
             "covers": [
-              "industry_funding"
+              "funding"
             ],
-            "text": "The PLOS Biology consensus paper is industry-funded (Signify, Philips, Lutron, Samsung, View and others declared competing interests). It is cited as a consensus, not as independent evidence."
+            "text": "The PLOS Biology consensus paper is industry-funded (Signify, Philips, Lutron, Samsung, View and others declared competing interests). It is cited as a consensus, not as independent evidence.",
+            "key": "brown-2022-plos-biology"
           }
         ]
       },
@@ -164,28 +188,32 @@
             "00:15:10",
             "00:20:44",
             "00:26:18"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-2022"
         },
         {
           "kind": "newsletter",
           "title": "Toolkit for Sleep",
           "date": "2021-09-20",
           "url": "https://www.hubermanlab.com/newsletter/toolkit-for-sleep",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-toolkit-for-sleep-2021"
         },
         {
           "kind": "newsletter",
           "title": "Using Light for Health",
           "date": "2023-01-24",
           "url": "https://www.hubermanlab.com/newsletter/using-light-for-health",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-using-light-2023"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "daily-blueprint"
         }
       ],
       "safety": [
@@ -241,7 +269,13 @@
           "In heat, take it in shade or at the coolest hour; outdoor shade is still far brighter than any indoor light."
         ],
         "sunset_clamped": true,
-        "window_note": "Nine to twelve hours after waking, clamped to 45 minutes before sunset. The window is the app's scheduling choice; his instruction is late afternoon, before sunset."
+        "window_note": "Nine to twelve hours after waking, clamped to 45 minutes before sunset. The window is the app's scheduling choice; his instruction is late afternoon, before sunset.",
+        "dose_basis": {
+          "duration_min": {
+            "basis": "app_default",
+            "note": "He says late afternoon before sunset and gives no duration; 10 to 20 minutes is ours."
+          }
+        }
       },
       "evidence": {
         "tier": "plausible",
@@ -251,7 +285,7 @@
             "citation": "Early evening light mitigates sleep compromising physiological and alerting responses to subsequent late evening light, Scientific Reports 9, s41598-019-52352-w, 2019",
             "url": "https://www.nature.com/articles/s41598-019-52352-w",
             "note": "n=12, young women only, single laboratory, surrogate physiological outcomes; prior light 18:30-21:00, challenge 22:30-23:30",
-            "id": "early-evening-light-2019"
+            "key": "early-evening-light-2019"
           }
         ]
       },
@@ -263,14 +297,16 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "00:51:59"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "newsletter",
           "title": "Using Light for Health",
           "date": "2023-01-24",
           "url": "https://www.hubermanlab.com/newsletter/using-light-for-health",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-using-light-health-2023"
         }
       ],
       "safety": [],
@@ -316,7 +352,8 @@
           "Only as much light as safety requires; candlelight and moonlight are fine.",
           "Blue blockers help a little; dimming helps more.",
           "Red or amber bulbs for the last hour, off at bedtime."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: -300 to -60 minutes from the sleep anchor, which is this entry's own window_min."
       },
       "evidence": {
         "tier": "established",
@@ -326,7 +363,7 @@
             "citation": "Mason IC et al., Light exposure during sleep impairs cardiometabolic function, PNAS 119(12):e2113290119, 2022",
             "url": "https://www.pnas.org/doi/10.1073/pnas.2113290119",
             "note": "one night at 100 lux during sleep raised heart rate, lowered HRV and increased next-morning insulin resistance",
-            "id": "mason-2022-pnas-light-sleep"
+            "key": "mason-2022-pnas-light-sleep"
           }
         ]
       },
@@ -339,7 +376,8 @@
           "timestamps": [
             "00:51:59",
             "00:56:45"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "episode",
@@ -349,14 +387,16 @@
           "timestamps": [
             "01:28:54",
             "01:32:44"
-          ]
+          ],
+          "key": "episode-using-light-sunlight-blue-2022"
         },
         {
           "kind": "newsletter",
           "title": "Toolkit for Sleep",
           "date": "2021-09-20",
           "url": "https://www.hubermanlab.com/newsletter/toolkit-for-sleep",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-toolkit-sleep-2021"
         }
       ],
       "safety": [
@@ -419,21 +459,24 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "01:28:20"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "newsletter",
           "title": "Toolkit for Sleep",
           "date": "2021-09-20",
           "url": "https://www.hubermanlab.com/newsletter/toolkit-for-sleep",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-toolkit-sleep-2021"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [],
@@ -479,7 +522,8 @@
           "Blackout blinds or an eye mask.",
           "Phone face down, or out of the room.",
           "Cooler than you think, with a removable blanket rather than a warm room."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: -60 to 0 minutes from the sleep anchor, which is this entry's own window_min."
       },
       "evidence": {
         "tier": "established",
@@ -499,7 +543,7 @@
           {
             "citation": "Mason IC et al., Light exposure during sleep impairs cardiometabolic function, PNAS 119(12):e2113290119, 2022",
             "url": "https://www.pnas.org/doi/10.1073/pnas.2113290119",
-            "id": "mason-2022-pnas-light-sleep"
+            "key": "mason-2022-pnas-light-sleep"
           }
         ]
       },
@@ -511,14 +555,16 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "01:04:40"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "newsletter",
           "title": "Toolkit for Sleep",
           "date": "2021-09-20",
           "url": "https://www.hubermanlab.com/newsletter/toolkit-for-sleep",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-toolkit-sleep-2021"
         }
       ],
       "safety": [],
@@ -564,7 +610,24 @@
           "Ten minutes is enough: the review's protocols ran as short as that.",
           "It is the cooling afterwards that matters, not the heat.",
           "A sauna or hot bath works the same way if one is available."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "within_tested_range",
+            "note": "The review pooled protocols from about 10 minutes; 10 to 20 sits inside that.",
+            "verified": "abstract_read",
+            "verified_note": "The review was opened during cross-review; 10 to 20 minutes sits inside its protocols.",
+            "source_key": "haghayegh-2019-sleep-med-rev"
+          },
+          "window_min": {
+            "basis": "within_tested_range",
+            "note": "One to two hours before bed is the review's timing, not his.",
+            "verified": "abstract_read",
+            "verified_note": "The review was opened during cross-review; one to two hours before bed is its timing.",
+            "source_key": "haghayegh-2019-sleep-med-rev"
+          }
+        },
+        "window_is_dose": true
       },
       "evidence": {
         "tier": "plausible",
@@ -573,7 +636,7 @@
           {
             "citation": "Haghayegh S et al., Before-bedtime passive body heating by warm shower or bath to improve sleep: a systematic review and meta-analysis, Sleep Medicine Reviews 46:124-135, 2019",
             "url": "https://pubmed.ncbi.nlm.nih.gov/31102877/",
-            "id": "haghayegh-2019-sleep-med-rev"
+            "key": "haghayegh-2019-sleep-med-rev"
           }
         ]
       },
@@ -585,7 +648,8 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "01:04:40"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         }
       ],
       "safety": [],
@@ -635,7 +699,14 @@
           "His own 10, 20 and 30-minute recordings are free.",
           "At night, start it in bed and pick a longer one so the ending does not matter.",
           "A nap is the alternative: keep it to 20 minutes or less, and skip it if it leaves you groggy."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: 360 to 540 minutes from the wake anchor, which is this entry's own window_min.",
+        "dose_basis": {
+          "duration_min": {
+            "basis": "his_heuristic",
+            "note": "He offers 10, 20 and 30-minute recordings; no trial compares durations."
+          }
+        }
       },
       "evidence": {
         "tier": "plausible",
@@ -645,21 +716,21 @@
             "citation": "Balban MY et al., Brief structured respiration practices enhance mood and reduce physiological arousal, Cell Reports Medicine, 2023",
             "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9873947/",
             "note": "a breathwork trial, not NSDR; the closest controlled evidence in the family, and not evidence for NSDR itself",
-            "id": "balban-2023-cell-rep-med",
             "requires_disclosure": [
-              "author_overlap",
-              "retrospective_registration"
-            ]
+              "authorship",
+              "registration"
+            ],
+            "key": "balban-2023-cell-rep-med"
           }
         ],
         "disclosures": [
           {
-            "paper_id": "balban-2023-cell-rep-med",
             "covers": [
-              "author_overlap",
-              "retrospective_registration"
+              "authorship",
+              "registration"
             ],
-            "text": "The trial's senior author is Andrew Huberman, whose lab ran it. Participants were recruited mostly from a Stanford undergraduate psychology class. It was not pre-registered and was registered retrospectively (NCT05304000)."
+            "text": "The trial's senior author is Andrew Huberman, whose lab ran it. Participants were recruited mostly from a Stanford undergraduate psychology class. It was not pre-registered and was registered retrospectively (NCT05304000).",
+            "key": "balban-2023-cell-rep-med"
           }
         ]
       },
@@ -669,7 +740,8 @@
           "title": "Dr. Andrew Huberman's Guide to NSDR",
           "date": null,
           "url": "https://www.hubermanlab.com/nsdr",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-dr-andrew-huberman-s"
         },
         {
           "kind": "episode",
@@ -679,7 +751,8 @@
           "timestamps": [
             "00:46:49",
             "01:20:08"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "episode",
@@ -688,14 +761,16 @@
           "url": "https://www.hubermanlab.com/episode/focus-toolkit-tools-to-improve-your-focus-and-concentration",
           "timestamps": [
             "01:07:40"
-          ]
+          ],
+          "key": "episode-focus-toolkit-tools-improve-2022"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [
@@ -742,7 +817,8 @@
           "If you train first thing, caffeine before training is fine; expect an earlier dip.",
           "Water first: most people wake mildly dehydrated, which reads as fatigue.",
           "No caffeine at all is a valid setting, and the app must not push it."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: 90 to 120 minutes from the wake anchor, which is this entry's own window_min."
       },
       "variants": [
         {
@@ -770,21 +846,24 @@
           "timestamps": [
             "00:53:44",
             "01:04:46"
-          ]
+          ],
+          "key": "episode-caffeine-2022"
         },
         {
           "kind": "newsletter",
           "title": "Use Caffeine for Mental & Physical Performance",
           "date": "2024-09-04",
           "url": "https://www.hubermanlab.com/newsletter/use-caffeine-for-mental-physical-performance",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-caffeine-2024"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [
@@ -833,7 +912,8 @@
           "Set the cut-off from your actual bedtime, not a fixed clock time.",
           "His earlier version: under 100mg after 4pm, ideally nothing after 2-3pm.",
           "Decaf and tea still contain some caffeine; count them."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: -600 to -480 minutes from the sleep anchor, which is this entry's own window_min."
       },
       "variants": [
         {
@@ -870,7 +950,7 @@
           {
             "citation": "Drake C et al., Caffeine effects on sleep taken 0, 3, or 6 hours before going to bed, Journal of Clinical Sleep Medicine 9(11):1195-1200, 2013",
             "url": "https://pubmed.ncbi.nlm.nih.gov/24235903/",
-            "id": "drake-2013-jcsm-caffeine"
+            "key": "drake-2013-jcsm-caffeine"
           }
         ]
       },
@@ -883,7 +963,8 @@
           "timestamps": [
             "01:27:41",
             "02:06:04"
-          ]
+          ],
+          "key": "episode-using-caffeine-optimize-mental-2022"
         },
         {
           "kind": "episode",
@@ -892,21 +973,24 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "00:34:58"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-2022"
         },
         {
           "kind": "newsletter",
           "title": "Toolkit for Sleep",
           "date": "2021-09-20",
           "url": "https://www.hubermanlab.com/newsletter/toolkit-for-sleep",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-toolkit-for-sleep-2021"
         },
         {
           "kind": "newsletter",
           "title": "Use Caffeine for Mental & Physical Performance",
           "date": "2024-09-04",
           "url": "https://www.hubermanlab.com/newsletter/use-caffeine-for-mental-physical-performance",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-caffeine-2024"
         }
       ],
       "safety": [
@@ -957,7 +1041,8 @@
           "He says it plainly: drinking messes up sleep, as do most sleep medications.",
           "The app does not count drinks and does not moralise; it is a timing note, not a lecture.",
           "If you wake at 3am after drinking, the NSDR entry is the tool for it."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: -300 to -180 minutes from the sleep anchor, which is this entry's own window_min."
       },
       "evidence": {
         "tier": "established",
@@ -967,28 +1052,28 @@
             "citation": "Ebrahim IO, Shapiro CM, Williams AJ, Fenwick PB, Alcohol and sleep I: effects on normal sleep, Alcoholism: Clinical and Experimental Research 37(4):539-549, 2013",
             "url": "https://pubmed.ncbi.nlm.nih.gov/23347102/",
             "note": "critical review of human studies; challenged by Pressman et al. in the same journal in 2015, with the authors' reply in the same issue",
-            "id": "ebrahim-2013-alcohol-sleep-i",
             "requires_disclosure": [
-              "methods_disputed",
-              "published_reply"
+              "design",
+              "peer_review"
             ],
-            "doi": "10.1111/acer.12006"
+            "doi": "10.1111/acer.12006",
+            "key": "ebrahim-2013-alcohol-sleep-i"
           }
         ],
         "disclosures": [
           {
-            "paper_id": "ebrahim-2013-alcohol-sleep-i",
             "covers": [
-              "methods_disputed"
+              "design"
             ],
-            "text": "A critical review, not a meta-analysis, and its methods were challenged in published correspondence: Pressman MR, Grunstein RR, Mahowald MW, Schenck CH, Montplaisir JY, Cramer Bornemann M, Zadra A, Buchanan PR, 'Alcohol and Sleep Review: Flawed Design, Methods, and Statistics Cannot Support Conclusions', Alcoholism: Clinical and Experimental Research 39(5):941-943, 2015, doi:10.1111/acer.12712. The direction of the findings is consistent across the studies it covers."
+            "text": "A critical review, not a meta-analysis, and its methods were challenged in published correspondence: Pressman MR, Grunstein RR, Mahowald MW, Schenck CH, Montplaisir JY, Cramer Bornemann M, Zadra A, Buchanan PR, 'Alcohol and Sleep Review: Flawed Design, Methods, and Statistics Cannot Support Conclusions', Alcoholism: Clinical and Experimental Research 39(5):941-943, 2015, doi:10.1111/acer.12712. The direction of the findings is consistent across the studies it covers.",
+            "key": "ebrahim-2013-alcohol-sleep-i"
           },
           {
-            "paper_id": "ebrahim-2013-alcohol-sleep-i",
             "covers": [
-              "published_reply"
+              "peer_review"
             ],
-            "text": "The review's own authors answered that criticism in the same issue: Ebrahim I, Fenwick P, Williams AJ, Shapiro C, 'Alcohol and Sleep Review: Sound Statistics and Valid Conclusions', Alcoholism: Clinical and Experimental Research 39(5):944-946, 2015, doi:10.1111/acer.12708, defending the review's inclusion criteria and its statistics. Both letters are on the record; a reader should weigh them together rather than take either alone."
+            "text": "The review's own authors answered that criticism in the same issue: Ebrahim I, Fenwick P, Williams AJ, Shapiro C, 'Alcohol and Sleep Review: Sound Statistics and Valid Conclusions', Alcoholism: Clinical and Experimental Research 39(5):944-946, 2015, doi:10.1111/acer.12708, defending the review's inclusion criteria and its statistics. Both letters are on the record; a reader should weigh them together rather than take either alone.",
+            "key": "ebrahim-2013-alcohol-sleep-i"
           }
         ]
       },
@@ -1000,14 +1085,16 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "01:09:40"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "newsletter",
           "title": "Toolkit for Sleep",
           "date": "2021-09-20",
           "url": "https://www.hubermanlab.com/newsletter/toolkit-for-sleep",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-toolkit-sleep-2021"
         }
       ],
       "safety": [
@@ -1056,7 +1143,8 @@
           "He describes an eight-hour feeding window as a common, workable version, not as a requirement.",
           "Water, and plain coffee or tea, do not break the fast by his rules; anything with calories does.",
           "If you eat early in the day, it makes you more alert; if you skip breakfast, that is fine too."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: -180 to -120 minutes from the sleep anchor, which is this entry's own window_min."
       },
       "evidence": {
         "tier": "plausible",
@@ -1065,7 +1153,7 @@
           {
             "citation": "Wehrens SMT et al., Meal Timing Regulates the Human Circadian System, Current Biology, 2017",
             "note": "cited in the Sleep Toolkit show notes",
-            "id": "wehrens-2017-current-biology"
+            "key": "wehrens-2017-current-biology"
           }
         ],
         "claim_tiers": [
@@ -1090,7 +1178,8 @@
             "00:29:45",
             "00:39:45",
             "00:41:35"
-          ]
+          ],
+          "key": "episode-effects-fasting-time-restricted-2021"
         },
         {
           "kind": "episode",
@@ -1099,7 +1188,8 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "00:40:08"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         }
       ],
       "safety": [
@@ -1148,7 +1238,22 @@
           "Outside if there is daylight; the walk then serves two protocols at once.",
           "Ten minutes is enough to count.",
           "App guidance, not his: in heat, walk indoors or in shade, or stand for the same time. The glucose effect is smaller and still worth having."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "his_heuristic",
+            "note": "He says a short walk and gives a 5 to 30-minute range; the trials used varied bouts."
+          },
+          "window_min": {
+            "basis": "within_tested_range",
+            "note": "The effect was largest when exercise followed the meal closely, which is what the 0 to 30-minute window encodes.",
+            "verified": "methods_read",
+            "verified_note": "The full text was read, including the trial table: the walking trial that carried the effect used 20-minute bouts starting 15 to 20 minutes after dinner (n=12, type 2 diabetes), and another used resistance exercise starting 45 minutes after dinner. No pooled trial tested a 10-minute bout; the shortest walked bout in the table is 20 minutes.",
+            "effect_size_note": "The pooled effect was moderate: SMD 0.47 against pre-meal exercise and 0.55 against sitting, and it shrank as the gap between eating and walking grew. No trial in the pooled set tested a 10-minute bout, so whether ten minutes beats five is unmeasured rather than merely uncertain.",
+            "source_key": "engeroff-2023-postprandial-exercise"
+          }
+        },
+        "window_is_dose": true
       },
       "evidence": {
         "tier": "plausible",
@@ -1158,7 +1263,7 @@
             "citation": "Engeroff T et al., After Dinner Rest a While, After Supper Walk a Mile? Systematic review with meta-analysis on the acute postprandial glycemic response to exercise before and after meal ingestion, 2023",
             "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10036272/",
             "note": "8 crossover RCTs, 30 interventions, 116 participants, authors rate them high risk of bias",
-            "id": "engeroff-2023-postprandial-exercise"
+            "key": "engeroff-2023-postprandial-exercise"
           }
         ]
       },
@@ -1170,14 +1275,16 @@
           "url": "https://www.hubermanlab.com/episode/effects-of-fasting-and-time-restricted-eating-on-fat-loss-and-health",
           "timestamps": [
             "01:13:20"
-          ]
+          ],
+          "key": "episode-effects-fasting-time-restricted-2021"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [
@@ -1226,7 +1333,18 @@
           "Layering works: walk outside and you get light, movement and optic flow at once.",
           "A cold shower of one to three minutes raises core temperature afterwards by making the body heat itself.",
           "App guidance, not his: when it is 35C and humid, move indoors or in shade at the coolest hour rather than outside at 7am."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "app_default",
+            "note": "He describes movement in the first hours without a duration; 5 to 30 minutes is ours."
+          },
+          "window_min": {
+            "basis": "his_heuristic",
+            "note": "\"First thing\" is his framing; the 90-minute bound is ours."
+          }
+        },
+        "window_is_dose": true
       },
       "evidence": {
         "tier": "plausible",
@@ -1252,14 +1370,16 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "00:30:46"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [
@@ -1310,7 +1430,15 @@
           "Move your limbs in the water to break the insulating layer.",
           "Cold showers count, and are the accessible version.",
           "The four-hour rule and the six-to-eight-hour wait are his practical numbers, not the study's: Roberts 2015 immersed people straight after training."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: 30 to 300 minutes from the wake anchor, which is this entry's own window_min.",
+        "dose_basis": {
+          "duration_min": {
+            "basis": "his_heuristic",
+            "note": "The 11 minutes a week is the figure he cites from Søberg's work; the 1 to 5-minute sessions are his range and the underlying paper was not opened here.",
+            "effect_size_note": "Whether eleven minutes a week beats three sessions of three minutes is unmeasured; the small studies compared temperatures, not weekly totals."
+          }
+        }
       },
       "evidence": {
         "tier": "plausible",
@@ -1319,13 +1447,13 @@
           {
             "citation": "Impact of Cold-Water Immersion Compared with Passive Recovery Following a Single Bout of Strenuous Exercise, systematic review with meta-analysis, Sports Medicine",
             "note": "listed in the cold exposure show notes",
-            "id": "cold-water-immersion-recovery-2022"
+            "key": "cold-water-immersion-recovery-2022"
           },
           {
             "citation": "Roberts LA et al., Post-exercise cold water immersion attenuates acute anabolic signalling and long-term adaptations in muscle to strength training, Journal of Physiology, 2015",
             "url": "https://pubmed.ncbi.nlm.nih.gov/26174323/",
             "note": "immersed participants immediately after each session; the four-hour and six-to-eight-hour boundaries are Huberman's practical guidance, not the study's protocol",
-            "id": "roberts-2015-jphys-cold-water"
+            "key": "roberts-2015-jphys-cold-water"
           }
         ]
       },
@@ -1341,14 +1469,16 @@
             "01:00:22",
             "01:29:14",
             "02:07:50"
-          ]
+          ],
+          "key": "episode-using-deliberate-cold-exposure-2022"
         },
         {
           "kind": "newsletter",
           "title": "The Science & Use of Cold Exposure for Health & Performance",
           "date": "2022-05-01",
           "url": "https://www.hubermanlab.com/newsletter/the-science-and-use-of-cold-exposure-for-health-and-performance",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-science-use-cold-exposure-2022"
         }
       ],
       "safety": [
@@ -1400,7 +1530,8 @@
           "Preferred windows in his sources: within 30 minutes of waking, about three hours after, or about eleven hours after.",
           "Fasted or fed is personal; he trains fasted before noon, but says the session matters more than the state.",
           "If late training wrecks your sleep, move it earlier rather than fighting it."
-        ]
+        ],
+        "window_note": "The window is the app's construction, not a tested dose: 0 to 660 minutes from the wake anchor, which is this entry's own window_min."
       },
       "evidence": {
         "tier": "thin",
@@ -1415,7 +1546,8 @@
           "url": "https://www.hubermanlab.com/episode/sleep-toolkit-tools-for-optimizing-sleep-and-sleep-wake-timing",
           "timestamps": [
             "00:30:46"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "episode",
@@ -1425,21 +1557,24 @@
           "timestamps": [
             "01:27:30",
             "01:40:04"
-          ]
+          ],
+          "key": "episode-fitness-toolkit-protocol-tools-2022"
         },
         {
           "kind": "newsletter",
           "title": "Foundational Fitness Protocol",
           "date": "2022-11-02",
           "url": "https://www.hubermanlab.com/newsletter/foundational-fitness-protocol",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-foundational-fitness-protocol-2022"
         },
         {
           "kind": "page",
           "title": "When is the best time to exercise in the day? (Ask Huberman Lab)",
           "date": null,
           "url": "https://ai.hubermanlab.com/s/FK9fF88c",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-when-is-best-time"
         }
       ],
       "safety": [],
@@ -1485,7 +1620,19 @@
           "Expect attention to drift; returning to the task is the training, not a failure.",
           "After the block, do something that genuinely defocuses: walk, eyes on the horizon, NSDR.",
           "If the timer ends mid-thought, finish the thought and stop."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "his_heuristic",
+            "note": "90 minutes rests on the ultradian claim, which the evidence summary calls thin."
+          },
+          "window_min": {
+            "basis": "his_heuristic",
+            "source_key": "page-daily-blueprint",
+            "note": "The Blueprint puts the best time for hard mental work one to four hours after waking; it is his window, not a tested one."
+          }
+        },
+        "window_is_dose": true
       },
       "evidence": {
         "tier": "thin",
@@ -1502,14 +1649,16 @@
             "00:22:55",
             "00:26:14",
             "00:31:22"
-          ]
+          ],
+          "key": "episode-focus-toolkit-tools-improve-2022"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [],
@@ -1570,14 +1719,16 @@
           "timestamps": [
             "00:18:11",
             "00:20:54"
-          ]
+          ],
+          "key": "episode-focus-toolkit-tools-improve-2022"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [
@@ -1641,7 +1792,8 @@
           "timestamps": [
             "01:16:46",
             "01:20:42"
-          ]
+          ],
+          "key": "episode-focus-toolkit-tools-improve-2022"
         },
         {
           "kind": "episode",
@@ -1650,14 +1802,16 @@
           "url": "https://www.hubermanlab.com/episode/tools-for-managing-stress-and-anxiety",
           "timestamps": [
             "00:59:50"
-          ]
+          ],
+          "key": "episode-tools-managing-stress-anxiety-2021"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [],
@@ -1703,7 +1857,13 @@
           "Inhale through the nose, then a second short inhale on top, then exhale all the way out through the mouth.",
           "One to three is enough for a reset; five minutes of it daily is the practice version.",
           "Works before a hard conversation, in traffic, or when sleep will not come."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "his_heuristic",
+            "note": "One to three sighs is his practical instruction; no trial tested the count."
+          }
+        }
       },
       "evidence": {
         "tier": "plausible",
@@ -1718,14 +1878,16 @@
           "url": "https://www.hubermanlab.com/episode/tools-for-managing-stress-and-anxiety",
           "timestamps": [
             "00:36:50"
-          ]
+          ],
+          "key": "episode-tools-managing-stress-anxiety-2021"
         },
         {
           "kind": "newsletter",
           "title": "Breathwork Protocols for Health, Focus & Stress",
           "date": "2023-10-06",
           "url": "https://www.hubermanlab.com/newsletter/breathwork-protocols-for-health-focus-stress",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-breathwork-protocols-health-focus-2023"
         }
       ],
       "safety": [],
@@ -1770,7 +1932,16 @@
           "Sitting or lying down, eyes closed if you like.",
           "Slow enough that the exhale is at least as long as the inhale.",
           "Best placed in the evening wind-down or after work."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "tested",
+            "note": "Five minutes daily is exactly what the trial tested.",
+            "verified": "methods_read",
+            "verified_note": "The methods section was read in the open-access full text: three 5-minute daily conditions against a 5-minute meditation control, for one month, with the exact instruction given to each participant.",
+            "source_key": "balban-2023-cell-rep-med"
+          }
+        }
       },
       "evidence": {
         "tier": "plausible",
@@ -1779,21 +1950,21 @@
           {
             "citation": "Balban MY et al., Brief structured respiration practices enhance mood and reduce physiological arousal, Cell Reports Medicine, 2023",
             "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9873947/",
-            "id": "balban-2023-cell-rep-med",
             "requires_disclosure": [
-              "author_overlap",
-              "retrospective_registration"
-            ]
+              "authorship",
+              "registration"
+            ],
+            "key": "balban-2023-cell-rep-med"
           }
         ],
         "disclosures": [
           {
-            "paper_id": "balban-2023-cell-rep-med",
             "covers": [
-              "author_overlap",
-              "retrospective_registration"
+              "authorship",
+              "registration"
             ],
-            "text": "The trial's senior author is Andrew Huberman, whose lab ran it. Participants were recruited mostly from a Stanford undergraduate psychology class. It was not pre-registered and was registered retrospectively (NCT05304000)."
+            "text": "The trial's senior author is Andrew Huberman, whose lab ran it. Participants were recruited mostly from a Stanford undergraduate psychology class. It was not pre-registered and was registered retrospectively (NCT05304000).",
+            "key": "balban-2023-cell-rep-med"
           }
         ]
       },
@@ -1803,14 +1974,16 @@
           "title": "Breathwork Protocols for Health, Focus & Stress",
           "date": "2023-10-06",
           "url": "https://www.hubermanlab.com/newsletter/breathwork-protocols-for-health-focus-stress",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-breathwork-protocols-health-focus-2023"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [],
@@ -1855,7 +2028,14 @@
           "The CO2 tolerance test: normal breaths, full inhale, then time the slowest possible full exhale.",
           "Set the box count from that number; the newsletter carries a table for it.",
           "Retest after a week or two."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "his_heuristic",
+            "note": "Two to three minutes comes from the newsletter and Mackenzie's protocol, not from a trial.",
+            "effect_size_note": "The only controlled trial in this family used five minutes of box breathing daily for a month; two to three minutes twice a week is his protocol and has not been compared with it."
+          }
+        }
       },
       "evidence": {
         "tier": "thin",
@@ -1868,7 +2048,8 @@
           "title": "Breathwork Protocols for Health, Focus & Stress",
           "date": "2023-10-06",
           "url": "https://www.hubermanlab.com/newsletter/breathwork-protocols-for-health-focus-stress",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-breathwork-protocols-health-focus-2023"
         }
       ],
       "safety": [
@@ -1915,7 +2096,13 @@
         "details": [
           "Walking outside is the easiest version: the world moves past you and the gaze widens on its own.",
           "Use it when a screen has had you narrowed for hours."
-        ]
+        ],
+        "dose_basis": {
+          "duration_min": {
+            "basis": "app_default",
+            "note": "He gives no duration; a minute or two is ours."
+          }
+        }
       },
       "evidence": {
         "tier": "thin",
@@ -1930,14 +2117,16 @@
           "url": "https://www.hubermanlab.com/episode/tools-for-managing-stress-and-anxiety",
           "timestamps": [
             "00:59:50"
-          ]
+          ],
+          "key": "episode-tools-managing-stress-anxiety-2021"
         },
         {
           "kind": "page",
           "title": "The Daily Blueprint",
           "date": null,
           "url": "https://www.hubermanlab.com/daily-blueprint",
-          "timestamps": []
+          "timestamps": [],
+          "key": "page-daily-blueprint"
         }
       ],
       "safety": [],
@@ -1997,14 +2186,16 @@
           "timestamps": [
             "01:11:45",
             "01:16:34"
-          ]
+          ],
+          "key": "episode-sleep-toolkit-tools-optimizing-2022"
         },
         {
           "kind": "newsletter",
           "title": "Toolkit for Sleep",
           "date": "2021-09-20",
           "url": "https://www.hubermanlab.com/newsletter/toolkit-for-sleep",
-          "timestamps": []
+          "timestamps": [],
+          "key": "newsletter-toolkit-sleep-2021"
         }
       ],
       "safety": [
@@ -2345,5 +2536,109 @@
     "No streaks that break. The only number the app keeps is a count: eleven of the last fourteen mornings had the morning anchor. Never a percentage, never a target, never a colour.",
     "At most three prompts a day, and none after the evening dim.",
     "A missed protocol produces one short line about what to do next, never a red mark."
-  ]
+  ],
+  "dose_summary": {
+    "graded": 20,
+    "by_basis": {
+      "his_heuristic": 13,
+      "app_default": 3,
+      "within_tested_range": 3,
+      "tested": 1
+    },
+    "by_verified": {
+      "abstract_read": 2,
+      "methods_read": 2
+    },
+    "sentence": "Of 20 numbers in this library, 13 are Huberman's judgement rather than tested, 4 rest on a study (2 read at methods level, 2 read at abstract level), and 3 are ours.",
+    "groups": {
+      "his_heuristic": [
+        {
+          "protocol_id": "light.morning",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "light.morning",
+          "field": "window_min"
+        },
+        {
+          "protocol_id": "light.morning",
+          "field": "duration_by_condition[clear or mostly clear sky]"
+        },
+        {
+          "protocol_id": "light.morning",
+          "field": "duration_by_condition[cloud cover]"
+        },
+        {
+          "protocol_id": "light.morning",
+          "field": "duration_by_condition[heavy overcast or rain]"
+        },
+        {
+          "protocol_id": "rest.nsdr",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "food.post-meal-walk",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "move.morning",
+          "field": "window_min"
+        },
+        {
+          "protocol_id": "cold.exposure",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "focus.block",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "focus.block",
+          "field": "window_min"
+        },
+        {
+          "protocol_id": "breath.sigh",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "breath.box",
+          "field": "duration_min"
+        }
+      ],
+      "app_default": [
+        {
+          "protocol_id": "light.afternoon",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "move.morning",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "stress.panoramic",
+          "field": "duration_min"
+        }
+      ],
+      "within_tested_range": [
+        {
+          "protocol_id": "sleep.winddown",
+          "field": "duration_min"
+        },
+        {
+          "protocol_id": "sleep.winddown",
+          "field": "window_min"
+        },
+        {
+          "protocol_id": "food.post-meal-walk",
+          "field": "window_min"
+        }
+      ],
+      "tested": [
+        {
+          "protocol_id": "breath.cyclic-sighing",
+          "field": "duration_min"
+        }
+      ]
+    }
+  }
 }
