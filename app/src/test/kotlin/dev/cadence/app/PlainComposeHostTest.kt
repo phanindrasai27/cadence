@@ -38,6 +38,7 @@ class PlainComposeHostTest {
                     active = null,
                     program = null,
                     mornings = 0,
+                    hasWeight = true,
                     onBack = {}
                 )
             }

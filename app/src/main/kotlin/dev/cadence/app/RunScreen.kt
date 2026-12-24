@@ -60,7 +60,11 @@ fun RunScreen(
     run: SessionRun,
     profile: Profile,
     alternatives: (Exercise) -> List<Exercise>,
-    /** False until he sets a weight, which is when an energy figure stops being a guess. */
+    /**
+     * False until he sets a weight. Still defaulted, unlike ProgressScreen: the review lane's
+     * RunnerBandTest calls this screen without it, and that file is not mine to edit. Removing
+     * the default here needs the reviewer to pass it.
+     */
     hasWeight: Boolean = true,
     onFinish: () -> Unit,
     onQuit: () -> Unit

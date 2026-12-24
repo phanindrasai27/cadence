@@ -42,8 +42,12 @@ fun ProgressScreen(
     active: ActiveProgram?,
     program: Program?,
     mornings: Int,
-    /** False until he sets a weight, which is when an energy figure stops being a guess. */
-    hasWeight: Boolean = true,
+    /**
+     * False until he sets a weight, which is when an energy figure stops being a guess. No
+     * default: a default of true re-enables the number for any call site that forgets, which is
+     * the failure this parameter exists to prevent.
+     */
+    hasWeight: Boolean,
     onBack: () -> Unit
 ) {
     val weekly = Balance.weekly(sessions, today)

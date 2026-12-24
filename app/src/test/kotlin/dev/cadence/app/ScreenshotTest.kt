@@ -189,7 +189,7 @@ class ScreenshotTest {
         val run = SessionRun(session)
         run.completeSet()
         render("03-run") {
-            RunScreen(run = run, profile = profile, alternatives = { emptyList() }, onFinish = {}, onQuit = {})
+            RunScreen(run = run, profile = profile, alternatives = { emptyList() }, hasWeight = true, onFinish = {}, onQuit = {})
         }
     }
 
@@ -294,6 +294,7 @@ class ScreenshotTest {
                 ),
                 program = program,
                 mornings = 11,
+                hasWeight = true,
                 onBack = {}
             )
         }
