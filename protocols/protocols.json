@@ -1273,8 +1273,8 @@
       "practice": {
         "anchor": "meal",
         "window_min": [
-          0,
-          30
+          15,
+          45
         ],
         "duration_min": [
           5,
@@ -1296,7 +1296,7 @@
           },
           "window_min": {
             "basis": "within_tested_range",
-            "note": "The effect was largest when exercise followed the meal closely, which is what the 0 to 30-minute window encodes.",
+            "note": "The window of starts the trials used: the walking trial that carried the effect ran 20-minute bouts starting 15 to 20 minutes after dinner, and another ran resistance exercise starting 45 minutes after. The app allows the span between those starts; the ends are tested and the middle is interpolated, which is why the window no longer begins at the meal.",
             "verified": "methods_read",
             "verified_note": "The full text was read, including the trial table: the walking trial that carried the effect used 20-minute bouts starting 15 to 20 minutes after dinner (n=12, type 2 diabetes), and another used resistance exercise starting 45 minutes after dinner. No pooled trial tested a 10-minute bout; the shortest walked bout in the table is 20 minutes.",
             "effect_size_note": "The pooled effect was moderate: SMD 0.47 against pre-meal exercise and 0.55 against sitting, and it shrank as the gap between eating and walking grew. No trial in the pooled set tested a 10-minute bout, so whether ten minutes beats five is unmeasured rather than merely uncertain.",
