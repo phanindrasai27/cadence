@@ -166,7 +166,7 @@ class ProtocolTest {
      * show up until a phone held an older file than the one in the tree.
      */
     @Test
-    fun `a 2.3.0 library still loads`() {
+    fun `a library from the older shape still loads`() {
         val old = """
             {
               "schema_version": "2.3.0",
