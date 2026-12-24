@@ -222,7 +222,9 @@ private fun BalanceRow(muscle: Muscle, sets: Double) {
             Text(
                 // "2 / 16-30" was a fraction with no units and no verb. The bar beside it is
                 // already showing the same fact, so the words only have to say the band.
-                bandInWords(sets.roundToInt(), band.first, band.last),
+                // The bar carries a colour and nothing said what it meant, so a reader saw
+                // orange and green and guessed. The state is named where the colour is.
+                bandInWords(sets.roundToInt(), band.first, band.last) + " · " + statusInWords(status),
                 color = if (status == BalanceStatus.Short) Ink.warn else Ink.muted,
                 style = Type.caption
             )
@@ -238,3 +240,10 @@ private fun BalanceRow(muscle: Muscle, sets: Double) {
  */
 private fun bandInWords(sets: Int, low: Int, high: Int): String =
     if (sets == 1) "1 set, band $low–$high" else "$sets sets, band $low–$high"
+
+/** What the bar's colour means, in words, because a colour with no key is a guess. */
+private fun statusInWords(status: BalanceStatus): String = when (status) {
+    BalanceStatus.Short -> "short of the band"
+    BalanceStatus.OnTrack -> "in the band"
+    BalanceStatus.High -> "over the band"
+}
