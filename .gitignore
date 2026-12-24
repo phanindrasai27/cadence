@@ -13,3 +13,6 @@ captures/
 # Python, for the library build scripts
 __pycache__/
 *.pyc
+
+# Kotlin project-local cache, written by the compiler
+.kotlin/

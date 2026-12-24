@@ -135,4 +135,28 @@ class RunTest {
         assertTrue(logged.sets > 0)
         assertTrue(logged.kcal > 0)
     }
+    @Test
+    fun `a swap keeps the sets already done in the week's volume`() {
+        val session = Planner.plan(Catalog.bundled(), Profile(weightKg = 72.0, minutes = 20), LocalDate.of(2026, 12, 23))
+        val run = SessionRun(session)
+        val first = run.current ?: error("no first block")
+        val planned = first.block.sets
+        if (planned < 2) return // a one-set block cannot show the loss
+        run.completeSet()
+        run.completeSet()
+        val doneBefore = run.doneSets
+        run.swap(exercise("Diamond Push-Up"))
+        assertEquals(
+            doneBefore,
+            run.doneSets,
+            "the swap dropped ${doneBefore - run.doneSets} completed sets from the session"
+        )
+        val logged = run.log(72.0)
+        assertEquals(
+            doneBefore,
+            logged.blocks.first().creditedSets,
+            "the log recorded fewer sets than he did: ${logged.blocks.first().creditedSets} of $doneBefore"
+        )
+    }
+
 }
