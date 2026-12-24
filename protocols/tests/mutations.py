@@ -32,6 +32,16 @@ sys.path.insert(0, HERE)
 import paths  # noqa: E402  (beside this file; resolves the tree from here)
 
 
+class FixtureError(Exception):
+    """The case names a paper or disclosure that no data shape carries.
+
+    Distinct from Precondition on purpose. A Precondition says the data moved and the
+    case no longer applies, so it skips. This says the case is looking for something
+    that is not there under any shape, which is a case that can never test anything -
+    and a control that skips has never tested anything while reading as a pass.
+    """
+
+
 class Precondition(Exception):
     """The data moved and this case no longer applies.
 
@@ -61,10 +71,17 @@ def protocol(lib, pid):
 
 
 def paper(lib, pid, key):
+    """The paper this case names, by `key` or by `id`, whichever shape the data is in.
+
+    Raising FixtureError rather than Precondition is the point: a case that names a
+    paper the entry does not cite is a broken case, not a case the data outgrew, and
+    it must fail rather than skip. On the id-shape data this used to raise KeyError
+    and skip, which is how a control passed for weeks without testing anything.
+    """
     for pap in protocol(lib, pid)["evidence"]["papers"]:
-        if pap["key"] == key:
+        if pap.get("key") == key or pap.get("id") == key:
             return pap
-    raise Precondition(f"{pid} does not cite a paper keyed {key!r}")
+    raise FixtureError(f"{pid} does not cite a paper keyed or id'd {key!r}")
 
 
 # ===========================================================================
@@ -152,8 +169,17 @@ def l16_verified_on_a_heuristic(f):
 
 
 def l17_dose_window_unflagged(f):
-    """A window that is the dose, unflagged, so the app treats it as a suggestion."""
-    protocol(f["protocols"], "caffeine.delay")["practice"]["window_is_dose"] = False
+    """A window that is the dose, unflagged, so the app treats it as a suggestion.
+
+    Aimed at an entry whose window_min is actually graded: the flag is only wrong where
+    there is a grade for it to contradict, and naming an entry without one made this
+    case pass by doing nothing.
+    """
+    entry = next((p for p in f["protocols"]["protocols"]
+                  if (p.get("practice") or {}).get("dose_basis", {}).get("window_min")), None)
+    if entry is None:
+        raise Precondition("no entry on this data grades dose_basis.window_min, so no flag contradicts a grade")
+    entry["practice"]["window_is_dose"] = False
 
 
 def l18_constructed_window_without_note(f):
@@ -199,7 +225,7 @@ def l24_variant_source_key(f):
 
 def m01_reworded_citation_no_disclosure(f):
     """Brown cited as 'Brown, T. M., et al. (2022)' with its funding disclosure gone."""
-    paper(f["protocols"], "light.morning", "brown-2022")["citation"] = "Brown, T. M., et al. (2022)"
+    paper(f["protocols"], "light.morning", "brown-2022-plos-biology")["citation"] = "Brown, T. M., et al. (2022)"
     protocol(f["protocols"], "light.morning")["evidence"]["disclosures"] = []
 
 
@@ -224,7 +250,7 @@ def m04_empty_paper_object(f):
 
 def m05_empty_citation(f):
     """A paper with a key and no citation."""
-    paper(f["protocols"], "light.morning", "brown-2022")["citation"] = ""
+    paper(f["protocols"], "light.morning", "brown-2022-plos-biology")["citation"] = ""
 
 
 def m06_blog_post(f):
@@ -281,7 +307,7 @@ def m13_schema_drops_reference_only(f):
 def m14_requirement_edited_away(f):
     """Empty the paper's requires_disclosure and delete its disclosure together."""
     p = protocol(f["protocols"], "light.morning")
-    paper(f["protocols"], "light.morning", "brown-2022").pop("requires_disclosure")
+    paper(f["protocols"], "light.morning", "brown-2022-plos-biology").pop("requires_disclosure")
     p["evidence"]["disclosures"] = []
 
 
@@ -301,10 +327,10 @@ def m16_thin_subclaim_promoted(f):
 
 def m17_paper_key_renamed(f):
     """A paper key renamed everywhere in the entry, leaving the lock on the old one."""
-    paper(f["protocols"], "light.morning", "brown-2022")["key"] = "brown-2022-plos-biology"
+    paper(f["protocols"], "light.morning", "brown-2022-plos-biology")["key"] = "brown-2022"
     for d in protocol(f["protocols"], "light.morning")["evidence"]["disclosures"]:
-        if d.get("key") == "brown-2022":
-            d["key"] = "brown-2022-plos-biology"
+        if d.get("key") == "brown-2022-plos-biology":
+            d["key"] = "brown-2022"
 
 
 def m18_schema_drops_thin(f):
@@ -347,7 +373,7 @@ def m24_malformed_timestamps(f):
 
 def m25_citation_rewritten_under_stable_key(f):
     """The citation replaced while the key, and therefore the lock, stay the same."""
-    paper(f["protocols"], "light.morning", "brown-2022")["citation"] = "A completely different paper"
+    paper(f["protocols"], "light.morning", "brown-2022-plos-biology")["citation"] = "A completely different paper"
 
 
 def m26_one_way_conflict(f):
@@ -398,8 +424,11 @@ def m34_required_evidence_key_removed(f):
 def m35_disclosure_never_names_its_topic(f):
     """A disclosure long enough to pass a length check that never says what it discloses."""
     disclosures = protocol(f["protocols"], "light.morning")["evidence"]["disclosures"]
-    d = next((x for x in disclosures if x.get("key") == "brown-2022"), None)
-    need(d is not None, "light.morning does not cite a disclosure for brown-2022")
+    d = next((x for x in disclosures if x.get("key") == "brown-2022-plos-biology"), None)
+    if d is None:
+        raise Precondition(
+            "light.morning carries no disclosure keyed 'brown-2022-plos-biology' on this data "
+            "(2.3.0 files file disclosures by paper_id), so there is no wording here to spoil")
     d["text"] = "This paper was produced with support from an outside party of some kind."
 
 
@@ -411,8 +440,11 @@ def m39_brown_disclosure_names_another_topic(f):
     and still never says what it discloses.
     """
     disclosures = protocol(f["protocols"], "light.morning")["evidence"]["disclosures"]
-    d = next((x for x in disclosures if x.get("key") == "brown-2022" and "funding" in (x.get("covers") or [])), None)
-    need(d is not None, "brown-2022 has no disclosure covering funding, so there is nothing to mis-word")
+    d = next((x for x in disclosures if x.get("key") == "brown-2022-plos-biology" and "funding" in (x.get("covers") or [])), None)
+    if d is None:
+        raise Precondition(
+            "'brown-2022-plos-biology' has no disclosure keyed and covering funding on this data, "
+            "so there is nothing to mis-word")
     # covers stays whatever it is; only the text stops naming funding
     d["text"] = "The study recruited 42 participants across two sites and followed them for six weeks."
 
@@ -430,10 +462,10 @@ def m41_contraindication_item_unknown_key(f):
 def m42_lock_requires_null(f):
     """A lock entry with requires: null, which is unknown rather than empty."""
     for entry in f["papers"]["papers"]:
-        if entry.get("id") == "brown-2022":
+        if entry.get("id") == "brown-2022-plos-biology":
             entry["requires"] = None
             return
-    raise Precondition("the lock has no entry for brown-2022")
+    raise FixtureError("the papers lock has no entry id'd 'brown-2022-plos-biology'")
 
 
 def m43_sentence_wrong_count(f):
@@ -553,9 +585,9 @@ def m38_schema_unimplemented_keyword(f):
 def c01_reworded_citation_everywhere(f):
     """Control: reword the citation in the record and in the lock, keep the disclosure. Must pass."""
     new = "Brown, T. M., et al. (2022)"
-    paper(f["protocols"], "light.morning", "brown-2022")["citation"] = new
+    paper(f["protocols"], "light.morning", "brown-2022-plos-biology")["citation"] = new
     for entry in f["papers"]["papers"]:
-        if entry.get("id") == "brown-2022":
+        if entry.get("id") == "brown-2022-plos-biology":
             entry["citation"] = new
 
 
@@ -626,8 +658,11 @@ def c02_reworded_disclosure(f):
     direction the data moves.
     """
     disclosures = protocol(f["protocols"], "light.morning")["evidence"]["disclosures"]
-    d = next((x for x in disclosures if x.get("key") == "brown-2022"), None)
-    need(d is not None, "light.morning does not cite a disclosure for brown-2022")
+    d = next((x for x in disclosures if x.get("key") == "brown-2022-plos-biology"), None)
+    if d is None:
+        raise Precondition(
+            "light.morning carries no disclosure keyed 'brown-2022-plos-biology' on this data, "
+            "so there is no citation here to reword")
     topics = [t for t in (d.get("covers") or []) if t in PHRASES]
     need(topics, "brown-2022's disclosure covers no topic this control can word")
     d["text"] = "Read with care: " + ", and ".join(PHRASES[t] for t in topics) + "."
@@ -772,6 +807,7 @@ def main():
 
     failures = 0
     skips = 0
+    control_skips = 0
     print(f"{'case':52s} {'result':9s} rule that fired")
     print("-" * 116)
     for name, mutate, expected in CASES:
@@ -784,6 +820,7 @@ def main():
                 # the shape the case is about. It is counted and printed, so a suite
                 # that skipped half its cases cannot read as a green suite.
                 skips += 1
+                control_skips += 1 if expected is None else 0
                 print(f"{name:52s} {'skipped':9s} {str(exc)[:58]}")
                 continue
         try:
@@ -835,12 +872,15 @@ def main():
 
     print("-" * 116)
     controls = sum(1 for _, _, e in CASES if e is None)
+    # A control that skipped did not pass. Counting it as accepted is how two controls
+    # read as green on every run while testing nothing.
+    accepted_controls = controls - control_skips
     if failures:
         print(f"{failures} case(s) behaved wrongly, {skips} skipped for a named reason")
         return 1
     print(
         f"ok: {len(CASES) - controls - skips} mutations rejected on their own rule, "
-        f"{controls} controls accepted, {skips} skipped for a named reason"
+        f"{accepted_controls} of {controls} controls accepted, {skips} skipped for a named reason"
     )
     return 0
 
