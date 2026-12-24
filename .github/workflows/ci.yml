@@ -134,6 +134,23 @@ jobs:
           git show d51637d:protocols/validate.py > /tmp/validate.main.py
           python3 protocols/tests/inventory.py /tmp/validate.main.py
 
+      # The committed inventory is a generated file, so its generator is the authority and a
+      # writer changing it by hand is the failure. Regenerate and refuse a diff: regenerating by
+      # hand resets the clock, a step that diffs stops it.
+      - name: The inventory matches its generator
+        run: |
+          set -euo pipefail
+          git show d51637d:protocols/validate.py > /tmp/validate.main.py
+          python3 protocols/tests/inventory.py /tmp/validate.main.py --table
+          if ! git diff --quiet -- protocols/INVENTORY.md; then
+            echo "protocols/INVENTORY.md is not what its generator produces from main's validator." >&2
+            echo "Commit the regenerated file, from the repository root:" >&2
+            echo "  git show d51637d:protocols/validate.py > /tmp/validate.main.py" >&2
+            echo "  python3 protocols/tests/inventory.py /tmp/validate.main.py --table" >&2
+            git --no-pager diff --stat -- protocols/INVENTORY.md >&2
+            exit 1
+          fi
+
       # The proven count ratchets. coverage.baseline holds the number the suite proves
       # today, written by the tool rather than by hand, so the figure in CI and the figure
       # in a pull request body come from one file. A rule added without a case that fires it
