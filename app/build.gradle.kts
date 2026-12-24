@@ -79,6 +79,11 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            // A class per JVM. Two SetupCommitTest methods fail only when other classes ran
+            // before them: a shared JVM lets one class's Compose and looper state reach the
+            // next, and the failure reads as that class being wrong. Isolating the classes
+            // makes each one's result its own, at the cost of a JVM per class.
+            all { it.forkEvery = 1 }
         }
     }
 }
