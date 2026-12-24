@@ -98,6 +98,12 @@ data class Day(
     val unplaced: List<String> = emptyList(),
     /** The same slots, by the name the screen shows. */
     val unplacedTitles: List<String> = emptyList(),
+    /**
+     * Why a slot the day wanted is not on it, by protocol id. A refusal is a decision the app
+     * made and the screen can only say something useful if it knows the reason: "cold does not
+     * fit today" is a state, "the window closes before the wait ends" is something he can act on.
+     */
+    val unplacedReasons: Map<String, String> = emptyMap(),
     /** How many slots the day wanted to place. */
     val wanted: Int = slots.size,
     /**
@@ -275,12 +281,19 @@ object DayPlanner {
             }
             add("train.timing", start, start + (trainingEnd - trainingStart))
         }
+        // A refusal is kept, not dropped: the slot still counts as one the day wanted, so the
+        // invariant that placed plus unplaced equals wanted can see it, and the screen can say why.
+        var coldRefusal: String? = null
         if (!inputs.heat) {
             // The window comes from the entry rather than from a literal here: the rule below is
             // allowed to refuse a placement, never to place outside the number the data states.
             val coldWindowEnd = library.byId("cold.exposure")?.practice?.windowMin?.last
             val cold = coldWindow(wake, bed, trainingStart, trainingEnd, coldWindowEnd)
-            if (cold != null) add("cold.exposure", cold, cold + 3, SlotRole.Optional)
+            if (cold != null) {
+                add("cold.exposure", cold, cold + 3, SlotRole.Optional)
+            } else if (library.byId("cold.exposure") != null) {
+                coldRefusal = "the window closes before the wait after training ends"
+            }
         }
 
         // 7. Resolve collisions: fixed beats flexible, anchor beats core, earlier beats later.
@@ -308,6 +321,7 @@ object DayPlanner {
         // the slot is reported in [Day.unplaced] instead of disappearing.
         val kept = mutableListOf<DaySlot>()
         val unplaced = mutableListOf<String>()
+        val coldReasons = mutableMapOf<String, String>()
         // Markers are labels on the timeline, not appointments. They take no room, so they
         // are not placed and cannot be knocked off by a session.
         val markers = candidates.filter { it.isMarker }
@@ -349,11 +363,22 @@ object DayPlanner {
         kept += placed
         kept += markers
         val ordered = kept.sortedBy { it.startMinute }
+        coldRefusal?.let { reason ->
+            unplaced += "cold.exposure"
+            coldReasons += "cold.exposure" to reason
+        }
 
         // 8. Cap the day at three prompts, and none of them after lights down.
         val titles = unplaced.mapNotNull { id -> candidates.firstOrNull { it.protocolId == id }?.title }
-        val wanted = candidates.count { !it.isMarker }
-        return cap(ordered, inputs, wake, bed, unplaced, titles, wanted, inputs.sunset == null)
+        // A refused slot is one the day wanted: counting it keeps placed plus unplaced equal to
+        // wanted, which is the assertion that stops a slot disappearing without being reported.
+        val wanted = candidates.count { !it.isMarker } + if (coldRefusal != null) 1 else 0
+        val reasons = coldReasons.toMap()
+        val wantedTitles = unplaced.mapNotNull { id ->
+            candidates.firstOrNull { it.protocolId == id }?.title
+                ?: library.byId(id)?.name
+        }
+        return cap(ordered, inputs, wake, bed, unplaced, wantedTitles, wanted, inputs.sunset == null, reasons)
     }
 
     private fun inBounds(slot: DaySlot, wake: Int, bed: Int): Boolean =
@@ -474,7 +499,8 @@ object DayPlanner {
         unplaced: List<String>,
         unplacedTitles: List<String>,
         wanted: Int,
-        defaultLight: Boolean
+        defaultLight: Boolean,
+        unplacedReasons: Map<String, String> = emptyMap()
     ): Day {
         val lightsDown = slots.firstOrNull { it.protocolId == "light.evening-dim" }?.startMinute
         val promptable = slots.filter { slot ->
@@ -508,6 +534,7 @@ object DayPlanner {
             wakeMinute = wake,
             unplaced = unplaced,
             unplacedTitles = unplacedTitles,
+            unplacedReasons = unplacedReasons,
             wanted = wanted,
             usingDefaultLightTimes = defaultLight
         )
@@ -554,11 +581,10 @@ object DayPlanner {
     }
 
     /**
-     * Cold exposure never follows resistance work within four hours: it goes
-     * before training, or six to eight hours after it.
-     */
-    /**
      * Where the cold exposure goes, or null when the day has no place for it.
+     *
+     * Cold exposure never follows resistance work within four hours: it goes before training, or
+     * six to eight hours after it.
      *
      * Two numbers govern this and on some days they cannot both hold. The window is the entry's
      * own construction - thirty minutes to five hours after waking, which its window_note says is

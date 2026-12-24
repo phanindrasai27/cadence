@@ -30,6 +30,7 @@ class DayInvariantsTest {
         var withSession = 0
         var minimal = 0
         var withUnplaced = 0
+        var refusals = 0
         repeat(runs) { index ->
             val wake = randomTime(random)
             val bed = randomTime(random)
@@ -57,9 +58,21 @@ class DayInvariantsTest {
             if (inputs.training != null) withSession++
             if (day.minimal) minimal++
             if (day.unplaced.isNotEmpty()) withUnplaced++
+            if ("cold.exposure" in day.unplaced) refusals++
 
             val real = day.slots.filter { !it.isMarker }
             assertEquals(day.wanted, real.size + day.unplaced.size, "$label: slots vanished")
+            // A refusal has to carry its reason to the screen, and a reason that names nothing on
+            // the day is a sentence about a slot nobody can find. Both halves are asserted, because
+            // the reporting half is the half that can be deleted while every tick stays green.
+            assertEquals(
+                day.unplaced.filter { it in day.unplacedReasons }.toSet(), day.unplacedReasons.keys,
+                "$label: a reason is attached to something not on the unplaced list, or a refusal " +
+                    "reached the screen without one"
+            )
+            day.unplacedReasons.forEach { (id, reason) ->
+                assertTrue(reason.isNotBlank(), "$label: $id was refused with a blank reason")
+            }
             assertEquals(real.map { it.startMinute }.sorted(), real.map { it.startMinute }, "$label: out of order")
 
             val bedMinute = day.absolute(bed)
@@ -93,7 +106,16 @@ class DayInvariantsTest {
         }
         println(
             "day invariants: $runs random days, $withSession with a session, $minimal collapsed, " +
-                "$withUnplaced with something unplaced"
+                "$withUnplaced with something unplaced, $refusals with cold exposure refused"
+        )
+        // The reporting half is only worth having if this sweep reaches the case that uses it: a
+        // floor of zero would pass on a sweep that never refuses a cold exposure, which is the same
+        // coverage-shaped hole as a dimension quietly cut. The number printed above is the floor.
+        assertTrue(
+            refusals >= 20,
+            "only $refusals of $runs days were refused a cold exposure, below the 23 this seed is " +
+                "known to produce: the refusal is nearly unreachable on this axis, or it stopped " +
+                "refusing. Those days are the only ones that exercise the reason the screen prints"
         )
     }
 }
