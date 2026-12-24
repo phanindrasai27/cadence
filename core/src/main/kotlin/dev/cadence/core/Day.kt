@@ -146,6 +146,18 @@ data class Day(
         }
 
     /**
+     * Whether the clock is at or past this day's bedtime.
+     *
+     * On the day's own minute scale, never by comparing wall-clock times: a 09:30-to-01:30
+     * day carries its bedtime at minute 1530, and comparing two [LocalTime]s calls 01:30
+     * later than 12:00, which closes the whole day. The screen asked it that way and showed
+     * "Today is closed." from 01:30 until midnight on every schedule whose bedtime is after
+     * it. [bed] is the screen's override; absent, the day's own bedtime is used.
+     */
+    fun pastBedtime(now: LocalTime = this.now, bed: LocalTime? = null): Boolean =
+        absolute(now) >= if (bed == null) bedMinute else absolute(bed)
+
+    /**
      * True when he actually did something today and nothing the day still asks is open.
      * The screen needs this to tell a finished day from one whose windows closed under
      * him: the first is a day done, the second is not a day to congratulate him about.

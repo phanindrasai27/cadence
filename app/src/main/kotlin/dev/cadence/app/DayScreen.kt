@@ -77,7 +77,10 @@ fun DayScreen(
     bed: java.time.LocalTime? = null
 ) {
     val nowMinute = day.absolute(now)
-    val pastBed = bed != null && !now.isBefore(bed)
+    // Asked of the day's own minutes. Comparing the two LocalTimes directly called 01:30
+    // later than 12:00, so on a schedule whose bedtime is after midnight the screen showed
+    // "Today is closed." from 01:30 until midnight.
+    val pastBed = day.pastBedtime(now, bed)
     val current = if (pastBed) null else day.current
 
     // What can actually be ticked. A marker has no done label, so it is never a thing he
