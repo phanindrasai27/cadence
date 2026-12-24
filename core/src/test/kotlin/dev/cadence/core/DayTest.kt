@@ -654,4 +654,105 @@ class DayTest {
         assertTrue(!withSunset.usingDefaultLightTimes, "a day with a real sunset claims to be using defaults")
     }
 
+    // The three below are the exact inputs the random sweep found, kept as named cases so
+    // a regression is caught by its own name rather than by a seed nobody re-reads.
+
+    @Test
+    fun `a collapsed day does not count its marker as a wanted slot`() {
+        val day = DayPlanner.assemble(
+            library,
+            DayInputs(
+                wake = LocalTime.of(20, 40),
+                bed = LocalTime.of(15, 35),
+                missedShown = 4,
+                now = LocalTime.of(11, 20)
+            )
+        )
+        assertTrue(day.minimal)
+        assertEquals(day.wanted, real(day).size + day.unplaced.size, "the short day counted a marker as a slot")
+    }
+
+    @Test
+    fun `a collapsed day never puts a slot before the wake`() {
+        val day = DayPlanner.assemble(
+            library,
+            DayInputs(
+                wake = LocalTime.of(18, 45),
+                bed = LocalTime.of(19, 0),
+                missedShown = 4,
+                now = LocalTime.of(14, 40)
+            )
+        )
+        assertTrue(day.minimal)
+        day.slots.forEach { slot ->
+            assertTrue(
+                slot.startMinute >= day.wakeMinute,
+                "${slot.protocolId} starts at ${slot.start}, before the 18:45 wake"
+            )
+        }
+    }
+
+    @Test
+    fun `a collapsed day with no room stays coherent rather than stacking`() {
+        // A zero-length day and a two-hour day: nothing fits, so the three must not pile up.
+        for ((wake, bed) in listOf(LocalTime.of(17, 50) to LocalTime.of(17, 50), LocalTime.of(2, 35) to LocalTime.of(4, 40))) {
+            val day = DayPlanner.assemble(
+                library,
+                DayInputs(wake = wake, bed = bed, missedShown = 4, now = wake)
+            )
+            assertTrue(day.minimal, "a missed morning did not collapse the day")
+            val starts = real(day).map { it.startMinute }
+            assertEquals(starts.distinct().size, starts.size, "two of the three share a minute: $starts")
+            real(day).forEach { slot ->
+                assertTrue(
+                    slot.startMinute >= day.wakeMinute && slot.endMinute <= day.absolute(bed),
+                    "${slot.protocolId} runs from ${slot.start} to ${slot.end}, outside $wake to $bed"
+                )
+            }
+            assertEquals(day.wanted, real(day).size + day.unplaced.size, "the short day lost a slot silently")
+        }
+    }
+
+    @Test
+    fun `the day is over at the bedtime, whatever a window says`() {
+        // The moment to check "a card is open" is taken from the day itself rather than written
+        // down: which slots are prompted at 21:30 is the day model's business and it has changed
+        // since this test was written, which is a fact about the test's assumption and not about
+        // the bedtime rule the test is named for.
+        val midday = DayPlanner.assemble(library, officeDay.copy(bed = LocalTime.of(23, 0), now = LocalTime.of(12, 0)))
+        val whileOpen = midday.prompts.firstOrNull()?.start ?: LocalTime.of(12, 0)
+        val before = DayPlanner.assemble(library, officeDay.copy(bed = LocalTime.of(23, 0), now = whileOpen))
+        assertTrue(
+            before.current != null,
+            "nothing is open at $whileOpen, which is a prompted slot's own start on a 23:00 bed"
+        )
+        val after = DayPlanner.assemble(library, officeDay.copy(bed = LocalTime.of(23, 0), now = LocalTime.of(23, 15)))
+        assertTrue(
+            after.current == null,
+            "at 23:15 on a 23:00 bedtime the open card is ${after.current?.protocolId} " +
+                "at ${after.current?.start}, which is past the bedtime"
+        )
+        assertEquals(after.absolute(LocalTime.of(23, 0)), after.bedMinute, "the day does not carry its bedtime")
+    }
+
+    @Test
+    fun `assembleToday is the app's own two passes, in one call`() {
+        val at = LocalTime.of(15, 0)
+        val shown = setOf("light.morning", "focus.block", "rest.nsdr")
+        val inputs = officeDay.copy(now = at, shown = shown, done = emptySet())
+
+        val byHand = run {
+            val provisional = DayPlanner.assemble(library, inputs)
+            DayPlanner.assemble(
+                library,
+                inputs.copy(missedShown = DayPlanner.missedShownSlots(provisional, at, shown))
+            )
+        }
+        val inOne = DayPlanner.assembleToday(library, inputs)
+
+        assertEquals(byHand.slots.map { it.protocolId }, inOne.slots.map { it.protocolId })
+        assertEquals(byHand.minimal, inOne.minimal)
+        assertTrue(inOne.minimal, "three shown and none done did not collapse the day")
+    }
+
 }
