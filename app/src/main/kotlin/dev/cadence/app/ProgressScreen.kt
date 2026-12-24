@@ -74,7 +74,11 @@ fun ProgressScreen(
         }
         Spacer(Modifier.height(Space.s))
         Text(
-            "${Progress.totalMinutes(sessions)} minutes trained in total",
+            when (val mins = Progress.totalMinutes(sessions)) {
+                0 -> "No minutes trained yet"
+                1 -> "1 minute trained in total"
+                else -> "$mins minutes trained in total"
+            },
             color = Ink.muted,
             style = Type.caption
         )
@@ -133,7 +137,11 @@ fun ProgressScreen(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "${trained.size} days trained in the last eight weeks",
+            when (trained.size) {
+                0 -> "No days trained in the last eight weeks"
+                1 -> "1 day trained in the last eight weeks"
+                else -> "${trained.size} days trained in the last eight weeks"
+            },
             color = Ink.muted,
             style = Type.micro
         )

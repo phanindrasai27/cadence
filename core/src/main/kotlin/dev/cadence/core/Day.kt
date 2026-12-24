@@ -547,6 +547,9 @@ object DayPlanner {
             "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen"
         )
         val count = morningsDone.coerceIn(0, days)
+        // Zero is its own sentence. "no of the last 14 mornings" is not English, and the zero
+        // case is the one a new install renders, so it is the one that gets looked at first.
+        if (count == 0) return "None of the last $days mornings had the morning anchor."
         return "${words.getOrElse(count) { "$count" }} of the last $days mornings had the morning anchor"
     }
 }
