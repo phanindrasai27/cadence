@@ -3,6 +3,7 @@ package dev.cadence.core
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -116,6 +117,29 @@ class ProtocolTest {
                     "${protocol.id}: ${paper.id} requires a disclosure and has none"
                 )
             }
+        }
+    }
+
+    @Test
+    fun `only a funding disclosure is called industry funding`() {
+        val byId = library.protocols.associateBy { it.id }
+        // The four entries that carry a disclosure, and what each one is about. Only
+        // light.morning's is money; the other three declare an affiliation or a published
+        // criticism, and the sheet labelled all four as an industry-funded source.
+        assertTrue(
+            byId.getValue("light.morning").evidence.industryFunded(),
+            "light.morning's cited paper is industry-funded and is not labelled"
+        )
+        listOf("rest.nsdr", "breath.cyclic-sighing", "sleep.alcohol").forEach { id ->
+            val protocol = byId.getValue(id)
+            assertTrue(
+                protocol.evidence.disclosures.isNotEmpty(),
+                "$id carries no disclosure at all, so the assertion below would hold for the wrong reason"
+            )
+            assertFalse(
+                protocol.evidence.industryFunded(),
+                "$id is labelled industry-funded, and none of its disclosures covers funding"
+            )
         }
     }
 

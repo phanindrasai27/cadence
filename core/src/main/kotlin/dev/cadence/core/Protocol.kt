@@ -49,6 +49,25 @@ data class Evidence(
 
     /** The disclosures for one paper, which the sheet prints under its citation. */
     fun disclosuresFor(paperId: String): List<Disclosure> = disclosures.filter { it.paperId == paperId }
+
+    /**
+     * Whether any of this evidence's papers carries an industry-funding disclosure.
+     *
+     * Not "has a disclosure": the disclosures cover authorship, funding, sample, design,
+     * registration and peer review, and only one of those is a financial stake. The sheet
+     * printed "industry-funded source" for any disclosure at all, which was true of one of
+     * the four entries that have one - the other three declare an affiliation (the trial's
+     * senior author ran it) or a published criticism of its design. The topic is already in
+     * the data as [Disclosure.covers]; this reads it rather than inferring a stake from the
+     * presence of prose.
+     */
+    fun industryFunded(): Boolean =
+        papers.any { paper -> disclosuresFor(paper.id).any { FUNDING in it.covers } }
+
+    companion object {
+        /** The one [Disclosure.covers] topic that is a financial stake. */
+        const val FUNDING = "funding"
+    }
 }
 
 /** What the app does when this was missed: a closed set, never a scheduling field. */
