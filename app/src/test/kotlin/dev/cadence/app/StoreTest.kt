@@ -7,7 +7,9 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
+import org.junit.After
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -23,6 +25,24 @@ import java.time.LocalDate
 class StoreTest {
 
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+
+    // The fix in this class is in Chennai and the number the store keeps is the wall clock the
+    // screen prints, so the device zone is pinned to the fix's zone for the length of a test.
+    // Unpinned, the calculation runs in whatever zone the machine has: on a UTC runner the same
+    // Chennai fix works out 12:19 and the 17:49 assertion fails, which is how CI first caught it,
+    // and it means this test had only ever passed on a machine set to IST.
+    private var zoneBefore: java.util.TimeZone? = null
+
+    @Before
+    fun pinTheDeviceZone() {
+        zoneBefore = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Kolkata"))
+    }
+
+    @After
+    fun restoreTheDeviceZone() {
+        zoneBefore?.let { java.util.TimeZone.setDefault(it) }
+    }
 
     @Test
     fun `a location fix leaves a sunset time and no coordinates behind`() {
