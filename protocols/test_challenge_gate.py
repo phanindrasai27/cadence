@@ -83,7 +83,7 @@ class Gate(unittest.TestCase):
             "protocols/protocols.json",
             "protocols/validate.py",
             "protocols/tests/mutations.py",
-            "protocols/mutations.lock.json",
+            "protocols/tests/mutations.lock.json",
             "protocols/challenge_gate.py",
             "protocols/test_challenge_gate.py",
             "protocols/papers.lock.json",

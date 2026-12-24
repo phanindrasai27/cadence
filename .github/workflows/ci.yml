@@ -102,6 +102,14 @@ jobs:
       - name: Prove the validator rejects what it claims to
         run: python3 protocols/tests/mutations.py
 
+      # A case can be rejected for the wrong reason: the suite's verdict is "rejected, and
+      # the expected text appears", which also passes when a different rule did the
+      # rejecting, and when six rules fire and one is the right one. This asks every case
+      # what it actually produced, and fails when a case is accepted, names no rule, or
+      # crashes the validator instead of being judged.
+      - name: Every case fails on the rule it names
+        run: python3 protocols/tests/mutation_reasons.py
+
       # The three instruments whose numbers go into pull request bodies. They run here so
       # that a number quoted in review is one CI printed, not one a laptop printed once.
       - name: The closed levels are still refused by name
