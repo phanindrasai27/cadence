@@ -10,7 +10,9 @@ So each file is re-serialized from its parsed content under the convention recor
 here and compared byte for byte. Any difference is a finding, including whitespace and
 the trailing newline, and the report names the file and the first byte that differs.
 
-    python3 canonical.py [DIR]        # DIR defaults to the current directory
+    python3 canonical.py [DIR]        # DIR defaults to the current directory, and must be the
+                                      # directory that holds the four files: a named file that is
+                                      # not there is a finding, not a file to skip
 """
 import json
 import os
@@ -37,14 +39,19 @@ def first_difference(left, right):
 def main():
     root = sys.argv[1] if len(sys.argv) > 1 else os.getcwd()
     problems = 0
+    checked = 0
     for name, (indent, ensure_ascii) in CONVENTIONS.items():
         path = os.path.join(root, name)
         if not os.path.exists(path):
-            # A file that is not here is not a serialization problem; its own rule in
-            # the validator reports it. Counting it here made the tool fail when run
-            # from the wrong directory, which is a false alarm rather than a finding.
-            print(f"absent  {name}  (not in this directory)")
+            # A file the convention names and the directory does not hold is a finding, not a
+            # reason to skip it. Skipping made this tool answer green when it had examined
+            # nothing: run from the repository root it printed "absent" four times and then
+            # "0 file(s) differ from their own convention", exit 0, which is exactly the
+            # plausible green result it exists to catch.
+            problems += 1
+            print(f"MISSING {name}  (the convention names it and {root} does not hold it)")
             continue
+        checked += 1
         raw = open(path, "rb").read()
         parsed = json.loads(raw.decode("utf-8"))
         canonical = (json.dumps(parsed, indent=indent, ensure_ascii=ensure_ascii) + "\n").encode("utf-8")
@@ -59,7 +66,7 @@ def main():
         if not raw.endswith(b"\n"):
             print("        the committed file has no trailing newline, which is what a script writes")
     print()
-    print(f"{problems} file(s) differ from their own convention")
+    print(f"{checked} of {len(CONVENTIONS)} named file(s) checked, {problems} finding(s)")
     return 1 if problems else 0
 
 
