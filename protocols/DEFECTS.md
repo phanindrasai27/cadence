@@ -47,6 +47,28 @@ an oversight: the declaration is in the render output so nobody reads those thre
 checked screen. Closing it needs either a real-device render at a large font scale or a hook inside
 the composition, and neither is worth adding to production code for a test.
 
+### The required-versus-preferred distinction is enforced by one test and no placement rule
+
+**Affects:** `window_start_kind` and `window_end_kind`, which say what a boundary may do when
+something covers it: `required` is a deadline and may only move earlier, `preferred` may move
+either way. Two entries carry a required end, `caffeine.cutoff` at both ends and `food.window` at
+its end, and twenty of the twenty-two windowed entries are preferred at both.
+
+**Evidence:** no placement rule reads either field. `core/src/main/kotlin/dev/cadence/core/Day.kt`
+places every slot without consulting them, and the schema's own description says so: "Required is a
+declaration today and not yet a constraint: nothing but the parser and the contract test reads this
+key". The values are pinned by `core/src/test/kotlin/dev/cadence/core/ProtocolTest.kt`, which
+asserts the classification for `caffeine.cutoff`, `food.window` and the preferred default; what has
+no enforcement is what they mean. The sweep in
+`core/src/test/kotlin/dev/cadence/core/PlacedInsideItsWindowTest.kt` fails when a placed slot falls
+outside a declared window, and it does not consult the field either.
+
+**Found:** 24 Dec, asking what the sweep was actually testing. The consequence is that `required`
+has no effect on what the day looks like today: a rule that moved a required boundary later would
+not be caught, because no rule reads the field to begin with. What the pins and the sweep hold is
+the record of the disagreements the placement already produces, which is a different thing from the
+distinction itself.
+
 ## Open questions
 
 ### The tier scale has no place for a claim its own source contradicts

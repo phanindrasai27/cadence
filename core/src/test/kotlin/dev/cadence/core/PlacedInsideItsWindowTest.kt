@@ -21,6 +21,23 @@ import kotlin.test.assertTrue
  * The three pinned ids are real, known violations, listed rather than tolerated so the debt is
  * finite and visible. The list may only shrink: when one is fixed this test fails until its line is
  * deleted, and that diff is the record of the fix.
+ *
+ * What this sweep is holding, said precisely enough to survive being checked against the data:
+ *
+ *  - The required-versus-preferred distinction. Two entries in the library carry a required end -
+ *    caffeine.cutoff at both ends and food.window at its end. No placement rule reads either field,
+ *    and the sweep that notices a slot outside a window does not consult it, so required has no
+ *    consequence in the planner today. The values are pinned by ProtocolTest; what has no
+ *    enforcement is what they mean. Relaxing the assertion or deleting a pin still changes what the
+ *    data means rather than tidying a test, because the pins are the record of the violations the
+ *    sweep would otherwise tolerate.
+ *  - For the pinned entries whose own window_note says the window is "the app's construction, not a
+ *    tested dose" - train.timing and cold.exposure - what it catches is the planner disagreeing
+ *    with a number the app itself wrote. That is a real defect and it is not a source claim being
+ *    broken: five windows in the library are dose-graded and the rest are the app's construction.
+ *
+ * It does not check that an entry's number is what its source says, and nothing here should be read
+ * as saying so. That is what window_is_dose and the evidence tiers are for.
  */
 class PlacedInsideItsWindowTest {
 
