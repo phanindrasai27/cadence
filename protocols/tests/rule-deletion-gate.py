@@ -57,14 +57,43 @@ def normalise(text):
 
 
 def recorded_as_dead(fragment, dead_text):
-    """Whether the dead-rules document names this rule.
+    """Whether the dead-rules document records this rule as deleted.
 
-    The longest literal run in an err() call is the message, and a document that
-    records a deleted rule quotes it. The first sixty characters are the test,
-    because a rule with a formatted tail is quoted without the format.
+    The whole fragment has to appear, in the first cell of a table row that has a
+    second cell. Both halves are load-bearing:
+
+      - the whole fragment, not a prefix. A document quoting a different rule that
+        happens to share the first sixty characters used to satisfy this, so a rule
+        could be recorded dead that nobody deleted.
+      - a row with a reason column, not a passing mention. The document's purpose is
+        a record, and a record without a why is a waiver.
     """
-    needle = normalise(fragment)[:60]
-    return bool(needle) and needle in dead_text
+    needle = normalise(fragment)
+    if not needle:
+        return False
+    for line in dead_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("|") or not stripped.endswith("|"):
+            continue
+        cells = [cell.strip() for cell in stripped.strip("|").split("|")]
+        if len(cells) < 2 or not cells[1]:
+            continue
+        if needle in normalise(cells[0]):
+            return True
+    return False
+
+
+def collisions(covered):
+    """Rules whose message fragment is not unique, as {fragment: [lines]}.
+
+    The lock is a set of fragments, so two rules sharing one collapse to a single
+    entry and deleting either of them changes nothing. Uniqueness over the covered
+    set is what makes the set comparison mean what it says.
+    """
+    lines_by_fragment = {}
+    for line, fragment, _proving in covered:
+        lines_by_fragment.setdefault(fragment, []).append(line)
+    return {fragment: lines for fragment, lines in lines_by_fragment.items() if len(lines) > 1}
 
 
 def main():
@@ -85,7 +114,7 @@ def main():
         return 2
 
     with open(args.dead_rules, encoding="utf-8") as f:
-        dead_text = normalise(f.read())
+        dead_text = f.read()
 
     if args.validator:
         # A candidate file: the rules are read from it and the mutation cases are run
@@ -98,6 +127,19 @@ def main():
         mutations.run = lambda files, *a, **k: real_run(files, validator=args.validator)
     _rules, covered, _uncovered = coverage.audit()
     now = {fragment for _line, fragment, _proving in covered}
+
+    collided = collisions(covered)
+    if collided:
+        print("\n%d message fragment(s) are shared by more than one rule, so the lock cannot tell "
+              "their deletions apart:" % len(collided))
+        for fragment, lines in sorted(collided.items()):
+            print("  %r at lines %s" % (fragment[:70], sorted(lines)))
+        print(
+            "The lock's identity is the fragment, so two rules sharing one collapse to a single "
+            "entry and deleting either changes nothing. Give the rules distinct messages, or give "
+            "the lock a key that is unique."
+        )
+        return 1
 
     locked_fragments = {entry["fragment"] for entry in locked}
     gone = sorted(locked_fragments - now)

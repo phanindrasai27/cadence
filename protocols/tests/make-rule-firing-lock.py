@@ -29,6 +29,20 @@ LOCK = os.path.join(HERE, "rule-firing.lock.json")
 
 def main():
     _rules, covered, _uncovered = coverage.audit()
+    # The lock's identity is the fragment, so a fragment two rules share is one entry
+    # and a deletion of either is invisible. Asserted here as well as in the gate: the
+    # generator is where a new rule is first seen, and a generator that writes an
+    # ambiguous lock is worse than one that refuses to.
+    lines_by_fragment = {}
+    for line, fragment, _proving in covered:
+        lines_by_fragment.setdefault(fragment, []).append(line)
+    collided = {f: lines for f, lines in lines_by_fragment.items() if len(lines) > 1}
+    if collided:
+        for fragment, lines in sorted(collided.items()):
+            print("FAIL: %r is the message of rules at lines %s" % (fragment[:70], sorted(lines)))
+        print("%d fragment(s) are shared by more than one rule, so the lock cannot tell their "
+              "deletions apart; nothing was written" % len(collided))
+        return 1
     entries = [
         {"fragment": fragment, "proven_by": sorted(proving)}
         for _line, fragment, proving in covered
