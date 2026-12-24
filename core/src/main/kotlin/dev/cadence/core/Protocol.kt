@@ -137,7 +137,8 @@ object Protocols {
     // the contract: a key that is not here is a load error, not something to ignore.
     private val ROOT_KEYS = setOf(
         "schema_version", "library_version", "generated", "title", "subject", "counts", "read_me",
-        "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded", "app_rules"
+        "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded",
+        "app_rules", "dose_summary"
     )
     private val PROTOCOL_KEYS = setOf(
         "id", "name", "category", "optionality", "one_liner", "what_it_is", "his_claim", "mechanism",
