@@ -1,0 +1,81 @@
+Cadence protocol library: validator merge, schema 2.4.0
+=======================================================
+
+WHAT THIS IS
+
+Two branches of protocols/validate.py become one file. main's file at d51637d is the
+base; the library's dose and provenance rules are ported into it; the guard layer's
+R14 rules sit on top. The schema moves to 2.4.0 and lands with the validator, because
+validate.py checks the data against it and reads its enums.
+
+WHAT LANDS, AND WHERE
+
+  validate.py             -> protocols/validate.py
+  schema_check.py         -> protocols/schema_check.py        (imported by validate.py)
+  protocols.schema.json   -> protocols/protocols.schema.json  (2.4.0, $id .../protocols-2.4.0.json)
+  DEAD-RULES.md           -> protocols/DEAD-RULES.md
+  INVENTORY.md            -> protocols/INVENTORY.md
+  paths.py                -> protocols/tests/paths.py
+  mutations.py            -> protocols/tests/mutations.py
+  mutations.lock.json     -> protocols/tests/mutations.lock.json
+  inventory.py            -> protocols/tests/inventory.py
+  levels.py               -> protocols/tests/levels.py
+  contraindication-rule.py, fuzz.py, coverage.py, schema_conformance.py,
+  conformance_review.py, delete-dead-rules.py -> protocols/tests/
+
+WHAT DOES NOT LAND, AND WHY
+
+protocols.json, papers.lock.json and protocols.id-lock.json are the data and its
+locks. They belong to the migration, not to the validator branch: the library's own
+tree owns them, and a validator branch that also rewrites the data makes the diff
+unreadable and the review impossible.
+
+RUNNING IT
+
+The scripts in tests/ resolve every path from their own location, through paths.py, so
+they run from the repository root, from protocols/, or from inside tests/ alike:
+
+  python3 protocols/validate.py                # needs protocols.json, its two locks,
+                                               # protocols.schema.json, schema_check.py
+  python3 protocols/tests/mutations.py         # 71 cases, 2 controls, and skips by name
+  python3 protocols/tests/coverage.py          # which rules a case fires
+  python3 protocols/tests/inventory.py PATH    # rewrites protocols/INVENTORY.md;
+                                               # PATH is main's validate.py at d51637d
+  python3 protocols/tests/levels.py PATH       # the one-off walk_closed proof
+
+inventory.py and levels.py both take main's validate.py at d51637d as an argument and
+check its sha256 (e37bc637...), so neither carries a path from one machine and neither
+can quietly measure a different file. inventory.py's output and INVENTORY.md carry one
+named row for each of the ten rules main has and the merged file does not: what happened
+to it and the rule it maps to.
+
+levels.py proves that schema_check.check refuses an undeclared key at every closed
+object level main's walk_closed reached, which is why walk_closed is deleted. It is a
+one-off proof rather than part of the routine suite, so it takes main's validate.py as
+an argument and checks its sha256 against the file the proof is about (d51637d). With
+no argument it prints what it is and exits without running. The numbers it produced
+are in DEAD-RULES.md.
+
+A case that needs a shape this data does not carry skips with a named reason rather
+than raising, and the skip is counted in the summary line: a suite that skipped half
+its cases must not read as a green suite. There is no suite-level version gate, so
+merging this does not turn the step red on a tree whose data predates 2.4.0: the cases
+that can run do run, and the rest say why they cannot. A case that can be judged and
+still does not fire is a failure; a case that cannot be judged on the data in front of
+it skips and names why, including "an earlier schema rule fires first". On main's tree
+as it merges (2.3.0 data, 2.4.0 schema) that is 43 rejected on their own rule, 2
+controls, 28 named skips and 0 failures; on the tree this branch lands with, 71 of 71
+and 0 skips.
+
+BEFORE THE MIGRATION LANDS
+
+The library's data must carry the contraindication triple the schema requires: every
+contraindication row has a source_key, or app_authored true with app_reason, and never
+both. The 23-entry file does. papers.lock.json rows carry `id`, not `key`; a row still
+carrying `key` is refused by name with a message saying to rename it in the same
+commit that changes the reader.
+
+WHAT THE FILE CLAIMS ABOUT ITSELF
+
+It proves the library is well formed and nothing more. A green run means the data
+obeys its own declarations, not that the declarations are right.
