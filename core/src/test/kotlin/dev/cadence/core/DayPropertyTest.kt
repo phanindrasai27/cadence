@@ -3,6 +3,7 @@ package dev.cadence.core
 import java.io.File
 import java.time.LocalTime
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -235,14 +236,6 @@ class DayPropertyTest {
     }
 
     /**
-     * After bedtime the day is over and nothing should be waiting on him.
-     *
-     * It used to be the open 21:00 lights-down card at 23:15 in 48 of the grid's cells.
-     * The day now closes at its own bedtime, so the question is asked of the field the
-     * day carries, `bedMinute`, not of a constant: the 01:30 schedule puts the evening
-     * after midnight, where comparing LocalTimes would call 00:45 earlier than 23:00.
-     */
-    /**
      * The bound the bedtime relies on. `current` has no bedtime check: it does not need one
      * because every slot is placed inside the day, and a slot ending exactly at the bedtime
      * is never prompted. This is the test that holds that up - if placement ever lets a slot
@@ -261,6 +254,42 @@ class DayPropertyTest {
             }
         }
         assertTrue(outside.isEmpty(), "${outside.size} slots sit outside their day:\n" + outside.take(10).joinToString("\n"))
+    }
+
+    /**
+     * After bedtime the day is over and nothing should be waiting on him.
+     *
+     * It used to be the open 21:00 lights-down card at 23:15 in 48 of the grid's cells.
+     * The day now closes at its own bedtime, so the question is asked of the field the
+     * day carries, `bedMinute`, not of a constant: the 01:30 schedule puts the evening
+     * after midnight, where comparing LocalTimes would call 00:45 earlier than 23:00.
+     */
+    @Test
+    fun `the screen's bedtime question is asked on the day's own minutes`() {
+        val late = day(
+            LocalTime.of(12, 0), emptySet(),
+            heat = false, shortNight = false, lateTraining = false,
+            wake = LocalTime.of(9, 30), bed = LocalTime.of(1, 30)
+        )
+        // The comparison the screen used, kept here as the defect it was: two wall-clock
+        // times say noon is past a 01:30 bedtime.
+        assertTrue(
+            !LocalTime.of(12, 0).isBefore(LocalTime.of(1, 30)),
+            "the wall-clock comparison no longer produces the case this test exists for"
+        )
+        assertFalse(late.pastBedtime(LocalTime.of(12, 0), LocalTime.of(1, 30)), "noon is not past a 01:30 bedtime")
+        assertFalse(late.pastBedtime(LocalTime.of(0, 45), LocalTime.of(1, 30)), "00:45 is before a 01:30 bedtime")
+        assertTrue(late.pastBedtime(LocalTime.of(1, 30), LocalTime.of(1, 30)), "the bedtime minute itself is past")
+        assertTrue(late.pastBedtime(LocalTime.of(2, 0), LocalTime.of(1, 30)), "02:00 is past a 01:30 bedtime")
+        // And the ordinary case still works: a 23:00 bedtime closes at 23:00.
+        val early = day(
+            LocalTime.of(22, 0), emptySet(),
+            heat = false, shortNight = false, lateTraining = false,
+            wake = LocalTime.of(7, 0), bed = LocalTime.of(23, 0)
+        )
+        assertFalse(early.pastBedtime(LocalTime.of(22, 0), LocalTime.of(23, 0)), "22:00 is before a 23:00 bedtime")
+        assertTrue(early.pastBedtime(LocalTime.of(23, 30), LocalTime.of(23, 0)), "23:30 is past a 23:00 bedtime")
+        assertTrue(early.pastBedtime(LocalTime.of(23, 0), null), "with no override the day's own bedtime is used")
     }
 
     @Test
