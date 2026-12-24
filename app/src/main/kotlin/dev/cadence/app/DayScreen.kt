@@ -132,6 +132,16 @@ fun DayScreen(
                 warn = true
             )
         }
+        // A practice the day declined, with the reason: the two numbers are in conflict and the
+        // sentence says which one lost, so an absence is a fact rather than a gap.
+        day.unplacedReasons["cold.exposure"]?.let { reason ->
+            Spacer(Modifier.height(Space.m))
+            Notice(
+                "Cold exposure is not on today: $reason. It can go before training, so a session " +
+                    "that starts an hour or more after you wake leaves room for it.",
+                warn = false
+            )
+        }
         if (day.usingDefaultLightTimes) {
             Spacer(Modifier.height(Space.m))
             Notice("Light times are defaults until the app knows today's sunset.", warn = false)
