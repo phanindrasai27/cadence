@@ -525,12 +525,18 @@
       },
       "window_start_kind": {
        "type": "string",
-       "enum": ["preferred", "required"],
+       "enum": [
+        "preferred",
+        "required"
+       ],
        "description": "What the start of the window may do when something covers it. Required is a deadline and may only move earlier; preferred may move either way. Required is a declaration today and not yet a constraint: nothing but the parser and the contract test reads this key, so no placement rule is held to it yet, and the five known disagreements are pinned in the window sweep instead."
       },
       "window_end_kind": {
        "type": "string",
-       "enum": ["preferred", "required"],
+       "enum": [
+        "preferred",
+        "required"
+       ],
        "description": "What the end of the window may do. Required is a deadline and may only move earlier. Not yet enforced by any placement rule, for the same reason as window_start_kind."
       },
       "scheduled": {
