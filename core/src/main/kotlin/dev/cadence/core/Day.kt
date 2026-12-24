@@ -282,14 +282,22 @@ object DayPlanner {
 
         // 7. Resolve collisions: fixed beats flexible, anchor beats core, earlier beats later.
         //
-        // A marker is a label on the timeline and it moves rather than vanishing when a block
-        // covers its minute: a label a few minutes off beats a label that is silently absent.
-        // A deadline moves earlier but never later, because a cut-off that slides later lies
-        // about the only thing it exists to say. caffeine.cutoff is a deadline; food.window's
-        // close is one too (the entry says "last food two to three hours before sleep"), while
-        // its start is a hunger signal rather than a time, so only the close is classified here.
-        // light.evening-dim, sleep.environment and sleep.consistency are states and may move
-        // either way.
+        // A marker is a label on the timeline, not an appointment. It stays out of the collision
+        // rules and is appended at the minute it was built, so it takes no room and cannot be
+        // knocked off the day. That is what fixed the defect this comment used to describe: a
+        // marker used to be placed like a slot and could end up in [Day.unplaced], and now it is
+        // never placed at all. The other half of that sentence, that a marker "moves", was never
+        // true of this code: a marker whose minute a session covers stays where it is.
+        //
+        // The markers are the ids in [boundaries]: sleep.consistency, caffeine.cutoff,
+        // sleep.environment and food.window. light.evening-dim is not one of them; it is a
+        // zero-length anchor at two hours before bed, and drawing it as a minute is what freed
+        // the hour the shower's window needs.
+        //
+        // A deadline is a marker too, so the [earlierOnly] rule below - a cut-off may move
+        // earlier and never later - is applied by nothing today: both ids in DEADLINES are
+        // markers, and no marker reaches an anchor move. The guard stays for the day markers can
+        // move; until then the honest statement is that a deadline does not move at all.
         // Anchors are placed first and hold their minute, but two anchors on the same
         // minute is a contradiction in the inputs, so the later one is recorded as
         // unplaced rather than stacked. A collision never deletes a core slot: it moves it
@@ -354,16 +362,17 @@ object DayPlanner {
         }
 
     /**
-     * The nearest free window of this slot's length, looking forward from where it wanted
-     * to be and then backward, in five-minute steps. The only bound is the day itself: a
-     * slot may not start before the wake or end after the bedtime. Looking forward alone
-     * left a 20:00 session on a 22:00 bed with nowhere to go even though the whole
-     * afternoon was empty. Null means it does not fit anywhere.
-     */
-    /**
-     * The next window of this slot's own length. [earlierOnly] is for deadlines: a cut-off may
-     * move earlier, because earlier is stricter, but never later, because a cut-off that slides
-     * later is no longer the thing it says it is.
+     * The next window of this slot's own length, searched forward from the slot's minute and then
+     * backward, in five-minute steps. The only bound is the day itself: a slot may not start
+     * before the wake or end after the bedtime. Looking forward alone left a 20:00 session on a
+     * 22:00 bed with nowhere to go even though the whole afternoon was empty. Null means it does
+     * not fit anywhere.
+     *
+     * [earlierOnly] is the deadline rule: a cut-off may move earlier, because earlier is
+     * stricter, but never later, because a cut-off that slides later is no longer the thing it
+     * says it is. Nothing reaches it today, for the reason given where the anchors are placed, so
+     * the forward search is always taken. It stays because it is the rule that will matter the
+     * day markers can move.
      */
     private fun moveToFreeWindow(
         kept: List<DaySlot>,
