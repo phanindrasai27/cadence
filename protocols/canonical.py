@@ -25,6 +25,7 @@ CONVENTIONS = {
     "papers.lock.json": (2, False),
     "protocols.id-lock.json": (2, False),
     "protocols.schema.json": (1, False),
+    "grades.lock.json": (2, False),
 }
 
 

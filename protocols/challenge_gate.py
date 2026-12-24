@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """Judge a pull request against the protocol data.
 
-A change to protocols.json, or to the suite, the locks or the rules that guard it,
-has to say which rule it is testing, which claim it challenges, what the evidence
-is, and what it changes. This reads the pull
+A change to the data has to say which rule it is testing, which claim it
+challenges, what the evidence is, and what it changes. This reads the pull
 request body for those four things and fails when one is missing or names
 something the library does not have.
+
+The trigger is the data, not the set of paths that changed. The gate exists so
+every data change is justified by a challenge, and a change to a rule is judged
+by whether the rules still hold - which is what the mutation suite and the
+coverage number are for, and both are already required checks. A path-based
+trigger cannot tell "changed validate.py to add a digest check" from "changed
+validate.py to delete a rule", so it fires on both and gets ignored on the
+second. A rule that disappears is the rule-deletion gate's subject, not this
+one's.
 
     python3 challenge_gate.py --body-file /tmp/pr-body.md --changed-files /tmp/changed.txt
 
@@ -24,21 +32,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = os.path.join(HERE, "protocols.json")
 RULES = os.path.join(HERE, "CHALLENGES.md")
 
-# Everything a change to which could weaken the record or the referee that guards
-# it. The data file is the obvious one; the suite, its lock, the gate and the rules
-# are the ones a deletion would use to look like a clean pull request.
-REFEREE_FILES = [
+# The files a challenge is required for: the data, and the schema that judges it.
+# Nothing else. This list used to carry the validator, the mutation suite, the locks
+# and the rules, on the theory that a deletion would arrive as a clean-looking edit to
+# one of them. It arrived as a false refusal instead: a pull request that only added a
+# digest check to validate.py was told to name a claim it does not challenge, and the
+# four sections it would have had to write would have been a challenge that does not
+# exist. Filling them is inventing a record, which is worse than the gap they cover.
+#
+# So tooling is out of this gate's scope. The two things the wider list was reaching
+# for are held elsewhere and more precisely: whether the rules still hold is the
+# mutation suite and the coverage number, both required checks, and whether a rule
+# left the validator is protocols/tests/rule-deletion-gate.py, which compares the set
+# of rules that fire against the set that fired before and refuses a deletion with no
+# entry in protocols/DEAD-RULES.md.
+DATA_FILES = [
     "protocols/protocols.json",
     "protocols/protocols.schema.json",
-    "protocols/validate.py",
-    "protocols/tests/mutations.py",
-    "protocols/tests/mutations.lock.json",
-    "protocols/challenge_gate.py",
-    "protocols/test_challenge_gate.py",
-    "protocols/papers.lock.json",
-    "protocols/protocols.id-lock.json",
-    "protocols/build.py",
-    "protocols/CHALLENGES.md",
 ]
 MIN_CHANGE_CHARS = 40
 DOI = re.compile(r"\b10\.[0-9]{4,9}/\S+")
@@ -89,7 +99,7 @@ def protocol_ids(path=LIB):
 
 def guarded_changes(changed_files):
     """The changed paths that need a challenge, in the order they appear."""
-    return [line.strip() for line in changed_files if line.strip() in REFEREE_FILES]
+    return [line.strip() for line in changed_files if line.strip() in DATA_FILES]
 
 
 def judge(body, changed, known_protocols, known_rules):

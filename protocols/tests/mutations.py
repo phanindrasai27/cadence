@@ -672,6 +672,17 @@ def c02_reworded_disclosure(f):
 # Some cases name a schema rule rather than a semantic one: since the schema is
 # checked first and the semantic pass only runs on schema-valid data, the schema
 # owns every constraint it can state. DEAD-RULES.md lists which rule moved where.
+def m48_schema_bound_loosened(f):
+    """A bound removed while $id and the canonical bytes are kept.
+
+    A schema's identity is its digest, not the string it calls itself: two documents
+    in circulation both say 2.4.0. This is the case that proves the digest rule fires.
+    """
+    window = f["schema"]["definitions"]["protocol"]["properties"]["practice"]["properties"]["window_min"]
+    window.pop("minItems", None)
+    window.pop("maxItems", None)
+
+
 CASES = [
     # library loop's suite
     ("L01 duplicate id", l01_duplicate_id, "duplicate protocol ids"),
@@ -746,6 +757,7 @@ CASES = [
     ("M36 schema pattern does not compile", m36_schema_pattern_broken, "does not compile"),
     ("M37 schema ref points at nothing", m37_schema_ref_to_nothing, "points at nothing"),
     ("M38 schema uses an unimplemented keyword", m38_schema_unimplemented_keyword, "not implemented by this checker"),
+    ("M48 schema bound loosened under the same $id", m48_schema_bound_loosened, "changing SCHEMA_SHA in the same commit"),
     # controls
     ("C01 control: reworded citation in record and lock", c01_reworded_citation_everywhere, None),
     ("C02 control: reworded disclosure that still names its topic", c02_reworded_disclosure, None),

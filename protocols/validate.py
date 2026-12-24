@@ -45,6 +45,7 @@ good, or whether a paper supports the claim attached to it. Those stay human. A
 green run means the data obeys its own declarations, not that the declarations
 are right.
 """
+import hashlib
 import json
 import os
 import re
@@ -60,6 +61,10 @@ LIB = os.path.join(HERE, "protocols.json")
 LOCK = os.path.join(HERE, "protocols.id-lock.json")
 PAPERS_LOCK = os.path.join(HERE, "papers.lock.json")
 SCHEMA = os.path.join(HERE, "protocols.schema.json")
+# A schema's identity is its digest, not the $id inside it: two documents in
+# circulation both call themselves 2.4.0. Changing the schema means changing this
+# line in the same commit.
+SCHEMA_SHA = "24b34cddd2798f916e73779236b5edc8ab3584e12ff13973552af762cf7c9344"
 
 REQUIRED = [
     "id", "name", "category", "optionality", "one_liner", "what_it_is",
@@ -529,6 +534,14 @@ def check_schema_agreement(lib):
         err("no protocols.schema.json; the validator cannot check that the schema agrees with it")
         return
     schema = load(SCHEMA)
+    with open(SCHEMA, "rb") as handle:
+        schema_sha = hashlib.sha256(handle.read()).hexdigest()
+    if schema_sha != SCHEMA_SHA:
+        err(
+            f"schema: protocols.schema.json is sha256 {schema_sha}, not {SCHEMA_SHA}; the "
+            f"schema is hand-maintained, so changing it means changing SCHEMA_SHA in the "
+            f"same commit"
+        )
     sid = schema.get("$id", "")
     if f"-{lib.get('schema_version')}.json" not in sid:
         err(f"schema: $id {sid!r} does not match schema_version {lib.get('schema_version')!r}")
@@ -720,11 +733,13 @@ def main():
         if practice.get("window_is_dose"):
             if "window_min" not in graded:
                 err(f"{pid}: window_is_dose is set but window_min is ungraded")
+        elif "window_min" in graded:
+            # Before the note: an entry carrying a grade is claiming to be a dose, so the
+            # missing declaration is the cause and the note is not the entry's problem.
+            err(f"{pid}: grades window_min but window_is_dose is not set")
         elif has_window:
             if not practice.get("window_note"):
                 err(f"{pid}: window is the app's construction but has no window_note")
-            if "window_min" in graded:
-                err(f"{pid}: grades window_min but window_is_dose is not set")
         for field, g in graded.items():
             if field not in DOSE_FIELDS:
                 err(f"{pid}: dose_basis names an unknown field {field!r}")

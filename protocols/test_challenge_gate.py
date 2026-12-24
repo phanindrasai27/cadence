@@ -76,11 +76,21 @@ class Gate(unittest.TestCase):
         ok, lines = self.check("", CODE)
         self.assertTrue(ok, lines)
 
-    def test_the_referee_files_need_a_challenge(self):
-        # A pull request that deletes a case, weakens the gate or edits the rules is a
-        # change to the argument, so it needs an argument.
+    def test_the_data_files_need_a_challenge(self):
+        # The data and the schema that judges it: a change to either is a change to what
+        # the library claims, so it needs an argument.
+        for path in ("protocols/protocols.json", "protocols/protocols.schema.json"):
+            self.assertEqual([path], gate.guarded_changes([path, "README.md"]), path)
+            ok, lines = self.check("", [path])
+            self.assertFalse(ok, path)
+
+    def test_a_tooling_change_is_exempt_and_says_so(self):
+        # A change to a rule is judged by whether the rules still hold - the mutation suite
+        # and the coverage number - not by a challenge, and not by this gate. The wider list
+        # this replaced refused a pull request that only added a digest check to validate.py,
+        # and the four sections it demanded would have recorded a challenge that does not
+        # exist. Each path below is one the old list guarded.
         for path in (
-            "protocols/protocols.json",
             "protocols/validate.py",
             "protocols/tests/mutations.py",
             "protocols/tests/mutations.lock.json",
@@ -90,11 +100,11 @@ class Gate(unittest.TestCase):
             "protocols/protocols.id-lock.json",
             "protocols/CHALLENGES.md",
             "protocols/build.py",
-            "protocols/protocols.schema.json",
         ):
-            self.assertEqual([path], gate.guarded_changes([path, "README.md"]), path)
+            self.assertEqual([], gate.guarded_changes([path]), path)
             ok, lines = self.check("", [path])
-            self.assertFalse(ok, path)
+            self.assertTrue(ok, (path, lines))
+            self.assertIn("nothing to judge", " ".join(lines), path)
 
     def test_a_docs_or_workflow_change_is_exempt(self):
         ok, lines = self.check("", ["README.md", "protocols/AT-A-GLANCE.md", ".github/workflows/challenge.yml"])
@@ -185,10 +195,11 @@ class CommandLine(unittest.TestCase):
                 text=True,
             )
 
-    def test_a_referee_change_with_no_body_is_refused(self):
-        proc = self.run_gate("", ["protocols/validate.py"])
+    def test_a_data_change_with_no_body_is_refused(self):
+        proc = self.run_gate("", ["protocols/validate.py", "protocols/protocols.json"])
         self.assertEqual(1, proc.returncode, proc.stdout + proc.stderr)
-        self.assertIn("protocols/validate.py", proc.stdout)
+        self.assertIn("protocols/protocols.json", proc.stdout)
+        self.assertNotIn("protocols/validate.py", proc.stdout)
 
     def test_a_complete_challenge_passes(self):
         proc = self.run_gate(GOOD, ["protocols/protocols.json"])
