@@ -31,7 +31,7 @@ REFEREE_FILES = [
     "protocols/protocols.json",
     "protocols/protocols.schema.json",
     "protocols/validate.py",
-    "protocols/mutations.py",
+    "protocols/tests/mutations.py",
     "protocols/mutations.lock.json",
     "protocols/challenge_gate.py",
     "protocols/test_challenge_gate.py",
