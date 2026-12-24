@@ -92,17 +92,11 @@ jobs:
           ( cd "$work" && python3 build.py --check )
       # The only thing in the tree that proves the validator rejects what it claims to
       # reject. A validator nobody has tried to break is a gate that proves nothing.
+      # The suite lives in protocols/tests/ and resolves the tree from its own path, so it
+      # runs where it sits rather than from a flat copy. It writes its mutated copies into a
+      # temporary directory of its own, so the real files are never touched either way.
       - name: Prove the validator rejects what it claims to
-        run: |
-          set -euo pipefail
-          work="$(mktemp -d)"
-          # mutations.lock.json and CHALLENGES.md travel with the suite: the suite refuses to
-          # run without the record of what it must reject, so the copy has to carry it.
-          cp protocols/protocols.json protocols/validate.py protocols/schema_check.py \
-             protocols/protocols.schema.json protocols/papers.lock.json \
-             protocols/protocols.id-lock.json protocols/mutations.py \
-             protocols/mutations.lock.json protocols/CHALLENGES.md protocols/build.py "$work"/
-          ( cd "$work" && python3 mutations.py )
+        run: python3 protocols/tests/mutations.py
       # The id lock fails closed: a validator that passes without it would let a renamed
       # or deleted protocol through unnoticed, so the gate proves the lock is required.
       - name: A missing id lock must fail
