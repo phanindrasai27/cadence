@@ -55,6 +55,13 @@ TABLE = {
     "mutations.py": ("bare", "every mutation case must be rejected on its own rule"),
     "mutation_reasons.py": ("bare", "each case must fail for the reason it names, not a later one"),
     "coverage.py": ("bare", "the proven-rule count must hold at its committed baseline"),
+    "rule-deletion-gate.py": ("bare", "a rule that a named case used to fire must still fire, or be "
+                                      "recorded in protocols/DEAD-RULES.md as gone"),
+    "make-rule-firing-lock.py": ("not a check",
+                                 "a generator, not a check: it rewrites rule-firing.lock.json, which is "
+                                 "what rule-deletion-gate.py compares against, and running it on every "
+                                 "pull request would make the gate agree with itself. A tool that can "
+                                 "satisfy its own check is not a check"),
     "fuzz.py": ("bare", "generated cases must not find a hole the hand-written cases miss"),
     "schema_conformance.py": ("bare", "hand-written cases must agree with the specification"),
     "contraindication-rule.py": ("bare", "the contraindication rule must hold in both directions"),

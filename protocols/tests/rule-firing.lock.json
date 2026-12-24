@@ -1,0 +1,410 @@
+{
+  "rules": [
+    {
+      "fragment": ", expected",
+      "proven_by": [
+        "fuzz: wrong type at protocols[0].category"
+      ]
+    },
+    {
+      "fragment": ", which that paper does not declare in requires_disclosure; the paper record and papers.lock.json are the places a disclosure requirement lives",
+      "proven_by": [
+        "fuzz: disclosure covers an undeclared topic",
+        "mutation: M10 disclosure covers an undeclared topic"
+      ]
+    },
+    {
+      "fragment": ", which this entry does not cite",
+      "proven_by": [
+        "mutation: M02 disclosure for uncited paper"
+      ]
+    },
+    {
+      "fragment": ": carries a duration but no dose_basis for duration_min",
+      "proven_by": [
+        "mutation: L12 duration without basis"
+      ]
+    },
+    {
+      "fragment": ": claim_tiers entry is",
+      "proven_by": [
+        "fuzz: claim_tiers entry as a string"
+      ]
+    },
+    {
+      "fragment": ": claim_tiers must be a list",
+      "proven_by": [
+        "fuzz: claim_tiers as a string"
+      ]
+    },
+    {
+      "fragment": ": disclosure entry is",
+      "proven_by": [
+        "fuzz: disclosure entry is a number"
+      ]
+    },
+    {
+      "fragment": ": disclosure has unknown key",
+      "proven_by": [
+        "fuzz: unknown key at protocols[0].evidence.disclosures[0]"
+      ]
+    },
+    {
+      "fragment": ": established tier requires at least one paper; 'well documented' in our own voice is not a source",
+      "proven_by": [
+        "mutation: L10 established without paper"
+      ]
+    },
+    {
+      "fragment": ": evidence.papers must be a list",
+      "proven_by": [
+        "fuzz: papers as an object"
+      ]
+    },
+    {
+      "fragment": ": evidence.summary is empty",
+      "proven_by": [
+        "fuzz: empty evidence summary"
+      ]
+    },
+    {
+      "fragment": ": grades window_min but window_is_dose is not set",
+      "proven_by": [
+        "mutation: L17 dose window unflagged"
+      ]
+    },
+    {
+      "fragment": ": if_missed carries unknown key",
+      "proven_by": [
+        "fuzz: unknown key at protocols[0].if_missed"
+      ]
+    },
+    {
+      "fragment": ": if_missed.action is 'none' but it carries a message; 'none' means there is nothing to say, so use 'guidance_only' if the app should show a line",
+      "proven_by": [
+        "mutation: M23 action none with a message"
+      ]
+    },
+    {
+      "fragment": ": lists itself as a conflict",
+      "proven_by": [
+        "mutation: M30 protocol conflicts with itself"
+      ]
+    },
+    {
+      "fragment": ": reference_only must carry the not_advice tag",
+      "proven_by": [
+        "fuzz: reference_only without the not_advice tag"
+      ]
+    },
+    {
+      "fragment": ": reference_only must have a null anchor so no scheduler can place it",
+      "proven_by": [
+        "fuzz: reference_only given an anchor",
+        "mutation: L08 reference-only with anchor"
+      ]
+    },
+    {
+      "fragment": ": reference_only must have a null window_min so no scheduler can prompt it",
+      "proven_by": [
+        "fuzz: reference_only given a window",
+        "mutation: L07 reference-only with window"
+      ]
+    },
+    {
+      "fragment": ": reference_only must keep if_missed.message empty; there is nothing to have missed",
+      "proven_by": [
+        "fuzz: reference_only given a message"
+      ]
+    },
+    {
+      "fragment": ": reference_only must not carry a done label; there is nothing to complete",
+      "proven_by": [
+        "fuzz: reference_only given a done label",
+        "mutation: L09 reference-only with done label"
+      ]
+    },
+    {
+      "fragment": ": reference_only must set practice.scheduled to false",
+      "proven_by": [
+        "fuzz: reference_only marked scheduled"
+      ]
+    },
+    {
+      "fragment": ": reference_only protocol is placed in the day",
+      "proven_by": [
+        "fuzz: reference_only placed in anytime",
+        "mutation: L06 reference-only scheduled"
+      ]
+    },
+    {
+      "fragment": ": unknown protocol",
+      "proven_by": [
+        "fuzz: day slot names an unknown protocol",
+        "fuzz: minimal day names an unknown protocol",
+        "mutation: L05 slot points at nothing"
+      ]
+    },
+    {
+      "fragment": ": window is the app's construction but has no window_note",
+      "proven_by": [
+        "mutation: L18 constructed window no note"
+      ]
+    },
+    {
+      "fragment": "; expected HH:MM:SS with hours under 24, minutes and seconds under 60",
+      "proven_by": [
+        "fuzz: wrong type at protocols[0].sources[0].timestamps[0]"
+      ]
+    },
+    {
+      "fragment": "appears twice",
+      "proven_by": [
+        "mutation: M27 same protocol twice in a phase"
+      ]
+    },
+    {
+      "fragment": "appears twice in one phase; the screen would show it twice",
+      "proven_by": [
+        "mutation: M27 same protocol twice in a phase"
+      ]
+    },
+    {
+      "fragment": "but carries no verified value",
+      "proven_by": [
+        "mutation: L14 tested without verified"
+      ]
+    },
+    {
+      "fragment": "but its source_key resolves to no source or paper",
+      "proven_by": [
+        "mutation: L13 tested pointing nowhere"
+      ]
+    },
+    {
+      "fragment": "but never names it; expected one of",
+      "proven_by": [
+        "fuzz: wrong type at protocols[0].evidence.disclosures[0].text",
+        "mutation: M35 disclosure never names its topic",
+        "mutation: M39 Brown's disclosure names another topic"
+      ]
+    },
+    {
+      "fragment": "carries verified but is not tested",
+      "proven_by": [
+        "mutation: L16 verified on a heuristic"
+      ]
+    },
+    {
+      "fragment": "day: duplicate phase id in",
+      "proven_by": [
+        "mutation: M29 duplicate phase id"
+      ]
+    },
+    {
+      "fragment": "does not match schema_version",
+      "proven_by": [
+        "fuzz: bogus pattern at schema_version"
+      ]
+    },
+    {
+      "fragment": "dose_summary.by_basis is stale; run build.py",
+      "proven_by": [
+        "mutation: L22 stale dose summary"
+      ]
+    },
+    {
+      "fragment": "dose_summary.groups misses or misplaces",
+      "proven_by": [
+        "mutation: L22 stale dose summary"
+      ]
+    },
+    {
+      "fragment": "dose_summary.sentence does not state",
+      "proven_by": [
+        "mutation: L22 stale dose summary"
+      ]
+    },
+    {
+      "fragment": "duplicate protocol ids:",
+      "proven_by": [
+        "fuzz: duplicate protocol id",
+        "mutation: L01 duplicate id"
+      ]
+    },
+    {
+      "fragment": "enum not found at",
+      "proven_by": [
+        "fuzz: schema loses an enum"
+      ]
+    },
+    {
+      "fragment": "has a url that is not http(s):",
+      "proven_by": [
+        "fuzz: paper url is not a URL"
+      ]
+    },
+    {
+      "fragment": "has no wording rule in validate.py; add one so a disclosure can be checked for naming it",
+      "proven_by": [
+        "fuzz: lock invents a topic",
+        "fuzz: lock topic with no wording rule"
+      ]
+    },
+    {
+      "fragment": "has requires: null; null is not an empty list, write [] for a paper that needs no disclosure",
+      "proven_by": [
+        "mutation: M42 lock requires is null"
+      ]
+    },
+    {
+      "fragment": "is cited but not in papers.lock.json; add it deliberately, with the topics it must declare",
+      "proven_by": [
+        "fuzz: a cited paper missing from the lock",
+        "mutation: M17 paper key renamed"
+      ]
+    },
+    {
+      "fragment": "is not a protocol id",
+      "proven_by": [
+        "fuzz: conflict names an unknown protocol"
+      ]
+    },
+    {
+      "fragment": "minimal_day: unknown protocol",
+      "proven_by": [
+        "fuzz: minimal day names an unknown protocol"
+      ]
+    },
+    {
+      "fragment": "must be a closed object (additionalProperties: false), or a key nothing validates can ride along",
+      "proven_by": [
+        "fuzz: schema reopens a closed object"
+      ]
+    },
+    {
+      "fragment": "names a scheduling verb; if_missed may offer a substitute or nothing, never place a protocol in the day",
+      "proven_by": [
+        "mutation: M07 reference-only via prompt_today",
+        "mutation: M08 reference-only via schedule"
+      ]
+    },
+    {
+      "fragment": "needs a message; every action except 'none' shows a line",
+      "proven_by": [
+        "fuzz: if_missed message empty on a substitute action"
+      ]
+    },
+    {
+      "fragment": "needs a requires list, even an empty one",
+      "proven_by": [
+        "fuzz: lock requires not a list"
+      ]
+    },
+    {
+      "fragment": "needs a url or a DOI; a citation alone cannot be checked by a reader",
+      "proven_by": [
+        "mutation: M06 citation: 'some blog post'"
+      ]
+    },
+    {
+      "fragment": "needs a verified_note saying who opened what",
+      "proven_by": [
+        "mutation: L15 tested without verified note"
+      ]
+    },
+    {
+      "fragment": "needs the citation it pins",
+      "proven_by": [
+        "fuzz: lock entry without a citation"
+      ]
+    },
+    {
+      "fragment": "no papers.lock.json: without it the disclosure requirement lives only in the records it governs, and one careless edit removes both the requirement and its disclosure",
+      "proven_by": [
+        "fuzz: papers lock absent"
+      ]
+    },
+    {
+      "fragment": "no protocols.id-lock.json; the id lock fails closed. Run `python3 validate.py --write-lock` once to create it, then commit it",
+      "proven_by": [
+        "mutation: M31 id lock absent"
+      ]
+    },
+    {
+      "fragment": "no protocols.schema.json; the validator cannot check that the schema agrees with it",
+      "proven_by": [
+        "fuzz: schema absent"
+      ]
+    },
+    {
+      "fragment": "not in",
+      "proven_by": [
+        "fuzz: a cited paper missing from the lock",
+        "mutation: M17 paper key renamed"
+      ]
+    },
+    {
+      "fragment": "papers.lock.json: every entry must be an object",
+      "proven_by": [
+        "fuzz: lock entry is not an object"
+      ]
+    },
+    {
+      "fragment": "papers.lock.json: papers must be a non-empty list",
+      "proven_by": [
+        "fuzz: papers lock without a papers list"
+      ]
+    },
+    {
+      "fragment": "properties not found at",
+      "proven_by": [
+        "fuzz: schema loses a properties block"
+      ]
+    },
+    {
+      "fragment": "repeats a protocol",
+      "proven_by": [
+        "mutation: M28 duplicate minimal-day entry"
+      ]
+    },
+    {
+      "fragment": "repeats the entry's headline claim; a split that does not split is the same claim wearing two tiers",
+      "proven_by": [
+        "mutation: M47 sub-claim repeats the entry's headline"
+      ]
+    },
+    {
+      "fragment": "requires_disclosure must be a list of topics",
+      "proven_by": [
+        "fuzz: requires_disclosure as a string"
+      ]
+    },
+    {
+      "fragment": "schema_check.py is missing, so the data is not checked against its schema",
+      "proven_by": [
+        "fuzz: schema_check.py absent"
+      ]
+    },
+    {
+      "fragment": "source without date:",
+      "proven_by": [
+        "fuzz: episode source without a date",
+        "mutation: L04 episode without date"
+      ]
+    },
+    {
+      "fragment": "timestamps must be a list",
+      "proven_by": [
+        "fuzz: timestamps as a string"
+      ]
+    },
+    {
+      "fragment": "was removed or renamed; that is a migration, not an edit",
+      "proven_by": [
+        "fuzz: a protocol removed, id lock unchanged",
+        "fuzz: a protocol renamed"
+      ]
+    }
+  ]
+}
