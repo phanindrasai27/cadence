@@ -61,10 +61,12 @@ class PlacedInsideItsWindowTest {
     /**
      * Known violations, by protocol id.
      *
-     *  - `food.post-meal-walk`: the walk's window is the first thirty minutes after the meal, and
-     *    the midday dip starts at the same minute as the default meal. Collision placement prefers
-     *    the fixed slot and the earlier start, so the dip wins and the walk moves about ninety
-     *    minutes out, where its own text says the effect shrinks.
+     *  - `food.post-meal-walk`: the walk's window is fifteen to forty-five minutes after the meal,
+     *    and the midday dip starts at the same minute as the default meal. Collision placement
+     *    prefers the fixed slot and the earlier start, so the dip wins and the walk moves about
+     *    ninety minutes out, where its own text says the effect shrinks. The window was the first
+     *    thirty minutes until the entry's own note was read against it: the trials started bouts
+     *    fifteen to twenty minutes after dinner and one started at forty-five.
      *  - `train.timing`: the entry's window is 0 to 660 minutes after waking, and its details call
      *    those "preferred windows", so an evening session is outside a window the data does not
      *    mean as a rule. Filed with the library lane as a missing preferred-or-required field; the
