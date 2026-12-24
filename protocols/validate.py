@@ -992,7 +992,7 @@ def main():
     # the check stayed green. A keyword anchor per clause is not parsing English - it is
     # the smallest thing that says the number belongs to the claim it counts.
     for name, (n, anchor) in claimed.items():
-        if not re.search(r"(?<![0-9])%d\b[^.;]*?%s" % (n, re.escape(anchor)), sentence):
+        if not re.search(r"(?<![0-9])%d\b[^0-9.;]*?%s" % (n, re.escape(anchor)), sentence):
             err(f"dose_summary.sentence does not state {name}={n} in its own clause; run build.py")
     grouped = {}
     for p in protocols:
