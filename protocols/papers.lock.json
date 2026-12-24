@@ -5,8 +5,8 @@
       "id": "balban-2023-cell-rep-med",
       "citation": "Balban MY et al., Brief structured respiration practices enhance mood and reduce physiological arousal, Cell Reports Medicine, 2023",
       "requires": [
-        "author_overlap",
-        "retrospective_registration"
+        "authorship",
+        "registration"
       ],
       "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9873947/",
       "doi": ""
@@ -15,7 +15,7 @@
       "id": "brown-2022-plos-biology",
       "citation": "Brown TM et al., Recommendations for daytime, evening, and nighttime indoor light exposure to best support physiology, sleep, and wakefulness in healthy adults, PLOS Biology, 2022",
       "requires": [
-        "industry_funding"
+        "funding"
       ],
       "url": "https://doi.org/10.1371/journal.pbio.3001571",
       "doi": "10.1371/journal.pbio.3001571"
@@ -45,8 +45,8 @@
       "id": "ebrahim-2013-alcohol-sleep-i",
       "citation": "Ebrahim IO, Shapiro CM, Williams AJ, Fenwick PB, Alcohol and sleep I: effects on normal sleep, Alcoholism: Clinical and Experimental Research 37(4):539-549, 2013",
       "requires": [
-        "methods_disputed",
-        "published_reply"
+        "design",
+        "peer_review"
       ],
       "url": "https://pubmed.ncbi.nlm.nih.gov/23347102/",
       "doi": "10.1111/acer.12006"
