@@ -678,6 +678,15 @@ class ScreenshotTest {
     }
 
     @Test
+    fun protocolSheetWithParts() {
+        val protocols = dev.cadence.core.Protocols.parse(File("../protocols/protocols.json").readText())
+        val protocol = protocols.byId("light.evening-dim") ?: protocols.protocols.first()
+        // The harness rendered light.morning only, so the one sheet whose parts this change
+        // adds had no picture. Same taller frame as the render above, for the same reason.
+        render("12b-protocol-parts") { ProtocolSheet(protocol, protocols.version, onClose = {}) }
+    }
+
+    @Test
     fun setup() {
         render("09-setup") {
             SetupScreen(

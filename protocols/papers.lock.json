@@ -21,6 +21,13 @@
       "doi": "10.1371/journal.pbio.3001571"
     },
     {
+      "id": "chang-2015-pnas-ereader",
+      "citation": "Chang AM et al., Evening use of light-emitting eReaders negatively affects sleep, circadian timing, and next-morning alertness, PNAS 112(4):1232-1237, 2015",
+      "requires": [],
+      "url": "https://doi.org/10.1073/pnas.1418490112",
+      "doi": "10.1073/pnas.1418490112"
+    },
+    {
       "id": "cold-water-immersion-recovery-2022",
       "citation": "Impact of Cold-Water Immersion Compared with Passive Recovery Following a Single Bout of Strenuous Exercise, systematic review with meta-analysis, Sports Medicine",
       "requires": [],
