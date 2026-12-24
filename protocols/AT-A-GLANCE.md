@@ -8,7 +8,7 @@ Library version 2026.12.24.2, generated from `protocols.json` on 2026-12-23. Do 
 | --- | --- | --- | --- | --- |
 | 1 | Morning sunlight (`light.morning`) | Well established (parts: thin) | wake +0m to +1h | Ten minutes of outside light soon after waking, before any screen. |
 | 2 | Late-afternoon light (`light.afternoon`) | Plausible | wake +9h to +12h | Get outside again in the last hours of daylight. |
-| 3 | Dim the lights after sunset (`light.evening-dim`) | Well established | sleep -5h to -1h | As little artificial light as you can safely use, from sunset to bed. |
+| 3 | Dim the lights after sunset (`light.evening-dim`) | Well established (parts: thin) | sleep -5h to -1h | As little artificial light as you can safely use, from sunset to bed. |
 | 4 | Same wake time, every day (`sleep.consistency`) | Plausible | clock | Wake within an hour of the same time, weekends included. |
 | 5 | Cool, dark room (`sleep.environment`) | Well established (parts: thin) | sleep -1h to +0m | Dark as you can make it, and cool enough to need a blanket. |
 | 6 | Warm shower or bath before bed (`sleep.winddown`) | Plausible | sleep -2h to -1h | Ten to twenty minutes of warm water, one to two hours before bed. |
