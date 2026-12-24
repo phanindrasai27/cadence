@@ -4,6 +4,7 @@ import java.io.File
 import java.time.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Every slot the day places sits inside the window its own library entry declares.
@@ -148,6 +149,23 @@ class PlacedInsideItsWindowTest {
                 }
             }
         }
+
+        // The four dimensions this test varies, and the days they make together. A dimension cut
+        // from three meals to one takes a third of the coverage with it and leaves the same five
+        // protocols outside, so the test would still pass while checking less than it claims: the
+        // count that would reveal it appears only in a message nobody sees while it is green.
+        val expectedDays = schedules.size * flagStates.size * meals.size * sessions.size
+        assertEquals(
+            expectedDays, days,
+            "the sweep assembled $days days, not the $expectedDays its four dimensions make: a " +
+                "dimension was cut, and a green tick on a smaller sweep is not the same evidence"
+        )
+        assertTrue(
+            distinct.size >= 117,
+            "only ${distinct.size} of $days days are distinct, below the 117 this sweep is known to " +
+                "produce: a dimension that no longer changes the day is coverage that looks present " +
+                "and is not. Raise this floor when a dimension is added, never lower it"
+        )
 
         assertEquals(
             pinned, outside.keys,
