@@ -46,6 +46,74 @@ object Art {
     /** A frame already decoded, so a screen can draw it on its first frame. */
     fun cached(path: String): Bitmap? = cache.get(path)
 
+    /**
+     * How full the frame cache is, in the kilobytes it is measured in. Read by the screenshot
+     * harness: a warm-up that fills this cache evicts the frames a screen is about to draw, and
+     * the only way to know that happened is to read the number rather than assume the call.
+     */
+    fun sizeKb(): Int = cache.size()
+
+    /** The cap the cache was built with, in the same kilobytes. */
+    const val CAP_KB: Int = 32 * 1024
+
+    /**
+     * Small copies for rows. A 56dp box was holding a full-size drawing, which is both
+     * wasteful and, in practice, self-defeating: 48 of them do not fit the frame cache, so
+     * the ones decoded first are evicted before they are drawn and the list shows holes.
+     * These are decoded at the size they are shown, in their own small cache.
+     */
+    private val thumbs = object : LruCache<String, Bitmap>(4 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
+    }
+
+    private fun thumbKey(path: String, maxPx: Int) = "$path@$maxPx"
+
+    /**
+     * A thumbnail already available, or one derived on the spot from a frame that is already
+     * decoded. Deriving is a scale of an existing bitmap, cheap enough to do synchronously,
+     * and it means a screen that already has the full drawing never shows a hole waiting for
+     * a second decode of the same file.
+     */
+    fun cachedThumb(path: String, maxPx: Int): Bitmap? {
+        thumbs.get(thumbKey(path, maxPx))?.let { return it }
+        val full = cache.get(path)
+        if (full == null) return null
+        val longest = maxOf(full.width, full.height)
+        if (longest <= 0) return null
+        val scale = maxPx.toFloat() / longest
+        val scaled = runCatching {
+            Bitmap.createScaledBitmap(
+                full,
+                (full.width * scale).toInt().coerceAtLeast(1),
+                (full.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+        }.getOrNull() ?: return null
+        thumbs.put(thumbKey(path, maxPx), scaled)
+        return scaled
+    }
+
+    /**
+     * How full the thumbnail cache is, in the kilobytes it is measured in, and its cap. The
+     * harness reads these rather than assuming a load that returned left a bitmap behind.
+     */
+    fun thumbSizeKb(): Int = thumbs.size()
+
+    const val THUMB_CAP_KB: Int = 4 * 1024
+
+
+    suspend fun loadThumb(context: Context, path: String, maxPx: Int): Bitmap? = withContext(Dispatchers.IO) {
+        thumbs.get(thumbKey(path, maxPx)) ?: runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            context.assets.open(path).use { BitmapFactory.decodeStream(it, null, bounds) }
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= maxPx && bounds.outHeight / (sample * 2) >= maxPx) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
+            context.assets.open(path).use { BitmapFactory.decodeStream(it, null, options) }
+                ?.also { thumbs.put(thumbKey(path, maxPx), it) }
+        }.getOrNull()
+    }
+
     suspend fun load(context: Context, path: String): Bitmap? = withContext(Dispatchers.IO) {
         cache.get(path) ?: runCatching {
             context.assets.open(path).use { stream ->

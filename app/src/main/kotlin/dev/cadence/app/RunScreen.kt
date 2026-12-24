@@ -1,18 +1,19 @@
 package dev.cadence.app
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -23,11 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.cadence.core.Exercise
 import dev.cadence.core.Profile
 import dev.cadence.core.SessionRun
@@ -35,18 +35,37 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
- * The session itself: one exercise at a time, one set at a time, with the rest
- * counted for you.
+ * A session in progress. The screen is used out of breath, one-handed, at arm's length, so
+ * the order here is: what to do now, what is left, and nothing else that can be tapped by
+ * accident.
  *
- * Everything on this screen is about the next thing to do. The frames show the
- * movement, the button does the set, and the rest timer runs whether or not the
- * screen is on.
+ * Two things moved in this pass, both for reasons that can be measured rather than argued.
+ *
+ * The number he reads mid-set is now the biggest thing in the card. It used to be "Set 2 of 3"
+ * at 20sp with "5 reps" at 17sp under it, three points apart, so the count and the prescription
+ * competed and neither was the answer to "how many do I do".
+ *
+ * The actions left the scroll. They sit in a fixed band at the bottom, so a taller card, an open
+ * swap list or a rest notice can never push the set control out of reach of the thumb that is
+ * already there. Before this, opening the swap list pushed "Set done" below the fold.
+ *
+ * The exit did not get bigger. "End" was a 13sp word in the muted colour with no border, which
+ * made the only way out indistinguishable from a caption; it is a bordered control now, at a
+ * 44dp target, still in the top corner away from the thumb. What guards it is the confirm below,
+ * not its size: a bigger End is a bigger target for the same mis-tap, and ending a session by
+ * accident is worse than a slow exit.
  */
 @Composable
 fun RunScreen(
     run: SessionRun,
     profile: Profile,
     alternatives: (Exercise) -> List<Exercise>,
+    /**
+     * False until he sets a weight, which is when an energy figure stops being a guess. No
+     * default, for the same reason as ProgressScreen: a default of true re-enables the number for
+     * any call site that forgets, silently.
+     */
+    hasWeight: Boolean,
     onFinish: () -> Unit,
     onQuit: () -> Unit
 ) {
@@ -63,8 +82,8 @@ fun RunScreen(
     var showSwap by remember { mutableStateOf(false) }
     var showQuitConfirm by remember { mutableStateOf(false) }
 
-    // The countdown ticks here while the screen is open; the service keeps its own
-    // clock so the notification stays right when the screen is off.
+    // The countdown ticks here while the screen is open; the service keeps its own clock so the
+    // notification stays right when the screen is off.
     LaunchedEffect(rest.running) {
         while (rest.running) {
             delay(1000)
@@ -75,197 +94,236 @@ fun RunScreen(
 
     val block = run.current
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "Exercise ${(run.index + 1).coerceAtMost(run.blocks.size)} of ${run.blocks.size}" +
-                    " · ${run.doneSets} of ${run.totalSets} sets done",
-                color = Ink.muted,
-                fontSize = 13.sp
-            )
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = { showQuitConfirm = true }) { Text("End", color = Ink.muted) }
-        }
-        Spacer(Modifier.height(8.dp))
-        Bar(run.progress, Ink.accent)
-
-        Spacer(Modifier.height(24.dp))
-
-        if (block == null) {
-            Card {
-                Text("Session done", color = Ink.text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                val done = run.log(profile.weightKg)
-                Text(
-                    text = "${done.sets} sets · ${done.workSeconds / 60} work min · ${done.kcal.roundToInt()} kcal",
-                    color = Ink.muted,
-                    fontSize = 15.sp
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = if (done.blocks.any { it.skipped }) "Skipped exercises are logged as skipped." else "",
-                    color = Ink.muted,
-                    fontSize = 12.sp
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-            PrimaryButton("Finish and log it", onClick = onFinish)
-            return@Column
-        }
-
-        Text(block.block.exercise.name, color = Ink.text, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        if (block.block.role.isNotBlank()) {
-            Text(block.block.role, color = Ink.muted, fontSize = 13.sp)
-        }
-
-        Spacer(Modifier.height(12.dp))
-        MovementFrames(block.block.exercise, height = 140)
-
-        Spacer(Modifier.height(16.dp))
-        Card {
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = Space.xl, vertical = Space.m)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "Set ${run.setIndex} of ${block.block.sets}",
-                        color = Ink.text,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.SemiBold
+                        text = if (block == null) "SESSION COMPLETE"
+                        else "EXERCISE ${(run.index + 1).coerceAtMost(run.blocks.size)} OF ${run.blocks.size}",
+                        style = Type.section,
+                        color = Ink.muted
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        text = when {
-                            block.block.timed -> "${block.block.seconds} seconds"
-                            block.block.exercise.unilateral -> "${block.block.reps} reps per side"
-                            else -> "${block.block.reps} reps"
-                        },
-                        color = Ink.accent,
-                        fontSize = 17.sp
+                        text = if (block == null) "${run.totalSets} sets logged"
+                        else "${run.doneSets} of ${run.totalSets} sets done",
+                        style = Type.caption,
+                        color = Ink.dim
                     )
                 }
-                Text("${block.block.restSeconds}s rest", color = Ink.muted, fontSize = 12.sp)
+                Row(
+                    modifier = Modifier
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(Radius.chip))
+                        .border(1.dp, Ink.line, RoundedCornerShape(Radius.chip))
+                        .pressable { showQuitConfirm = true }
+                        .padding(horizontal = Space.m),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("End", style = Type.label, color = Ink.dim)
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = energyLine(block.block.exercise),
-                color = Ink.muted,
-                fontSize = 11.sp
-            )
+            Spacer(Modifier.height(Space.m))
+            Bar(run.progress, Ink.accent)
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        if (rest.running) {
-            Card {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Rest", color = Ink.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text(rest.label, color = Ink.text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Column(
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.xl)
+        ) {
+            if (block == null) {
+                Spacer(Modifier.height(Space.l))
+                val done = run.log(profile.weightKg)
+                Card {
+                    Text("Session done", style = Type.headline, color = Ink.text)
+                    Spacer(Modifier.height(Space.s))
+                    Text(
+                        if (hasWeight) {
+                            "${done.sets} sets · ${done.workSeconds / 60} work min · ${done.kcal.roundToInt()} kcal"
+                        } else {
+                            // No weight means no energy figure: the same rule the store states.
+                            "${done.sets} sets · ${done.workSeconds / 60} work min"
+                        },
+                        style = Type.body,
+                        color = Ink.dim
+                    )
+                    if (done.blocks.any { it.skipped }) {
+                        Spacer(Modifier.height(Space.xs))
+                        Text("Skipped exercises are logged as skipped.", style = Type.caption, color = Ink.muted)
                     }
-                    TextButton(onClick = {
-                        rest.skip()
-                        version += 1
-                    }) { Text("Skip", color = Ink.muted) }
                 }
-                rest.notice?.let { notice ->
-                    Spacer(Modifier.height(6.dp))
-                    Text(notice, color = Ink.warn, fontSize = 11.sp)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-
-        PrimaryButton(
-            text = if (rest.running) "Resting" else "Set done",
-            enabled = !rest.running,
-            onClick = {
-                run.completeSet()
-                val pause = run.restAfterSet()
-                if (pause > 0 && !run.finished) {
-                    rest.start(pause, "Next: ${run.current?.block?.exercise?.name ?: "finish"}")
-                }
-                version += 1
-            }
-        )
-        if (rest.running) {
-            Spacer(Modifier.height(10.dp))
-            SecondaryButton("Skip the rest") {
-                rest.skip()
-                version += 1
-            }
-        }
-
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.weight(1f)) {
-                SecondaryButton("Skip exercise") {
-                    run.skipExercise()
-                    rest.skip()
-                    version += 1
-                }
-            }
-            Box(Modifier.weight(1f)) {
-                SecondaryButton("Swap") { showSwap = !showSwap }
-            }
-        }
-
-        if (showSwap) {
-            Spacer(Modifier.height(12.dp))
-            SectionLabel("swap for")
-            Spacer(Modifier.height(8.dp))
-            val options = alternatives(block.block.exercise)
-            if (options.isEmpty()) {
-                Text(
-                    "Nothing else in the library trains the same muscles with your kit.",
-                    color = Ink.muted,
-                    fontSize = 13.sp
-                )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    options.forEach { option ->
-                        Card(onClick = {
-                            run.swap(option)
-                            showSwap = false
-                            version += 1
-                        }) {
-                            Text(option.name, color = Ink.text, fontSize = 15.sp)
-                            Text(
-                                option.primary.joinToString(", ") { it.label } + " · " + option.equipment.joinToString(", "),
-                                color = Ink.muted,
-                                fontSize = 11.sp
-                            )
+                Spacer(Modifier.height(Space.l))
+                Text(block.block.exercise.name, style = Type.title, color = Ink.text)
+                if (block.block.role.isNotBlank()) {
+                    Text(block.block.role, style = Type.caption, color = Ink.muted)
+                }
+
+                Spacer(Modifier.height(Space.m))
+                MovementFrames(block.block.exercise, height = 200)
+
+                Spacer(Modifier.height(Space.l))
+                SetCard(
+                    setIndex = run.setIndex,
+                    sets = block.block.sets,
+                    reps = when {
+                        block.block.timed -> block.block.seconds.toString()
+                        else -> block.block.reps.toString()
+                    },
+                    unit = when {
+                        block.block.timed -> "seconds"
+                        block.block.exercise.unilateral -> "reps per side"
+                        else -> "reps"
+                    },
+                    restSeconds = block.block.restSeconds,
+                    energy = energyLine(block.block.exercise)
+                )
+
+                if (rest.running) {
+                    Spacer(Modifier.height(Space.m))
+                    Card(emphasis = CardEmphasis.Quiet) {
+                        Text("REST", style = Type.section, color = Ink.accent)
+                        Text(rest.label, style = Type.number, color = Ink.text)
+                        rest.notice?.let { notice ->
+                            Spacer(Modifier.height(Space.xs))
+                            Text(notice, style = Type.caption, color = Ink.warn)
+                        }
+                    }
+                }
+
+                if (showSwap) {
+                    Spacer(Modifier.height(Space.l))
+                    SectionLabel("Swap for")
+                    Spacer(Modifier.height(Space.s))
+                    val options = alternatives(block.block.exercise)
+                    if (options.isEmpty()) {
+                        Text(
+                            "Nothing else in the library trains the same muscles with your kit.",
+                            style = Type.body,
+                            color = Ink.muted
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                            options.forEach { option ->
+                                Card(onClick = {
+                                    run.swap(option)
+                                    showSwap = false
+                                    version += 1
+                                }) {
+                                    Text(option.name, style = Type.bodyStrong, color = Ink.text)
+                                    Text(
+                                        option.primary.joinToString(", ") { it.label } +
+                                            " · " + option.equipment.joinToString(", "),
+                                        style = Type.micro,
+                                        color = Ink.muted
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (showQuitConfirm) {
+                    Spacer(Modifier.height(Space.l))
+                    Card {
+                        Text("End this session?", style = Type.bodyStrong, color = Ink.text)
+                        Spacer(Modifier.height(Space.xs))
+                        Text(
+                            "The sets you finished are logged; the rest is not.",
+                            style = Type.label,
+                            color = Ink.muted
+                        )
+                        Spacer(Modifier.height(Space.m))
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                            Box(Modifier.weight(1f)) {
+                                SecondaryButton("Keep going") { showQuitConfirm = false }
+                            }
+                            Box(Modifier.weight(1f)) {
+                                PrimaryButton("End and log", onClick = onFinish)
+                            }
                         }
                     }
                 }
             }
+            Spacer(Modifier.height(Space.l))
         }
 
-        if (showQuitConfirm) {
-            Spacer(Modifier.height(12.dp))
-            Card {
-                Text("End this session?", color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "The sets you finished are logged; the rest is not.",
-                    color = Ink.muted,
-                    fontSize = 13.sp
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        // Fixed, so the control is always where the thumb already is, and separated from the
+        // content above it so a scrolled card does not appear to continue into the buttons.
+        Hairline()
+        Column(Modifier.padding(horizontal = Space.xl, vertical = Space.m)) {
+            if (block == null) {
+                PrimaryButton("Finish and log it", onClick = onFinish)
+            } else {
+                if (rest.running) {
+                    PrimaryButton("Skip rest") {
+                        rest.skip()
+                        version += 1
+                    }
+                } else {
+                    PrimaryButton("Set done") {
+                        run.completeSet()
+                        val pause = run.restAfterSet()
+                        if (pause > 0 && !run.finished) {
+                            rest.start(pause, "Next: ${run.current?.block?.exercise?.name ?: "finish"}")
+                        }
+                        version += 1
+                    }
+                }
+                Spacer(Modifier.height(Space.s))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     Box(Modifier.weight(1f)) {
-                        SecondaryButton("Keep going") { showQuitConfirm = false }
+                        SecondaryButton("Skip exercise") {
+                            run.skipExercise()
+                            rest.skip()
+                            version += 1
+                        }
                     }
                     Box(Modifier.weight(1f)) {
-                        PrimaryButton("End and log", onClick = onFinish)
+                        SecondaryButton(if (showSwap) "Hide swaps" else "Swap") { showSwap = !showSwap }
                     }
                 }
             }
         }
+    }
+}
 
-        Spacer(Modifier.height(20.dp))
+/**
+ * The set card. The prescription is the biggest thing in it because it is the only number he
+ * has to read while moving; the set count is a label above it and the rest length is context.
+ */
+@Composable
+private fun SetCard(
+    setIndex: Int,
+    sets: Int,
+    reps: String,
+    unit: String,
+    restSeconds: Int,
+    energy: String
+) {
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("SET $setIndex OF $sets", style = Type.section, color = Ink.muted)
+                Spacer(Modifier.height(Space.xs))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(reps, style = Type.number, color = Ink.accent)
+                    Spacer(Modifier.width(Space.s))
+                    Text(
+                        unit,
+                        style = Type.body,
+                        color = Ink.dim,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+            }
+            Text("${restSeconds}s rest", style = Type.caption, color = Ink.muted)
+        }
+        Spacer(Modifier.height(Space.s))
+        Text(energy, style = Type.micro, color = Ink.muted)
     }
 }
 

@@ -43,7 +43,9 @@ class DayTest {
     fun `the evening is built backwards from bed`() {
         val day = DayPlanner.assemble(library, officeDay)
         assertEquals(LocalTime.of(20, 0), slot(day, "food.window")!!.start)
-        assertEquals(LocalTime.of(22, 0), slot(day, "sleep.winddown")!!.start)
+        // One to two hours before bed, which is what the library's entry says. It used to be
+        // an hour, and the two-hour light block in front of it is what held it there.
+        assertEquals(LocalTime.of(21, 5), slot(day, "sleep.winddown")!!.start)
         assertEquals(LocalTime.of(21, 0), slot(day, "light.evening-dim")!!.start)
         assertEquals(LocalTime.of(22, 30), slot(day, "sleep.environment")!!.start)
     }
@@ -180,9 +182,30 @@ class DayTest {
     }
 
     @Test
+    fun `the day sentence is a sentence in every branch`() {
+        // Three sentences on this card shipped assembled rather than written, so the shape is
+        // tested rather than eyeballed: a capital, a stop, and no bare "is light," which is an
+        // adjective with no noun pretending to be a predicate.
+        val branches = listOf(
+            officeDay.copy(heat = true),
+            officeDay.copy(shortNight = true),
+            officeDay.copy(training = TrainingWindow(LocalTime.of(18, 0), LocalTime.of(19, 0), hard = true)),
+            officeDay,
+            officeDay.copy(yesterdayHard = true)
+        )
+        branches.forEach { inputs ->
+            val s = DayPlanner.assemble(library, inputs).sentence
+            assertTrue(s.first().isUpperCase(), "not capitalised: $s")
+            assertTrue(s.endsWith("."), "no full stop: $s")
+            assertTrue(!s.contains("is light,"), "a list pretending to be a predicate: $s")
+        }
+    }
+
+    @Test
     fun `the fourteen-morning count is words, never a percentage`() {
         val words = DayPlanner.morningsInWords(11)
-        assertEquals("eleven of the last 14 mornings had the morning anchor", words)
+        // A sentence, not a fragment: the count word opens it and the sentence ends.
+        assertEquals("Eleven of the last 14 mornings had the morning anchor.", words)
         assertTrue(!words.contains("%"))
     }
     @Test

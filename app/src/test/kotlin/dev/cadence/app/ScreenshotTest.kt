@@ -51,7 +51,12 @@ import java.time.LocalDate
 class ScreenshotTest {
 
     private val width = 1080
+    /** A phone viewport, used only to report how far a screen runs past it. */
     private val height = 2340
+    /** Tall enough for the longest sheet in the app; a render that reaches it fails. */
+    private val cap = 4800
+    /** A little air under the last row so a crop does not look like a cut. */
+    private val margin = 48
 
     private val library: List<Exercise> = run {
         val file = File("../library/library.json")
@@ -63,6 +68,45 @@ class ScreenshotTest {
 
     private val today = LocalDate.of(2026, 12, 23)
 
+
+    /**
+     * The background, taken as the most common colour in the frame rather than from a corner:
+     * a screen that paints content in the corner would otherwise make every row read as content
+     * and the scan would report the cap as the content's height.
+     */
+    private fun backgroundColour(bitmap: Bitmap): Int {
+        val counts = HashMap<Int, Int>()
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                val c = bitmap.getPixel(x, y)
+                counts[c] = (counts[c] ?: 0) + 1
+                x += 8
+            }
+            y += 8
+        }
+        return counts.maxByOrNull { it.value }?.key ?: bitmap.getPixel(2, 2)
+    }
+
+    /** The last row that is not background, which is where the content actually ends. */
+    private fun lastPaintedRow(bitmap: Bitmap): Int {
+        val background = backgroundColour(bitmap)
+        var row = bitmap.height - 1
+        while (row > 0) {
+            var x = 0
+            var painted = false
+            while (x < bitmap.width && !painted) {
+                if (bitmap.getPixel(x, row) != background) painted = true
+                x += 3
+            }
+            if (painted) return row
+            row--
+        }
+        return 0
+    }
+
+
     @Test
     fun artDecodesFromTheBundledLibrary() {
         val app = RuntimeEnvironment.getApplication()
@@ -72,7 +116,32 @@ class ScreenshotTest {
         org.junit.Assert.assertTrue(bitmap!!.width > 0 && bitmap.height > 0)
     }
 
-    private fun render(name: String, height: Int = 2340, content: @Composable () -> Unit) {
+    /**
+     * Draw at a generous cap, find the last row that is not background, and crop to it.
+     *
+     * The frame used to be a fixed 2340 px, which is 891 dp: a Column with verticalScroll inside
+     * it lays out at exactly the frame height, so anything past it was never drawn. The assertions
+     * after the draw could not see that, because a truncated screen is a valid PNG of the right
+     * size with plenty of colours. Three screens had their frame raised by hand, which proved
+     * nothing except that the default was too short.
+     *
+     * So: lay out tall, scan the pixels for the real bottom, fail if the content still reaches the
+     * cap (that means the sheet is taller than the cap, not that it ended), and crop to the content
+     * plus a small margin. The overflow against a phone viewport is printed for every screen, so
+     * "which of these is taller than a phone" is a number rather than a guess.
+     */
+    /**
+     * A viewport render: what a person sees on first open, at a phone's height, for the screens
+     * content mode cannot measure.
+     *
+     * It declares rather than gates, and the declaration is in the output. There is no fit check
+     * here, and the reason is measured rather than assumed: a second composition with an unbounded
+     * height is refused outright by Compose ("Vertically scrollable component was measured with an
+     * infinity maximum height constraints"), and a bounded one returns the frame for a root that
+     * fills it, which is the number this harness exists to stop reporting. So for these screens
+     * the honest output is the frame and the statement that the bottom was not measured.
+     */
+    private fun renderViewport(name: String, content: @Composable () -> Unit) {
         val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
         val activity = controller.get()
         val view = ComposeView(activity).apply {
@@ -92,19 +161,96 @@ class ScreenshotTest {
             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
         )
         view.layout(0, 0, width, height)
-        // Image decoding runs off the main thread; pump a little so the frames land
-        // before the bitmap is drawn.
         repeat(12) {
             looper.idleFor(java.time.Duration.ofMillis(100))
             view.invalidate()
         }
-
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
+        println("$name [viewport, declared]: frame ${height}px, bottom not measured, no fit claim")
+
         val out = File("/tmp/shots").apply { mkdirs() }
         val file = File(out, "$name.png")
         FileOutputStream(file).use { stream ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+        bitmap.recycle()
+        controller.pause().stop().destroy()
+
+        assertTrue("$name.png was not written", file.exists())
+        assertTrue("$name.png is only ${file.length()} bytes, which is a blank frame", file.length() > 2_000)
+        val decoded = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+        assertTrue("$name.png does not decode", decoded != null)
+        assertEquals("$name.png is not $width px wide", width, decoded.width)
+        assertEquals("$name.png is not $height px tall", height, decoded.height)
+    }
+
+    private fun render(name: String, content: @Composable () -> Unit) {
+        val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
+        val activity = controller.get()
+        val view = ComposeView(activity).apply {
+            setContent {
+                CadenceTheme {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        content()
+                    }
+                }
+            }
+        }
+        activity.setContentView(view)
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idle()
+        var capNow = cap
+        var tall: Bitmap
+        var lastContentRow: Int
+        var attempts = 0
+        while (true) {
+            view.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(capNow, View.MeasureSpec.EXACTLY)
+            )
+            view.layout(0, 0, width, capNow)
+            // Image decoding runs off the main thread; pump a little so the frames land
+            // before the bitmap is drawn.
+            repeat(12) {
+                looper.idleFor(java.time.Duration.ofMillis(100))
+                view.invalidate()
+            }
+            tall = Bitmap.createBitmap(width, capNow, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(tall))
+            lastContentRow = lastPaintedRow(tall)
+            val reachesCap = lastContentRow >= capNow - 1
+            // A lazy list composes only what fits, and a root that fills the frame paints to its
+            // edge, so both report a bottom that is the frame's rather than the content's. The
+            // signature is a bottom sitting on the frame's own margin line at every cap.
+            val tracksTheFrame = lastContentRow >= capNow - margin - 2
+            if (!reachesCap && !tracksTheFrame) break
+            tall.recycle()
+            attempts++
+            if (attempts >= 3) {
+                throw AssertionError(
+                    "$name cannot be measured by rendering it: at caps ${cap}, ${cap * 2} and " +
+                        "${cap * 4} px its bottom tracked the frame every time, which means either " +
+                        "a lazy list that never composes its tail or a root that fills the frame. " +
+                        "A number here would be the cap, not the screen. Use a viewport render, " +
+                        "which this harness does not have yet, and do not raise the cap."
+                )
+            }
+            capNow *= 2
+        }
+        val contentHeight = lastContentRow + 1
+        val cropped = Bitmap.createBitmap(width, minOf(capNow, contentHeight + margin), Bitmap.Config.ARGB_8888)
+        Canvas(cropped).drawBitmap(tall, 0f, 0f, null)
+        tall.recycle()
+        println(
+            "$name: content ${contentHeight}px, cropped to ${cropped.height}px, " +
+                "phone viewport ${height}px, overflow ${contentHeight - height}px, cap ${capNow}px"
+        )
+
+        val out = File("/tmp/shots").apply { mkdirs() }
+        val file = File(out, "$name.png")
+        FileOutputStream(file).use { stream ->
+            cropped.compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
         controller.pause().stop().destroy()
 
@@ -116,7 +262,7 @@ class ScreenshotTest {
         val decoded = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
         assertTrue("$name.png does not decode", decoded != null)
         assertEquals("$name.png is not $width px wide", width, decoded.width)
-        assertEquals("$name.png is not $height px tall", height, decoded.height)
+        assertEquals("$name.png is not ${cropped.height} px tall", cropped.height, decoded.height)
         val colours = buildSet {
             var y = 0
             while (y < decoded.height) {
@@ -188,8 +334,8 @@ class ScreenshotTest {
         }
         val run = SessionRun(session)
         run.completeSet()
-        render("03-run") {
-            RunScreen(run = run, profile = profile, alternatives = { emptyList() }, onFinish = {}, onQuit = {})
+        renderViewport("03-run") {
+            RunScreen(run = run, profile = profile, alternatives = { emptyList() }, hasWeight = true, onFinish = {}, onQuit = {})
         }
     }
 
@@ -216,10 +362,48 @@ class ScreenshotTest {
         }
     }
 
+    /**
+     * The rows draw each exercise's start drawing, decoded off the main thread. A render draws
+     * one frame and stops, so a decode that has not finished by then is an empty grey box: the
+     * picture is on the screen only if the cache was warm before the frame. ExerciseDetailScreen
+     * warms its images that way; the library's first page is warmed the same way, with the same
+     * query the screen makes for itself.
+     *
+     * The count is asserted, not assumed. A screenshot harness that renders asynchronously
+     * loaded images silently approves whatever it did not wait for, so this test says how many
+     * drawings it warmed and fails if the cache did not take them.
+     */
+    /**
+     * The library, as a picture.
+     *
+     * The harness below draws once and does not wait for coroutines, so an image-bearing screen
+     * captured through it shows the frame from before the decode lands. That is the mechanical
+     * reason a render can be all grey boxes while the same screen on a device shows pictures, and
+     * it is why the claim about pictures lives in LibraryRenderTest, which waits for idle and asks
+     * the screen.
+     *
+     * This warms one row's drawings, not the page: a decode probe, not a screen. Warming the
+     * first page into the shared frame cache filled it to its 32 MB cap exactly ("32768 of
+     * 32768 KB after warming"), which evicts the frames the rows are about to draw, so the
+     * number that was supposed to prove the drawings work was the reason some of them did not
+     * appear. One claim per test: whether the screen shows its pictures is LibraryRenderTest's
+     * question, and it asks the screen instead of the cache.
+     */
     @Test
     fun libraryList() {
-        render("06-library") {
-            LibraryScreen(index = LibraryIndex(library), profile = profile, onOpen = {})
+        val index = LibraryIndex(library)
+        val probe = index
+            .search(query = "", category = null, equipment = profile.equipment)
+            .first()
+        val paths = probe.images
+        val warm = kotlinx.coroutines.runBlocking {
+            paths.count { path -> Art.load(RuntimeEnvironment.getApplication(), path) != null }
+        }
+        println("library render: decode probe $warm of ${paths.size} drawings for ${probe.slug}; " +
+            "frame cache ${Art.sizeKb()} of ${Art.CAP_KB} KB")
+        org.junit.Assert.assertEquals("the decode probe warmed $warm of ${paths.size} drawings", paths.size, warm)
+        renderViewport("06-library") {
+            LibraryScreen(index = index, profile = profile, onOpen = {})
         }
     }
 
@@ -256,6 +440,7 @@ class ScreenshotTest {
                 ),
                 program = program,
                 mornings = 11,
+                hasWeight = true,
                 onBack = {}
             )
         }
@@ -347,7 +532,7 @@ class ScreenshotTest {
                 now = java.time.LocalTime.of(23, 30)
             )
         )
-        render("14-done", height = 2600) {
+        render("14-done") {
             DayScreen(
                 day = day,
                 date = today,
@@ -424,7 +609,7 @@ class ScreenshotTest {
                 )
             )
         )
-        render("16-conflict", height = 2600) {
+        render("16-conflict") {
             DayScreen(
                 day = day,
                 date = today,
@@ -489,7 +674,7 @@ class ScreenshotTest {
         val protocol = protocols.byId("light.morning") ?: protocols.protocols.first()
         // Taller frame: the sheet is longer than a screen, and a card below the fold is
         // not evidence of anything.
-        render("12-protocol", height = 4400) { ProtocolSheet(protocol, protocols.version, onClose = {}) }
+        render("12-protocol") { ProtocolSheet(protocol, protocols.version, onClose = {}) }
     }
 
     @Test
@@ -534,6 +719,47 @@ class ScreenshotTest {
                 profile = profile,
                 onChanged = {},
                 onBack = {}
+            )
+        }
+    }
+
+    /**
+     * The two places an energy figure is printed, with no weight set. Store states the rule:
+     * "False until he sets it, so the app never shows energy from a number he never gave."
+     * These renders are that rule as pixels: sets and work minutes only, no kcal anywhere.
+     */
+    @Test
+    fun noWeightMeansNoEnergyFigure() {
+        val program = Programs.firstPullUp
+        val run = SessionRun(ProgramResolver.resolve(program, 1, 0, library, profile, today).session)
+        while (!run.finished) run.completeSet()
+        val logged = listOf(
+            run.log(profile.weightKg),
+            run.log(profile.weightKg, today.minusDays(2)),
+            run.log(profile.weightKg, today.minusDays(4))
+        )
+        render("18-progress-no-weight") {
+            ProgressScreen(
+                sessions = logged,
+                today = today,
+                active = null,
+                program = null,
+                mornings = 0,
+                hasWeight = false,
+                onBack = {}
+            )
+        }
+
+        val done = SessionRun(ProgramResolver.resolve(program, 1, 0, library, profile, today).session)
+        while (!done.finished) done.completeSet()
+        renderViewport("19-run-summary-no-weight") {
+            RunScreen(
+                run = done,
+                profile = profile,
+                alternatives = { emptyList() },
+                hasWeight = false,
+                onFinish = {},
+                onQuit = {}
             )
         }
     }

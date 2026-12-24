@@ -101,7 +101,12 @@ dependencies {
     testImplementation("androidx.test:core:1.6.1")
     testImplementation("androidx.test.ext:junit:1.2.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
-    testImplementation("androidx.compose.ui:ui-test-manifest")
+    // debugImplementation, not testImplementation. Robolectric reads the app's merged
+    // debug manifest, and ui-test-manifest is what declares the host ComponentActivity
+    // there. On the test classpath it is a jar nobody merges, so createComposeRule() fails
+    // with "Unable to resolve activity for ComponentActivity" and every interaction test
+    // written in this repo hits that wall and concludes the app cannot be tested.
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
 
 // The guard. It runs when the task graph is ready, before any task executes, so a release

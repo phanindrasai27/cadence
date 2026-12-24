@@ -10,7 +10,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -100,20 +109,33 @@ fun LibraryScreen(
             text = if (onlyMyKit) "${results.size} of ${index.all.size} exercises, with your kit"
             else "${results.size} of ${index.all.size} exercises",
             color = Ink.muted,
-            fontSize = 12.sp
+            style = Type.caption
         )
         Spacer(Modifier.height(6.dp))
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { it.slug }) { exercise ->
                 Card(onClick = { onOpen(exercise.slug) }) {
-                    Text(exercise.name, color = Ink.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Text(
-                        text = exercise.primary.joinToString(", ") { it.label } +
-                            " · " + exercise.equipment.joinToString(", "),
-                        color = Ink.muted,
-                        fontSize = 11.sp
-                    )
+                    // One node per row, and it starts with the name: a screen reader should
+                    // say the exercise before anything about it, and a test that reads the
+                    // merged text to identify the row needs the name first for the same
+                    // reason. The thumbnail carries no description, so it contributes nothing.
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.semantics(mergeDescendants = true) {}
+                    ) {
+                        ExerciseThumb(exercise.images)
+                        Spacer(Modifier.width(Space.m))
+                        Column(Modifier.weight(1f)) {
+                            Text(exercise.name, color = Ink.text, style = Type.bodyStrong)
+                            Text(
+                                text = exercise.primary.joinToString(", ") { it.label } +
+                                    " · " + exercise.equipment.joinToString(", "),
+                                color = Ink.muted,
+                                style = Type.micro
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -130,12 +152,12 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String =
             .padding(horizontal = 14.dp, vertical = 12.dp)
     ) {
         if (value.isEmpty()) {
-            Text(placeholder, color = Ink.muted, fontSize = 14.sp)
+            Text(placeholder, color = Ink.muted, style = Type.body)
         }
         BasicTextField(
             value = value,
             onValueChange = onChange,
-            textStyle = TextStyle(color = Ink.text, fontSize = 14.sp),
+            textStyle = Type.body.copy(color = Ink.text),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -158,12 +180,12 @@ fun ExerciseDetailScreen(exercise: Exercise?, onBack: () -> Unit) {
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp)
     ) {
-        ScreenHeader(exercise.name, action = "Back", onAction = onBack)
+        ScreenHeader(exercise.name, onBack = onBack)
         Text(
             exercise.category.label + " · " + exercise.difficulty.name.lowercase() +
                 if (exercise.timed) " · timed" else " · reps",
             color = Ink.muted,
-            fontSize = 12.sp
+            style = Type.caption
         )
         Spacer(Modifier.height(12.dp))
         MovementFrames(exercise, height = 170)
@@ -182,13 +204,13 @@ fun ExerciseDetailScreen(exercise: Exercise?, onBack: () -> Unit) {
             SectionLabel("How it is done")
             Spacer(Modifier.height(6.dp))
             exercise.instructions.forEach { line ->
-                Text("• $line", color = Ink.text, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
+                Text("• $line", color = Ink.text, style = Type.label, modifier = Modifier.padding(bottom = 4.dp))
             }
             Spacer(Modifier.height(6.dp))
             Text(
                 "These come from the exercise dataset and are written for someone in a gym, not as coaching.",
                 color = Ink.muted,
-                fontSize = 11.sp
+                style = Type.micro
             )
         }
 
@@ -200,7 +222,7 @@ fun ExerciseDetailScreen(exercise: Exercise?, onBack: () -> Unit) {
                 dev.cadence.core.MetSource.Default -> "no measured MET: kcal shown as an estimate"
             },
             color = Ink.muted,
-            fontSize = 10.sp
+            style = Type.micro
         )
         Spacer(Modifier.height(24.dp))
     }
@@ -226,15 +248,61 @@ fun ExercisePicker(
         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(results, key = { it.slug }) { exercise ->
                 Card(onClick = { onPick(exercise) }) {
-                    Text(exercise.name, color = Ink.text, fontSize = 15.sp)
+                    Text(exercise.name, color = Ink.text, style = Type.body)
                     Text(
                         exercise.primary.joinToString(", ") { it.label } +
                             " · " + exercise.equipment.joinToString(", "),
                         color = Ink.muted,
-                        fontSize = 11.sp
+                        style = Type.micro
                     )
                 }
             }
         }
     }
 }
+
+/**
+ * The library is the one screen with pictures in it and it shipped them blank, which made
+ * 337 exercises read as a list of words. This is the START drawing at 56dp, decoded off the
+ * main thread, inside a fixed box so a row is the same height before and after its image
+ * lands and the list cannot jump under a thumb.
+ */
+@Composable
+private fun ExerciseThumb(images: List<String>, size: Int = 56) {
+    val context = LocalContext.current
+    val path = images.firstOrNull()
+    // Seeded from the cache, the way MovementFrames already does it: a drawing that has been
+    // decoded once draws on the first frame instead of after a decode, so a library scrolled
+    // back over does not flash grey. A cold one still arrives asynchronously.
+    val px = (size * context.resources.displayMetrics.density).toInt()
+    val bitmap by produceState(initialValue = path?.let { Art.cachedThumb(it, px) }, path, px) {
+        if (value == null) value = path?.let { runCatching { Art.loadThumb(context, it, px) }.getOrNull() }
+    }
+    // While there is no drawing, the box carries a tag. Any render can then assert that no
+    // placeholder is present, which catches a cold image cache on every screen that shows
+    // pictures, rather than relying on each screen's test to remember to warm one.
+    val placeholder = if (bitmap == null) Modifier.testTag(THUMB_PLACEHOLDER_TAG) else Modifier
+    Box(
+        Modifier
+            .size(size.dp)
+            .clip(RoundedCornerShape(Radius.chip))
+            .background(Ink.surfaceHigh.copy(alpha = 0.5f))
+            .then(placeholder),
+        contentAlignment = Alignment.Center
+    ) {
+        bitmap?.let {
+            Image(
+                bitmap = it.asImageBitmap(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(4.dp)
+            )
+        }
+    }
+}
+
+/**
+ * The tag a thumbnail box carries while it has no drawing. A render that finds this tag
+ * anywhere on screen is a render of holes, whatever else it shows.
+ */
+const val THUMB_PLACEHOLDER_TAG = "exercise-thumb-placeholder"

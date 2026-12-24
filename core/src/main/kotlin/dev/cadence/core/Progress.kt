@@ -97,7 +97,13 @@ object Progress {
 
     fun totalSessions(sessions: List<LoggedSession>): Int = sessions.size
 
-    fun totalMinutes(sessions: List<LoggedSession>): Int = sessions.sumOf { it.workSeconds } / 60
+    /**
+     * Minutes trained, as the session rows print them: each row floors its own session, and the
+     * total is the sum of those rows. The true total is larger, because the floors throw away up
+     * to a minute per session, but a reader checks the total against the rows on the same screen
+     * and a total that exceeds its parts reads as a bug even when it is the more accurate number.
+     */
+    fun totalMinutes(sessions: List<LoggedSession>): Int = sessions.sumOf { it.workSeconds / 60 }
 
     fun totalKcal(sessions: List<LoggedSession>): Int = sessions.sumOf { it.kcal }.roundToInt()
 
