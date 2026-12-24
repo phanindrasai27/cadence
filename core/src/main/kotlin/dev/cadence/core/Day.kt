@@ -133,10 +133,14 @@ data class Day(
      *
      * Nothing here checks the bedtime, and the reason is a property of placement rather
      * than a missing rule: every slot is placed inside the day, so no slot ends after
-     * [bedMinute], and a slot that ends exactly at it is never a prompted one (measured
-     * over 600 random days across five schedules: 243 slots end at bedtime, none of them
-     * prompted). A guard here could not fire. `no slot is placed outside the day` in
-     * DayPropertyTest is what holds the property this comment relies on.
+     * [bedMinute], and a slot ending exactly at it is a boundary rather than an activity,
+     * so it is never prompted. A guard here could not fire.
+     *
+     * `no slot is placed outside the day` in DayPropertyTest holds the property this
+     * comment relies on: it fails if placement ever lets a slot end after the bedtime.
+     * This comment used to quote a measurement of how many slots end at the boundary; it
+     * is gone because nothing recomputed it, and an argument nothing checks is worth less
+     * than the test that does.
      */
     val current: DaySlot?
         get() {
