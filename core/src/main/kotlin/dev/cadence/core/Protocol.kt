@@ -137,7 +137,8 @@ object Protocols {
     // the contract: a key that is not here is a load error, not something to ignore.
     private val ROOT_KEYS = setOf(
         "schema_version", "library_version", "generated", "title", "subject", "counts", "read_me",
-        "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded", "app_rules"
+        "evidence_scale", "anchors", "notes", "protocols", "day", "adaptation_rules", "excluded",
+        "app_rules", "dose_summary"
     )
     private val PROTOCOL_KEYS = setOf(
         "id", "name", "category", "optionality", "one_liner", "what_it_is", "his_claim", "mechanism",
@@ -147,12 +148,21 @@ object Protocols {
     private val APP_KEYS = setOf("title", "line", "why", "done")
     private val PRACTICE_KEYS = setOf(
         "anchor", "window_min", "duration_min", "duration_by_condition", "frequency", "details",
-        "scheduled", "sunset_clamped", "window_note"
+        "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis"
+    )
+    // 2.4.0 grades the dose instead of asserting it. The grade is closed like everything
+    // else, so a basis the schema does not name is a load error rather than a field to skip.
+    private val DOSE_BASIS_KEYS = setOf("duration_min", "window_min")
+    private val DOSE_KEYS = setOf(
+        "basis", "note", "effect_size_note", "source_key", "verified", "verified_note"
     )
     private val EVIDENCE_KEYS = setOf("tier", "summary", "papers", "disclosures", "claim_tiers")
-    private val PAPER_KEYS = setOf("id", "citation", "note", "url", "doi", "requires_disclosure")
-    private val DISCLOSURE_KEYS = setOf("paper_id", "covers", "text")
-    private val SOURCE_KEYS = setOf("kind", "title", "date", "url", "timestamps")
+    // 2.3.0 filed a paper by `id` and a disclosure by `paper_id`; 2.4.0 files both by `key`.
+    // Both names are legal because the phone may hold either file, and neither is optional
+    // to the parser: a disclosure that names no paper is still a load error.
+    private val PAPER_KEYS = setOf("id", "key", "citation", "note", "url", "doi", "requires_disclosure")
+    private val DISCLOSURE_KEYS = setOf("paper_id", "key", "covers", "text")
+    private val SOURCE_KEYS = setOf("kind", "key", "title", "date", "url", "timestamps")
     private val IF_MISSED_KEYS = setOf("action", "message", "source_note")
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -168,7 +178,17 @@ object Protocols {
                 val id = string(obj, "id") ?: "?"
                 checkKeys(obj, PROTOCOL_KEYS, id, errors)
                 (obj["app"] as? JsonObject)?.let { checkKeys(it, APP_KEYS, "$id.app", errors) }
-                (obj["practice"] as? JsonObject)?.let { checkKeys(it, PRACTICE_KEYS, "$id.practice", errors) }
+                (obj["practice"] as? JsonObject)?.let { practice ->
+                    checkKeys(practice, PRACTICE_KEYS, "$id.practice", errors)
+                    (practice["dose_basis"] as? JsonObject)?.let { basis ->
+                        checkKeys(basis, DOSE_BASIS_KEYS, "$id.practice.dose_basis", errors)
+                        basis.forEach { (name, value) ->
+                            (value as? JsonObject)?.let {
+                                checkKeys(it, DOSE_KEYS, "$id.practice.dose_basis.$name", errors)
+                            }
+                        }
+                    }
+                }
                 (obj["if_missed"] as? JsonObject)?.let { checkKeys(it, IF_MISSED_KEYS, "$id.if_missed", errors) }
                 (obj["evidence"] as? JsonObject)?.let { evidence ->
                     checkKeys(evidence, EVIDENCE_KEYS, "$id.evidence", errors)
@@ -256,7 +276,7 @@ object Protocols {
     private fun papers(evidence: JsonObject): List<Paper> =
         (evidence["papers"] as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
-            val id = string(obj, "id") ?: return@mapNotNull null
+            val id = string(obj, "key") ?: string(obj, "id") ?: return@mapNotNull null
             Paper(
                 id = id,
                 citation = string(obj, "citation") ?: "",
@@ -271,7 +291,7 @@ object Protocols {
     private fun disclosures(evidence: JsonObject): List<Disclosure> =
         (evidence["disclosures"] as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
-            val paperId = string(obj, "paper_id") ?: return@mapNotNull null
+            val paperId = string(obj, "key") ?: string(obj, "paper_id") ?: return@mapNotNull null
             Disclosure(
                 paperId = paperId,
                 covers = (obj["covers"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList(),
