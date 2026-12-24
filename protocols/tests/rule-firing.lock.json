@@ -158,6 +158,12 @@
       ]
     },
     {
+      "fragment": "; the schema is hand-maintained, so changing it means changing SCHEMA_SHA in the same commit",
+      "proven_by": [
+        "mutation: M48 schema bound loosened under the same $id"
+      ]
+    },
+    {
       "fragment": "appears twice",
       "proven_by": [
         "mutation: M27 same protocol twice in a phase"

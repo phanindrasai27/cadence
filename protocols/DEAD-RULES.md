@@ -186,8 +186,22 @@ cannot fire, which is why the deletion is agreed and only its timing is open.
 
 ## 3. Reachable rules with no case naming them
 
-`coverage.py` reports **102 rules, 53 credited as fired by a case that names
-them, 49 unproven**. Treat 49 as an upper bound on the gap, not a measurement:
+`coverage.py` reports **138 rules, 66 credited as fired by a case that names
+them, 72 unproven** (`python3 protocols/tests/coverage.py` on `b20f742`,
+2026-12-24, the same result twice).
+
+**72 of 138 rules have no case that names them.** That is the largest honest gap
+in this suite, and it is stated here, in the file someone reaches when asking what
+the validator still holds, rather than only inside a script's docstring: a reader
+who assumes the suite covers the validator should meet the number before the
+assumption.
+
+The figures this section carried before - 102 rules, 53 credited, 49 unproven -
+were from the merged validator of 2026-12-23 and stopped being true when the
+window block and the schema digest check landed. A number in a document is a claim
+with a date, and this one now carries its date and the command that produced it.
+
+Treat 72 as an upper bound on the gap, not a measurement:
 the counter matches a rule's message text against each case's output and
 undercounts. Two examples: `requires a disclosure covering …` (line 154) is
 fired by case L11 and `if_missed properties and the validator disagree` (line
