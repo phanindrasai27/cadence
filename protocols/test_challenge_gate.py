@@ -82,7 +82,7 @@ class Gate(unittest.TestCase):
         for path in (
             "protocols/protocols.json",
             "protocols/validate.py",
-            "protocols/mutations.py",
+            "protocols/tests/mutations.py",
             "protocols/mutations.lock.json",
             "protocols/challenge_gate.py",
             "protocols/test_challenge_gate.py",

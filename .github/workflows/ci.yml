@@ -71,7 +71,11 @@ jobs:
     name: Protocol data
     runs-on: ubuntu-latest
     steps:
+      # Full history: levels.py and inventory.py compare against main's validator at
+      # d51637d and check its sha256, so they need that blob, not a copy of it.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Validate the protocol library
         run: |
           set -euo pipefail
@@ -88,7 +92,7 @@ jobs:
           cp protocols/protocols.json protocols/validate.py protocols/schema_check.py \
              protocols/protocols.schema.json protocols/papers.lock.json \
              protocols/protocols.id-lock.json protocols/build.py \
-             protocols/mutations.py protocols/AT-A-GLANCE.md "$work"/
+             protocols/AT-A-GLANCE.md "$work"/
           ( cd "$work" && python3 build.py --check )
       # The only thing in the tree that proves the validator rejects what it claims to
       # reject. A validator nobody has tried to break is a gate that proves nothing.
@@ -97,6 +101,27 @@ jobs:
       # temporary directory of its own, so the real files are never touched either way.
       - name: Prove the validator rejects what it claims to
         run: python3 protocols/tests/mutations.py
+
+      # The three instruments whose numbers go into pull request bodies. They run here so
+      # that a number quoted in review is one CI printed, not one a laptop printed once.
+      - name: The closed levels are still refused by name
+        run: |
+          set -euo pipefail
+          git show d51637d:protocols/validate.py > /tmp/validate.main.py
+          python3 protocols/tests/levels.py /tmp/validate.main.py
+
+      - name: The rule inventory still accounts for every rule main had
+        run: |
+          set -euo pipefail
+          git show d51637d:protocols/validate.py > /tmp/validate.main.py
+          python3 protocols/tests/inventory.py /tmp/validate.main.py
+
+      # coverage.py exits 1 while any rule is unproven, and 74 of 138 are today. The step
+      # prints the number on every run and does not block the job until that backlog is
+      # worked down; it is here so the number cannot drift without CI saying so.
+      - name: Report the coverage number
+        continue-on-error: true
+        run: python3 protocols/tests/coverage.py
       # The id lock fails closed: a validator that passes without it would let a renamed
       # or deleted protocol through unnoticed, so the gate proves the lock is required.
       - name: A missing id lock must fail
