@@ -276,7 +276,10 @@ object DayPlanner {
             add("train.timing", start, start + (trainingEnd - trainingStart))
         }
         if (!inputs.heat) {
-            val cold = coldWindow(wake, bed, trainingStart, trainingEnd)
+            // The window comes from the entry rather than from a literal here: the rule below is
+            // allowed to refuse a placement, never to place outside the number the data states.
+            val coldWindowEnd = library.byId("cold.exposure")?.practice?.windowMin?.last
+            val cold = coldWindow(wake, bed, trainingStart, trainingEnd, coldWindowEnd)
             if (cold != null) add("cold.exposure", cold, cold + 3, SlotRole.Optional)
         }
 
@@ -554,14 +557,38 @@ object DayPlanner {
      * Cold exposure never follows resistance work within four hours: it goes
      * before training, or six to eight hours after it.
      */
-    private fun coldWindow(wake: Int, bed: Int, trainingStart: Int?, trainingEnd: Int?): Int? {
+    /**
+     * Where the cold exposure goes, or null when the day has no place for it.
+     *
+     * Two numbers govern this and on some days they cannot both hold. The window is the entry's
+     * own construction - thirty minutes to five hours after waking, which its window_note says is
+     * the app's number rather than a tested dose - and the wait is the practice the entry's prose
+     * states: six to eight hours after training. Six hours after a morning session lands past the
+     * window's end, and the only placement inside the window is immediately after training, which
+     * is what the wait exists to avoid.
+     *
+     * Where they cannot both be met the day reports the practice as unplaced rather than placing it
+     * at a time that breaks one of them. Before this it placed the session plus six hours wherever
+     * that fell, which put the cold exposure at 13:45 against a window that closes at noon: a wrong
+     * instruction, delivered quietly. [windowEnd] is read from the entry so the rule can refuse a
+     * placement but never invent a bound.
+     */
+    private fun coldWindow(
+        wake: Int,
+        bed: Int,
+        trainingStart: Int?,
+        trainingEnd: Int?,
+        windowEnd: Int?
+    ): Int? {
         val earliest = wake + 30
         if (trainingStart == null || trainingEnd == null) return earliest
+        val latest = windowEnd?.let { wake + it }
         val beforeTraining = trainingStart - 30
         val afterTraining = trainingEnd + 360
+        val insideTheWindow = latest == null || afterTraining + 3 <= latest
         return when {
             beforeTraining >= earliest -> earliest
-            afterTraining < bed - 120 -> afterTraining
+            insideTheWindow && afterTraining < bed - 120 -> afterTraining
             else -> null
         }
     }

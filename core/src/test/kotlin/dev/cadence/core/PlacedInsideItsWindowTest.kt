@@ -81,7 +81,9 @@ class PlacedInsideItsWindowTest {
         // after waking against a window of thirty minutes to five hours. The placement rule reads
         // the session and the entry reads the wake, so one of them is wrong. Remove this line when
         // the rule and the entry agree.
-        "cold.exposure"
+        // cold.exposure is gone: the placement now refuses a day where the wait and the window
+        // cannot both be met, so the case that used to be pinned here is a case the day reports as
+        // unplaced. Remove a line only when its own removal condition is met, and say so here.
     )
 
     /** Meal times the planner reads: none, a normal lunch, and a late one. */
