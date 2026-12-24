@@ -17,7 +17,7 @@ Library version 2026.12.24.2, generated from `protocols.json` on 2026-12-23. Do 
 | 9 | Last caffeine before the cutoff (`caffeine.cutoff`) | Well established (parts: thin) | sleep -10h to -8h | Nothing caffeinated in the ten hours before bed. |
 | 10 | Alcohol away from bedtime (`sleep.alcohol`) | Well established | sleep -5h to -3h | If you drink, finish a few hours before bed, and know what it costs. |
 | 11 | Stop eating a few hours before bed (`food.window`) | Plausible (parts: thin) | sleep -3h to -2h | Last food two to three hours before sleep, first food when you are actually hungry. |
-| 12 | Walk after eating (`food.post-meal-walk`) | Plausible | meal +15m to +45m | Five to thirty minutes of walking soon after a meal, lunch and dinner first. |
+| 12 | Walk after eating (`food.post-meal-walk`) | Plausible | meal +15m to +45m | Walk for five to thirty minutes, starting 15 to 45 minutes after the meal, lunch and dinner first. |
 | 13 | Move in the morning (`move.morning`) | Plausible (parts: thin) | wake +0m to +1h30 | Get the body warm in the first hour: a walk, skipping, a few minutes of cold water. |
 | 14 | Deliberate cold exposure (`cold.exposure`) | Plausible | wake +30m to +5h | About eleven minutes of uncomfortable cold, spread across the week. |
 | 15 | Train at a time you can keep (`train.timing`) | Thin | wake +0m to +11h | Pick a training window and hold it; keep hard sessions a few hours away from bed. |

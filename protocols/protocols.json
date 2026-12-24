@@ -1266,7 +1266,7 @@
       "name": "Walk after eating",
       "category": "food",
       "optionality": "core",
-      "one_liner": "Five to thirty minutes of walking soon after a meal, lunch and dinner first.",
+      "one_liner": "Walk for five to thirty minutes, starting 15 to 45 minutes after the meal, lunch and dinner first.",
       "what_it_is": "A short walk starting within fifteen minutes of finishing a meal, ideally the two largest meals of the day.",
       "his_claim": "Walking after a meal blunts the glucose spike more than walking before it, and doubles as light exposure and optic flow when it is outdoors.",
       "mechanism": "Contraction of working muscle takes up glucose without insulin, flattening the post-meal rise.",
