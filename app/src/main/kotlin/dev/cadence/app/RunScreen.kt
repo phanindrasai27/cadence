@@ -61,11 +61,11 @@ fun RunScreen(
     profile: Profile,
     alternatives: (Exercise) -> List<Exercise>,
     /**
-     * False until he sets a weight. Still defaulted, unlike ProgressScreen: the review lane's
-     * RunnerBandTest calls this screen without it, and that file is not mine to edit. Removing
-     * the default here needs the reviewer to pass it.
+     * False until he sets a weight, which is when an energy figure stops being a guess. No
+     * default, for the same reason as ProgressScreen: a default of true re-enables the number for
+     * any call site that forgets, silently.
      */
-    hasWeight: Boolean = true,
+    hasWeight: Boolean,
     onFinish: () -> Unit,
     onQuit: () -> Unit
 ) {
