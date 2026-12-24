@@ -547,9 +547,11 @@ object DayPlanner {
             "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen"
         )
         val count = morningsDone.coerceIn(0, days)
-        // Zero is its own sentence. "no of the last 14 mornings" is not English, and the zero
-        // case is the one a new install renders, so it is the one that gets looked at first.
-        if (count == 0) return "None of the last $days mornings had the morning anchor."
-        return "${words.getOrElse(count) { "$count" }} of the last $days mornings had the morning anchor"
+        // A sentence, not a fragment: the count word opens it, so it is capitalised, and the
+        // sentence ends with a stop. Fixing the zero case alone left every non-zero count
+        // starting lowercase with no full stop, which is the case almost every user renders.
+        val countWord = if (count == 0) "none" else words.getOrElse(count) { "$count" }
+        val sentence = "$countWord of the last $days mornings had the morning anchor"
+        return sentence.replaceFirstChar { it.uppercase() } + "."
     }
 }
