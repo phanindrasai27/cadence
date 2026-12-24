@@ -3,16 +3,20 @@ package dev.cadence.core
 import java.io.File
 import java.time.LocalTime
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
  * The day engine, swept over the clock and the day flags rather than spot-checked.
  *
  * Every other day test passes one input and asserts one slot. This file assembles
- * the day in 13,824 combinations (96 times of day, four done-states, four flag
- * states, three missed-slot counts, three wake/bed schedules, a hard session in
- * every one) and asserts the rules that have to hold in all of them. It exists because a bug reached a screen that 101 green tests could
+ * the day in 18,432 combinations (96 times of day, four done-states, four flag
+ * states, three missed-slot counts, four wake/bed schedules, a hard session in
+ * every one) and asserts the rules that have to hold in all of them. The total is
+ * read back off this header by `the header states the grid's size`, so a schedule
+ * added to the list below fails there rather than leaving the two out of step. It exists because a bug reached a screen that 101 green tests could
  * not see: the app collapsed the whole day to three slots every afternoon.
  *
  * Two thresholds are decisions, not accidents, and they are named here so that a
@@ -233,6 +237,22 @@ class DayPropertyTest {
         val shown = first.prompts.map { it.protocolId }.toSet()
         // The app's own two passes, in core, called rather than mirrored.
         return DayPlanner.assembleToday(library, inputs.copy(shown = shown))
+    }
+
+    /**
+     * The header's total is the number a reader trusts, so it is checked against the grid
+     * rather than maintained beside it. Reading this file is deliberate: a constant in the
+     * test asserting another constant would go stale in exactly the same way, and the
+     * dimension lists are the only place the grid's size actually comes from.
+     */
+    @Test
+    fun `the header states the grid's size`() {
+        val source = File("src/test/kotlin/dev/cadence/core/DayPropertyTest.kt").readText()
+        val stated = Regex("the day in ([0-9,]+) combinations").find(source)?.groupValues?.get(1)
+        assertNotNull(stated, "the header no longer states the grid's size in the form this test reads")
+        val claimed = stated.replace(",", "").toInt()
+        val expected = schedules.size * clock().size * doneStates.size * flagStates.size * missedStates.size
+        assertEquals(expected, claimed, "the header says $claimed combinations, the grid assembles $expected")
     }
 
     /**
