@@ -159,21 +159,50 @@ def leaf_paths(value, prefix=""):
 ALLOWED_LOSSES = (".id", ".paper_id")
 
 
+# Every option this script takes a value for. Collected here rather than handled one at a
+# time at each site, because the failure that matters is a value left in the positional list:
+# the value of --authored once stayed there, took the first positional slot, and the script
+# wrote the migrated library over the library file it had just read. That file is not in a git
+# repository, so one run in the wrong argument order destroys the only copy.
+OPTIONS_WITH_VALUES = ("--source", "--lock-source", "--authored")
+
+
+def parse_argv(argv):
+    """(options, positionals) with every option's value removed from the positionals."""
+    options, positional, index = {}, [], 0
+    while index < len(argv):
+        argument = argv[index]
+        if argument in OPTIONS_WITH_VALUES:
+            if index + 1 >= len(argv):
+                raise SystemExit(f"FAIL: {argument} needs a value")
+            options[argument] = argv[index + 1]
+            index += 2
+            continue
+        if argument.startswith("--"):
+            options[argument] = True
+            index += 1
+            continue
+        positional.append(argument)
+        index += 1
+    return options, positional
+
+
 def main():
-    argv = [a for a in sys.argv[1:] if not a.startswith("--")]
+    options, positional = parse_argv(sys.argv[1:])
     # The data is the file in the directory this is run from, never one beside the
     # script: a migration that quietly reads a different tree than the one you are
     # standing in is how a stale base produces a confident wrong file.
-    source = os.path.join(os.getcwd(), "protocols.json")
-    if "--source" in sys.argv:
-        source = sys.argv[sys.argv.index("--source") + 1]
-        argv = [a for a in argv if a != source]
-    lock_source = os.path.join(os.getcwd(), "papers.lock.json")
-    if "--lock-source" in sys.argv:
-        lock_source = sys.argv[sys.argv.index("--lock-source") + 1]
-        argv = [a for a in argv if a != lock_source]
-    out_path = argv[0] if argv else "protocols-2.4.0-shape.json"
-    lock_path = argv[1] if len(argv) > 1 else "papers.lock-shape.json"
+    source = options.get("--source") or os.path.join(os.getcwd(), "protocols.json")
+    lock_source = options.get("--lock-source") or os.path.join(os.getcwd(), "papers.lock.json")
+    out_path = positional[0] if positional else "protocols-2.4.0-shape.json"
+    lock_path = positional[1] if len(positional) > 1 else "papers.lock-shape.json"
+    # Refused rather than warned: this check survives someone adding a fourth option, which
+    # the positional bookkeeping above does not.
+    for name, out, given in (("data", source, out_path), ("lock", lock_source, lock_path)):
+        if os.path.abspath(out) == os.path.abspath(given):
+            raise SystemExit(
+                f"FAIL: the {name} output path is the input path ({given}); this script writes "
+                f"its output, so that would destroy the file it just read")
 
     # The input names itself before anything else happens. A migration whose output
     # cannot be tied to the file it came from is a file nobody can check.
@@ -283,11 +312,18 @@ def main():
 
     # 3. The authored bases, taken from the library's own entry where the content matches.
     authored_path = None
-    if "--authored" in sys.argv:
-        authored_path = sys.argv[sys.argv.index("--authored") + 1]
-    elif "--no-transfer" not in sys.argv and os.path.exists(os.path.join(os.getcwd(), "authored-protocols.json")):
+    if options.get("--authored"):
+        authored_path = options["--authored"]
+    elif not options.get("--no-transfer") and os.path.exists(os.path.join(os.getcwd(), "authored-protocols.json")):
         authored_path = os.path.join(os.getcwd(), "authored-protocols.json")
-    if authored_path and "--no-transfer" not in sys.argv:
+    if authored_path:
+        for out in (out_path, lock_path):
+            if os.path.abspath(out) == os.path.abspath(authored_path):
+                raise SystemExit(
+                    f"FAIL: an output path is the authored file ({authored_path}); the authored "
+                    f"file is the library's own working copy and is not in a git repository, so "
+                    f"writing over it destroys the only copy")
+    if authored_path and not options.get("--no-transfer"):
         raw_authored = open(authored_path, "rb").read()
         print(f"authored: {authored_path}")
         print(f"       sha256 {hashlib.sha256(raw_authored).hexdigest()}")
@@ -316,14 +352,19 @@ def main():
             if (doi or url) and (doi, url) in mine:
                 library_to_main[source_paper.get("key")] = mine[(doi, url)]
     transferred, moved = [], []
+    # Ids whose generated window_note is replaced by the grade that arrives in this run.
+    note_replaced = set()
     for protocol in lib["protocols"]:
         pid = protocol.get("id")
         library_entry = authored.get(pid)
         practice = protocol.get("practice") or {}
-        wants = not practice.get("dose_basis") and (
-            (practice.get("duration_min") or [0, 0])[1] or practice.get("duration_by_condition")
-        )
-        if not wants or library_entry is None:
+        # There is no entry-level gate. There was one - `not dose_basis and a non-zero duration`
+        # - and it was narrower than the rule it implemented: the four entries whose only graded
+        # number is their window have duration [0, 0], so they were skipped before the per-field
+        # loop ran, never examined, refused or counted. With the gate removed and the loop doing
+        # the deciding, the output is byte-identical, which is the proof the gate carried no
+        # correctness and only the latent skip.
+        if library_entry is None:
             continue
         source_practice = library_entry.get("practice") or {}
         # The narrower question, per number rather than per entry: a basis says how one
@@ -363,6 +404,7 @@ def main():
                 practice["window_is_dose"] = True
                 if practice.pop("window_note", None):
                     counts["window_note dropped for a graded window"] += 1
+                    note_replaced.add(pid)
             counts["dose field transferred"] += len(carried_fields)
             transferred.append(f"{pid} ({', '.join(f for f, _ in carried_fields)})")
         for field, why in refused_fields:
@@ -424,9 +466,21 @@ def main():
     # block it never meant to touch, which is the worst failure this script can have.
     before = leaf_paths(json.loads(open(source, encoding="utf-8").read()))
     after = leaf_paths(lib)
+    # A window_note is replaced rather than lost when the entry gained a graded window in this
+    # run: the note said "the app's construction", the grade says whose number it is, and keeping
+    # both would say two different things about one number. The replacement is named by path so
+    # the allowance cannot cover a window_note that nothing took the place of.
+    replaced = {
+        f"protocols[{index}].practice.window_note"
+        for index, protocol in enumerate(lib["protocols"])
+        if protocol.get("id") in note_replaced
+    }
+    for path in sorted(replaced & (before - after)):
+        print(f"  REPLACED {path}: its number is graded now, and the provenance travels in "
+              f"dose_basis.window_min.note")
     lost = sorted(
         path for path in before - after
-        if not path.endswith(ALLOWED_LOSSES)
+        if not path.endswith(ALLOWED_LOSSES) and path not in replaced
     )
     print(f"  leaf paths: {len(before)} in, {len(after)} out, {len(lost)} lost")
     for path in lost[:20]:

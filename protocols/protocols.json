@@ -834,7 +834,14 @@
           "Water first: most people wake mildly dehydrated, which reads as fatigue.",
           "No caffeine at all is a valid setting, and the app must not push it."
         ],
-        "window_note": "The window is the app's construction, not a tested dose: 90 to 120 minutes from the wake anchor, which is this entry's own window_min."
+        "dose_basis": {
+          "window_min": {
+            "basis": "his_heuristic",
+            "note": "He states 90 to 120 minutes in the 2022 episode and softened it in 2024; no trial tested the delay.",
+            "effect_size_note": "How much of the afternoon crash a 90-minute delay prevents is unmeasured; no trial compares the two timings."
+          }
+        },
+        "window_is_dose": true
       },
       "variants": [
         {
@@ -931,7 +938,14 @@
           "His earlier version: under 100mg after 4pm, ideally nothing after 2-3pm.",
           "Decaf and tea still contain some caffeine; count them."
         ],
-        "window_note": "The window is the app's construction, not a tested dose: -600 to -480 minutes from the sleep anchor, which is this entry's own window_min."
+        "dose_basis": {
+          "window_min": {
+            "basis": "his_heuristic",
+            "note": "Ten hours from bedtime is a synthesis of his three published versions; Drake tested 0, 3 and 6 hours before bed at 400mg.",
+            "effect_size_note": "How much deep sleep ten hours recovers against eight is unmeasured; the study tested six hours as the closest interval."
+          }
+        },
+        "window_is_dose": true
       },
       "variants": [
         {
@@ -1062,7 +1076,13 @@
           "The app does not count drinks and does not moralise; it is a timing note, not a lecture.",
           "If you wake at 3am after drinking, the NSDR entry is the tool for it."
         ],
-        "window_note": "The window is the app's construction, not a tested dose: -300 to -180 minutes from the sleep anchor, which is this entry's own window_min."
+        "dose_basis": {
+          "window_min": {
+            "basis": "his_heuristic",
+            "note": "\"A few hours before bed\" is his phrasing; the three to five-hour window is ours."
+          }
+        },
+        "window_is_dose": true
       },
       "evidence": {
         "tier": "established",
@@ -1166,7 +1186,13 @@
           "Water, and plain coffee or tea, do not break the fast by his rules; anything with calories does.",
           "If you eat early in the day, it makes you more alert; if you skip breakfast, that is fine too."
         ],
-        "window_note": "The window is the app's construction, not a tested dose: -180 to -120 minutes from the sleep anchor, which is this entry's own window_min."
+        "dose_basis": {
+          "window_min": {
+            "basis": "his_heuristic",
+            "note": "His two to three hours, and one of the two windows in this library with a required end; Wehrens shifted meals by five hours, so the tested shift is larger than the rule."
+          }
+        },
+        "window_is_dose": true
       },
       "evidence": {
         "tier": "plausible",
@@ -2584,9 +2610,9 @@
     "A missed protocol produces one short line about what to do next, never a red mark."
   ],
   "dose_summary": {
-    "graded": 20,
+    "graded": 24,
     "by_basis": {
-      "his_heuristic": 13,
+      "his_heuristic": 17,
       "app_default": 3,
       "within_tested_range": 3,
       "tested": 1
@@ -2595,7 +2621,7 @@
       "abstract_read": 2,
       "methods_read": 2
     },
-    "sentence": "Of 20 numbers in this library, 13 are Huberman's judgement rather than tested, 4 rest on a study (2 read at methods level, 2 read at abstract level), and 3 are ours.",
+    "sentence": "Of 24 numbers in this library, 17 are Huberman's judgement rather than tested, 4 rest on a study (2 read at methods level, 2 read at abstract level), and 3 are ours.",
     "groups": {
       "his_heuristic": [
         {
@@ -2621,6 +2647,22 @@
         {
           "protocol_id": "rest.nsdr",
           "field": "duration_min"
+        },
+        {
+          "protocol_id": "caffeine.delay",
+          "field": "window_min"
+        },
+        {
+          "protocol_id": "caffeine.cutoff",
+          "field": "window_min"
+        },
+        {
+          "protocol_id": "sleep.alcohol",
+          "field": "window_min"
+        },
+        {
+          "protocol_id": "food.window",
+          "field": "window_min"
         },
         {
           "protocol_id": "food.post-meal-walk",
