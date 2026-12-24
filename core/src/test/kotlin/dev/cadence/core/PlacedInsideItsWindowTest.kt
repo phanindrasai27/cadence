@@ -160,11 +160,26 @@ class PlacedInsideItsWindowTest {
             "the sweep assembled $days days, not the $expectedDays its four dimensions make: a " +
                 "dimension was cut, and a green tick on a smaller sweep is not the same evidence"
         )
+        // The floor below is the only assertion here that watches the size of a list. The day-count
+        // assertion cannot: it compares the product of these four lists against a counter the loops
+        // increment, so shortening a list moves both sides together and it stays green. It fires
+        // only when a loop stops iterating. So this floor is what catches a shortened list, and a
+        // later tidy-up that lowers it for tidiness removes the only thing watching that dimension.
         assertTrue(
             distinct.size >= 117,
             "only ${distinct.size} of $days days are distinct, below the 117 this sweep is known to " +
                 "produce: a dimension that no longer changes the day is coverage that looks present " +
                 "and is not. Raise this floor when a dimension is added, never lower it"
+        )
+
+        // Said on a green run, not only in a message nobody sees until something else fails: the
+        // sweep's size is the thing that can shrink while the verdict stays the same, so the numbers
+        // that hold it are printed as well as asserted.
+        println(
+            "sweep: $days days from ${schedules.size} schedules x ${flagStates.size} flags x " +
+                "${meals.size} meals x ${sessions.size} sessions, ${distinct.size} distinct, " +
+                "$checked placements checked ($skipped skipped), ${outside.size} protocols outside " +
+                "the window their entry declares"
         )
 
         assertEquals(
