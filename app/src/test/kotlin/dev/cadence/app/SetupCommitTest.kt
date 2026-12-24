@@ -5,7 +5,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.assertCountEquals
 import dev.cadence.core.ActiveProgram
 import dev.cadence.core.Builtin
 import dev.cadence.core.Catalog
@@ -108,7 +107,11 @@ class SetupCommitTest {
                 ProgressScreen(
                     sessions = logged,
                     today = today,
-                    active = ActiveProgram(programId = Programs.firstPullUp.id, startedOn = "2026-12-07", weekdays = listOf(0, 2, 4)),
+                    active = ActiveProgram(
+                        programId = Programs.firstPullUp.id,
+                        startedOn = "2026-12-07",
+                        weekdays = listOf(0, 2, 4)
+                    ),
                     program = Programs.firstPullUp,
                     mornings = 3,
                     hasWeight = false,
