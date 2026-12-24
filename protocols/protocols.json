@@ -625,15 +625,15 @@
         ],
         "dose_basis": {
           "duration_min": {
-            "basis": "within_tested_range",
-            "note": "The review pooled protocols from about 10 minutes; 10 to 20 sits inside that.",
+            "basis": "pooled_range",
+            "note": "Inside the range of protocols the review pooled, not a dose any study tested against another. The review's effect is for passive body heating, not for a duration.",
             "verified": "abstract_read",
             "verified_note": "The review was opened during cross-review; 10 to 20 minutes sits inside its protocols.",
             "source_key": "haghayegh-2019-sleep-med-rev"
           },
           "window_min": {
-            "basis": "within_tested_range",
-            "note": "One to two hours before bed is the review's timing, not his.",
+            "basis": "pooled_range",
+            "note": "Inside the range of protocols the review pooled, not a dose any study tested against another. The review's effect is for passive body heating, not for a duration.",
             "verified": "abstract_read",
             "verified_note": "The review was opened during cross-review; one to two hours before bed is its timing.",
             "source_key": "haghayegh-2019-sleep-med-rev"
@@ -2614,14 +2614,15 @@
     "by_basis": {
       "his_heuristic": 17,
       "app_default": 3,
-      "within_tested_range": 3,
+      "pooled_range": 2,
+      "within_tested_range": 1,
       "tested": 1
     },
     "by_verified": {
       "abstract_read": 2,
       "methods_read": 2
     },
-    "sentence": "Of 24 numbers in this library, 17 are Huberman's judgement rather than tested, 4 rest on a study (2 read at methods level, 2 read at abstract level), and 3 are ours.",
+    "sentence": "Of 24 numbers, 17 are Huberman's judgement, 2 rest on a study (2 at methods level), 2 are a pooled range nothing tested against another (2 at abstract level), and 3 are ours.",
     "groups": {
       "his_heuristic": [
         {
@@ -2707,7 +2708,7 @@
           "field": "duration_min"
         }
       ],
-      "within_tested_range": [
+      "pooled_range": [
         {
           "protocol_id": "sleep.winddown",
           "field": "duration_min"
@@ -2715,7 +2716,9 @@
         {
           "protocol_id": "sleep.winddown",
           "field": "window_min"
-        },
+        }
+      ],
+      "within_tested_range": [
         {
           "protocol_id": "food.post-meal-walk",
           "field": "window_min"
