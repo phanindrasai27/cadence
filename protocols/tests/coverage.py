@@ -13,9 +13,16 @@ is not enough, because a phrase can appear in a FAIL line produced by a
 different rule's case, which is how the previous version of this audit reported
 99 of 99 when the true figure was lower.
 
-    python3 coverage.py [--show-covered]
+    python3 coverage.py [--show-covered] [--write-baseline]
 
-Standard library only. Exit code 1 if any rule is unproven.
+The proven count ratchets: coverage.baseline beside this file holds the number the
+suite proves today, and the run fails if the count falls below it. A rule added
+without a case lowers the count and fails; a case that proves a rule raises the
+count, and the run says so and asks for `--write-baseline`. The baseline is written
+by this script rather than by hand, so the number in CI and the number in a pull
+request body are the same number from the same file.
+
+Standard library only. Exit code 1 if the proven count falls below the baseline.
 """
 import ast
 import os
@@ -130,9 +137,30 @@ def audit():
     return rules, covered, uncovered
 
 
+BASELINE = os.path.join(HERE, "coverage.baseline")
+
+
+def read_baseline():
+    """The proven count the repository carries, or None when it carries none yet."""
+    try:
+        with open(BASELINE, encoding="utf-8") as f:
+            return int(f.read().strip())
+    except FileNotFoundError:
+        return None
+    except ValueError:
+        raise SystemExit(f"{BASELINE} does not hold a number")
+
+
+def write_baseline(proven):
+    with open(BASELINE, "w", encoding="utf-8") as f:
+        f.write(f"{proven}\n")
+    print(f"wrote {BASELINE}: {proven} proven rules")
+
+
 def main():
     rules, covered, uncovered = audit()
-    print(f"{len(rules)} rules, {len(covered)} fired by a case that names them, {len(uncovered)} unproven")
+    proven = len(covered)
+    print(f"{len(rules)} rules, {proven} fired by a case that names them, {len(uncovered)} unproven")
     if "--show-covered" in sys.argv:
         for line, fragment, proving in covered:
             print(f"  line {line}: {fragment[:80]}  <- {proving[0]}")
@@ -140,8 +168,27 @@ def main():
         print("\nunproven rules (no case names them, or none that does fires them):")
         for line, fragment, _ in uncovered:
             print(f"  line {line}: {fragment[:110]}")
+
+    baseline = read_baseline()
+    if "--write-baseline" in sys.argv:
+        write_baseline(proven)
+        return 0
+    if baseline is None:
+        print(f"\nno baseline yet: nothing to compare {proven} against. Write one with --write-baseline")
+        return 0
+    if proven < baseline:
+        print(
+            f"\ncoverage fell: {baseline} proven rules is the baseline and {proven} is what this tree proves. "
+            f"A rule added without a case that names it and fires it is a sentence, not a check"
+        )
         return 1
-    print("every rule is fired by a case that names it")
+    if proven > baseline:
+        print(
+            f"\ncoverage rose: {proven} proven rules against a baseline of {baseline}. "
+            f"Raise the baseline with --write-baseline so the ratchet holds the higher number"
+        )
+        return 0
+    print(f"\ncoverage holds at {baseline} proven rules, the committed baseline")
     return 0
 
 

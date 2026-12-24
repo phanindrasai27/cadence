@@ -116,11 +116,12 @@ jobs:
           git show d51637d:protocols/validate.py > /tmp/validate.main.py
           python3 protocols/tests/inventory.py /tmp/validate.main.py
 
-      # coverage.py exits 1 while any rule is unproven, and 74 of 138 are today. The step
-      # prints the number on every run and does not block the job until that backlog is
-      # worked down; it is here so the number cannot drift without CI saying so.
-      - name: Report the coverage number
-        continue-on-error: true
+      # The proven count ratchets. coverage.baseline holds the number the suite proves
+      # today, written by the tool rather than by hand, so the figure in CI and the figure
+      # in a pull request body come from one file. A rule added without a case that fires it
+      # lowers the count and fails here; a case that proves one raises it and asks for
+      # `--write-baseline`, which is how the floor moves.
+      - name: The proven rule count has not fallen
         run: python3 protocols/tests/coverage.py
       # The id lock fails closed: a validator that passes without it would let a renamed
       # or deleted protocol through unnoticed, so the gate proves the lock is required.
