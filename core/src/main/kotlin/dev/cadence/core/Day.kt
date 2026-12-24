@@ -510,11 +510,15 @@ object DayPlanner {
             parts.isEmpty() -> "Nothing is owed from yesterday"
             else -> "Yesterday was " + parts.joinToString(" and ")
         }
+        // "Today is light, the session, and the cut-off" reads as three predicates: today is
+        // light, today is the session, today is the cut-off. The list was concatenated where a
+        // sentence was needed, so "light" now has the noun it was always qualifying and the
+        // list explains it rather than pretending to be a second verb.
         val what = when {
-            inputs.heat -> "Today is light, water, and the coolest hours you can find."
-            inputs.shortNight -> "Today is light, an easy session, and an early night."
-            inputs.training?.hard == true -> "Today is light, the session, and the cut-off."
-            else -> "Today is light, one block of work, and an early night."
+            inputs.heat -> "Today is a light day: water, and the coolest hours you can find."
+            inputs.shortNight -> "Today is a light day: an easy session, and an early night."
+            inputs.training?.hard == true -> "Today is a light day: the session, and the cut-off."
+            else -> "Today is a light day: one block of work, and an early night."
         }
         return "$start. $what"
     }

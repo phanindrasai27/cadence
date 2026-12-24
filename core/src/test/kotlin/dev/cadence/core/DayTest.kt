@@ -182,6 +182,26 @@ class DayTest {
     }
 
     @Test
+    fun `the day sentence is a sentence in every branch`() {
+        // Three sentences on this card shipped assembled rather than written, so the shape is
+        // tested rather than eyeballed: a capital, a stop, and no bare "is light," which is an
+        // adjective with no noun pretending to be a predicate.
+        val branches = listOf(
+            officeDay.copy(heat = true),
+            officeDay.copy(shortNight = true),
+            officeDay.copy(training = TrainingWindow(LocalTime.of(18, 0), LocalTime.of(19, 0), hard = true)),
+            officeDay,
+            officeDay.copy(yesterdayHard = true)
+        )
+        branches.forEach { inputs ->
+            val s = DayPlanner.assemble(library, inputs).sentence
+            assertTrue(s.first().isUpperCase(), "not capitalised: $s")
+            assertTrue(s.endsWith("."), "no full stop: $s")
+            assertTrue(!s.contains("is light,"), "a list pretending to be a predicate: $s")
+        }
+    }
+
+    @Test
     fun `the fourteen-morning count is words, never a percentage`() {
         val words = DayPlanner.morningsInWords(11)
         // A sentence, not a fragment: the count word opens it and the sentence ends.
