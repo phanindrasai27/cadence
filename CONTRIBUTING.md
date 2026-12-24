@@ -41,6 +41,17 @@ JAVA_HOME=/path/to/jdk17 ./gradlew :core:test          # the logic suite, plain 
 JAVA_HOME=/path/to/jdk17 ./gradlew :app:assembleDebug  # the debug APK
 ```
 
+On Windows the wrapper is `gradlew.bat` and the environment variable is set differently:
+
+```bat
+set JAVA_HOME=C:\path\to\jdk17
+gradlew.bat :core:test
+```
+
+Always the wrapper, never a `gradle` you installed yourself: the wrapper is what pins the version the
+build was written against, and a global Gradle is how a contributor ends up debugging a version
+mismatch instead of their change.
+
 The screenshot tests render the real composables on the JVM and write PNGs to `/tmp/shots`:
 
 ```bash
