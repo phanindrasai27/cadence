@@ -17,13 +17,7 @@ import kotlin.test.assertTrue
  * closes and after the finish the entry asks for. These tests read the numbers out of the shipped
  * library, so a change to either side without the other fails here rather than on his phone.
  */
-@org.junit.jupiter.api.Disabled(
-    "waiting on one placement decision: the evening light's block owns the hour the shower's " +
-        "window opens in, so the shower is pushed back out. Making the light a marker frees the " +
-        "hour but markers vanish instead of moving when a session covers their minute, which " +
-        "DayTest's 'his session outranks the evening light' catches. Either markers may move a " +
-        "few minutes, or the light keeps a short duration so it stays a block."
-)
+
 class WinddownFollowsTheWindowTest {
 
     private val library = Protocols.parse(File("../protocols/protocols.json").readText())

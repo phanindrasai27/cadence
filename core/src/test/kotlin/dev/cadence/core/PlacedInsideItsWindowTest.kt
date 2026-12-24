@@ -52,12 +52,6 @@ class PlacedInsideItsWindowTest {
      *    those "preferred windows", so an evening session is outside a window the data does not
      *    mean as a rule. Filed with the library lane as a missing preferred-or-required field; the
      *    app cannot tell which it is, so nothing can warn him when late training costs him sleep.
-     *  - `sleep.winddown`: the day places the shower an hour before bed, while the entry's window
-     *    is two hours to one hour before bed and its text says the practice finishes one to two
-     *    hours before. It cannot be fixed from here: the evening light's block owns that hour, so
-     *    the shower is pushed back out, and making the light a marker frees the hour but lets the
-     *    label vanish when a session covers its minute. Both were run. The fix waits on the
-     *    placement rule for markers, and WinddownFollowsTheWindowTest is quarantined behind it.
      *
      * Each pin names the condition that removes it, so a pin cannot outlive its reason. A pin
      * without a removal condition is a waiver, and a waiver is how a list like this rots.
@@ -65,17 +59,12 @@ class PlacedInsideItsWindowTest {
     private val pinned = setOf(
         "food.post-meal-walk",
         "train.timing",
-        "sleep.winddown",
         // Found by the honest sweep, on the first run after the clock loop came out: with an
         // evening session the cold exposure is placed next to the session, which is fourteen hours
         // after waking against a window of thirty minutes to five hours. The placement rule reads
         // the session and the entry reads the wake, so one of them is wrong. Remove this line when
         // the rule and the entry agree.
-        "cold.exposure",
-        // Same cause: a late session moves the lights-down block out of its window, which runs from
-        // five hours to one hour before bed. Remove this line when markers may move (the decision
-        // sleep.winddown waits on) or when the light stops being placed as a block.
-        "light.evening-dim"
+        "cold.exposure"
     )
 
     /** Meal times the planner reads: none, a normal lunch, and a late one. */
