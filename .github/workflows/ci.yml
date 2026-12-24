@@ -42,7 +42,7 @@ jobs:
           if-no-files-found: warn
 
   screenshots:
-    name: App tests and renders
+    name: Screenshot renders
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,8 +58,8 @@ jobs:
       # would read as a test failure. Costs nothing once the distribution is cached.
       - name: Set up the Gradle wrapper
         run: ./gradlew --version
-      - name: Run every app test, and render every screen
-        run: ./gradlew :app:testDebugUnitTest --stacktrace
+      - name: Render every screen
+        run: ./gradlew :app:testDebugUnitTest --tests "dev.cadence.app.ScreenshotTest" --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:

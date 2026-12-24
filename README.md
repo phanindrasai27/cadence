@@ -88,7 +88,7 @@ this repo pins Gradle 8.7 and fetches it on first use, so a fresh clone needs no
 
 On every push to `main` and every pull request, `.github/workflows/ci.yml` runs five jobs:
 - **Unit tests** (`./gradlew :core:test --stacktrace`, uploads `core-test-results`)
-- **App tests and renders** (`./gradlew :app:testDebugUnitTest --stacktrace`, which runs every app test class and renders every screen, and uploads `cadence-renders`)
+- **Screenshot renders** (`./gradlew :app:testDebugUnitTest --tests "dev.cadence.app.ScreenshotTest" --stacktrace`, uploads `cadence-renders`)
 - **Protocol data** (validates `protocols/protocols.json`, checks `AT-A-GLANCE.md` with `build.py --check`, runs `protocols/tests/mutations.py`, and runs `coverage.py`, `levels.py` and `inventory.py`, and verifies that a missing `protocols.id-lock.json` fails)
 - **Release size** (`./gradlew :app:assembleRelease -PallowUnsigned=true --stacktrace`, fails if the APK exceeds 15 MB)
 - **Signed release** (builds a signed release APK using repository secrets, verifies the signing certificate is `CN=Cadence` rather than the debug key, and uploads `cadence-release-apk`; skipped on a pull request from a fork, which cannot read the repository's secrets)
