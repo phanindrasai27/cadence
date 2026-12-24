@@ -11,8 +11,9 @@ error line, and whether the expected text was the first line and the only line.
 
 Exit code 1 only when a case is accepted, or rejected without ever mentioning the rule it names -
 that is the case failing for the wrong reason. Extra error lines are reported and are not a failure:
-several cases legitimately trip two rules, and the first-run baseline on 2026-12-24 was 33 cases,
-16 clean single-rule rejections, 16 with more than one error, 0 wrong or absent, 1 control accepted.
+several cases legitimately trip two rules, and the baseline on 2026-12-24 is 35 cases, 20 clean
+single-rule rejections, 14 with more than one error, 0 wrong or absent, 1 control accepted. The
+numbers are what this script prints, not a count by hand: `python3 mutation_reasons.py | head -1`.
 A reader should know that the noise is the suite as it stands rather than the instrument being new.
 """
 import copy
