@@ -24,6 +24,25 @@ one-liner. Making the entry a marker sidesteps the discrepancy rather than settl
 the right order given the containment work, but the span itself is still wrong, and it is a data
 problem rather than a display one.
 
+### Three viewport-only screens are not checked for a bottom bar pushed off by a large font scale
+
+**Affects:** `06-library`, `03-run` and `19-run-summary-no-weight` - the three renders that use
+viewport mode in the screenshot harness. Each has its action outside its scrolling area, so at the
+default font scale the bar is structurally inside the frame. At a large accessibility font scale
+the content grows and the viewport does not, and the bar can be pushed off the bottom of a screen
+that cannot scroll to reach it.
+
+**Evidence:** `app/src/test/kotlin/dev/cadence/app/ScreenshotTest.kt`, `renderViewport`: it prints
+"frame 2340px, bottom not measured, no fit claim" and asserts only that the PNG is the right size
+and decodes. There is no content-height assertion, and the two routes to one are closed: a second
+composition with an unbounded height is refused by Compose ("Vertically scrollable component was
+measured with an infinity maximum height constraints"), and a bounded one returns the frame for a
+root that fills it, so the assertion would compare 2340 with 2340 and pass on every screen.
+
+**Found:** 24 Dec, building the viewport mode. This is a deliberate limit of the harness rather than
+an oversight: the declaration is in the render output so nobody reads those three pictures as a
+checked screen. Closing it needs either a real-device render at a large font scale or a hook inside
+the composition, and neither is worth adding to production code for a test.
 
 ## Open questions
 
