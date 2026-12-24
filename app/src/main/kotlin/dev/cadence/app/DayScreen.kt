@@ -70,6 +70,12 @@ fun DayScreen(
     onSetup: () -> Unit,
     now: java.time.LocalTime = day.now,
     /**
+     * True on a fresh install, when the app has no body weight and is working its kcal out
+     * from an assumed 72 kg. The session summary shows that number to him, so the assumption
+     * has to be visible on the one screen he opens before he trains.
+     */
+    needsWeight: Boolean = false,
+    /**
      * Tonight's bedtime target. Past it the day is closed: the app does not keep a card
      * open at 23:15 for a window that began at 21:00, because there is nothing he can do
      * about it then and a card that says "now" about a closed window is the app lying.
@@ -122,6 +128,26 @@ fun DayScreen(
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
             Flag(if (shortNight) "Short night" else "Slept fine", shortNight) { onShortNight(!shortNight) }
             Flag(if (hotDay) "Hot day" else "Normal day", hotDay) { onHotDay(!hotDay) }
+        }
+
+        if (needsWeight) {
+            Spacer(Modifier.height(Space.m))
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Radius.chip))
+                    .background(Ink.surface)
+                    .padding(horizontal = Space.m, vertical = Space.s),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Kcal is worked out from 72 kg, which the app assumed.",
+                    style = Type.caption,
+                    color = Ink.muted,
+                    modifier = Modifier.weight(1f)
+                )
+                TextAction("Set it", onSetup)
+            }
         }
 
         if ("train.timing" in day.unplaced) {

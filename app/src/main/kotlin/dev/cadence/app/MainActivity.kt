@@ -346,6 +346,7 @@ private fun CadenceApp() {
                     onProgress = { screen = Screen.Progress },
                     onLibrary = { screen = Screen.Library },
                     now = minute,
+                    needsWeight = !store.hasWeight,
                     bed = java.time.LocalTime.of(store.bedHour, store.bedMinute),
                     onSetup = { screen = Screen.Setup }
                 ) else TodaySkeleton()
