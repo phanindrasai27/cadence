@@ -21,8 +21,8 @@
       "duration_min": "app_default"
     },
     "sleep.winddown": {
-      "duration_min": "within_tested_range",
-      "window_min": "within_tested_range"
+      "duration_min": "pooled_range",
+      "window_min": "pooled_range"
     },
     "rest.nsdr": {
       "duration_min": "his_heuristic"

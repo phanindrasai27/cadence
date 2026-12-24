@@ -26,7 +26,7 @@ requires_disclosure, or dropping a disclosure therefore fails here instead of
 passing quietly.
 
 Dose grading is the other half. Every number the app states about how much, how
-long or how often carries a basis, and a basis of tested or within_tested_range
+long or how often carries a basis, and a basis of tested, within_tested_range or pooled_range
 has to resolve to a source or a paper and to say who opened what. A window that
 is the app's construction rather than a tested dose says so. dose_summary is a
 copy of those counts written by build.py, and the numbers in its sentence are
@@ -64,7 +64,7 @@ SCHEMA = os.path.join(HERE, "protocols.schema.json")
 # A schema's identity is its digest, not the $id inside it: two documents in
 # circulation both call themselves 2.4.0. Changing the schema means changing this
 # line in the same commit.
-SCHEMA_SHA = "24b34cddd2798f916e73779236b5edc8ab3584e12ff13973552af762cf7c9344"
+SCHEMA_SHA = "65a533fd5d5e0fc13096149b821aa2a3e86e9a04c9b808eecf437f43a20160c6"
 
 REQUIRED = [
     "id", "name", "category", "optionality", "one_liner", "what_it_is",
@@ -103,8 +103,8 @@ SCHEDULING_PREFIXES = (
 
 # Dose grading. A basis says how a number was arrived at; the two that point at
 # evidence have to point at something a reader can open.
-BASIS_ALLOWED = {"tested", "within_tested_range", "his_heuristic", "app_default"}
-EVIDENCE_BASES = {"tested", "within_tested_range"}
+BASIS_ALLOWED = {"tested", "within_tested_range", "pooled_range", "his_heuristic", "app_default"}
+EVIDENCE_BASES = {"tested", "within_tested_range", "pooled_range"}
 VERIFIED_VALUES = {"abstract_read", "methods_read", "as_described"}
 DOSE_FIELDS = {"duration_min", "duration_by_condition", "window_min", "per_week_minutes"}
 

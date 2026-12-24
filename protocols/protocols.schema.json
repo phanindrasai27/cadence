@@ -930,6 +930,7 @@
      "enum": [
       "tested",
       "within_tested_range",
+      "pooled_range",
       "his_heuristic",
       "app_default"
      ]
@@ -951,7 +952,7 @@
       "methods_read",
       "as_described"
      ],
-     "description": "Required when the basis is tested or within_tested_range. methods_read means the paper's methods section was read and it states the dose directly; abstract_read means only the abstract was read and it implies the dose; as_described means it comes from Huberman's description and the paper was not opened."
+     "description": "Required when the basis is tested, within_tested_range or pooled_range. methods_read means the paper's methods section was read and it states the dose directly; abstract_read means only the abstract was read and it implies the dose; as_described means it comes from Huberman's description and the paper was not opened."
     },
     "verified_note": {
      "type": "string"
@@ -974,7 +975,7 @@
         "methods_read",
         "as_described"
        ],
-       "description": "Required when the basis is tested or within_tested_range. methods_read means the paper's methods section was read and it states the dose directly; abstract_read means only the abstract was read and it implies the dose; as_described means it comes from Huberman's description and the paper was not opened."
+       "description": "Required when the basis is tested, within_tested_range or pooled_range. methods_read means the paper's methods section was read and it states the dose directly; abstract_read means only the abstract was read and it implies the dose; as_described means it comes from Huberman's description and the paper was not opened."
       },
       "reason": {
        "type": "string"
