@@ -82,9 +82,15 @@ Requires JDK 17 and the Android SDK (compileSdk 34). Nothing else: the Gradle wr
 this repo pins Gradle 8.7 and fetches it on first use, so a fresh clone needs no Gradle install.
 
 ```
-./gradlew :core:test          # the logic suite, plain JVM, no device needed
-./gradlew :app:assembleDebug  # local only: no job in CI builds a debug APK
+JAVA_HOME=/path/to/jdk17 ./gradlew :core:test   # the logic suite, plain JVM, no device needed
+JAVA_HOME=/path/to/jdk17 ./gradlew :app:assembleDebug   # local only: no job in CI builds a debug APK
 ```
+
+`JAVA_HOME` is not optional decoration. If a machine has more than one JDK and `java` on `PATH`
+resolves to 11, the Android plugin stops with `Android Gradle plugin requires Java 17 to run` before
+it compiles anything, and the message does not say which JDK it found. Naming the JDK in the command
+is the one thing that makes a test run reproducible from the command line rather than from a shell
+that happened to be set up.
 
 On every push to `main` and every pull request, `.github/workflows/ci.yml` runs five jobs:
 - **Unit tests** (`./gradlew :core:test --stacktrace`, uploads `core-test-results`)
@@ -92,6 +98,25 @@ On every push to `main` and every pull request, `.github/workflows/ci.yml` runs 
 - **Protocol data** (validates `protocols/protocols.json`, checks `AT-A-GLANCE.md` with `build.py --check`, runs `protocols/tests/run_all.py`, which runs every check in `protocols/tests/` and fails by name on a script that is in no table entry there, regenerates `INVENTORY.md` and refuses a diff, and verifies that a missing `protocols.id-lock.json` fails)
 - **Release size** (`./gradlew :app:assembleRelease -PallowUnsigned=true --stacktrace`, fails if the APK exceeds 15 MB)
 - **Signed release** (builds a signed release APK using repository secrets, verifies the signing certificate is `CN=Cadence` rather than the debug key, and uploads `cadence-release-apk`; skipped on a pull request from a fork, which cannot read the repository's secrets)
+
+### Verifying a merge
+
+A merge commit is a tree that neither branch head tested, so the checks that matter run against the
+merge commit itself, in a clean checkout, with `git status --porcelain` empty before and after:
+
+```
+JAVA_HOME=/path/to/jdk17 ./gradlew :core:test --rerun-tasks
+python3 protocols/tests/run_all.py
+python3 protocols/validate.py
+(cd protocols && python3 canonical.py && python3 tests/grade-lock-check.py)
+python3 protocols/build.py --check
+```
+
+`canonical.py` takes its root from the current directory and must be run from `protocols/`. From the
+repository root it finds none of the five files it names and prints `0 of 5 named file(s) checked,
+5 finding(s)`, which is the check working as intended, and reads as a failure. `--rerun-tasks` is deliberate:
+without it Gradle reports the previous run's result for unchanged inputs, which is exactly what a
+merge commit is not.
 
 CI does not run `:app:assembleDebug` and does not upload a debug APK: that build is local, and the four Gradle jobs above are the only ones that call the wrapper.
 
