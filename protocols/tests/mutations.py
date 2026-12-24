@@ -488,7 +488,7 @@ def m43_expected(base):
     for name, n in claimed_numbers(base["protocols"]).items():
         if states(sentence, n):
             m43_sentence_wrong_count.target = name
-            return f"does not state {name}={n}"
+            return f"does not state {name}={n} in its own clause"
     raise Precondition("the sentence states none of the four counts as a whole number")
 
 
@@ -511,7 +511,7 @@ def m44_sentence_count_only_inside_another(f):
 
 def m44_expected(base):
     dose_summary(base)
-    return f"does not state app_default={claimed_numbers(base['protocols'])['app_default']}"
+    return f"does not state app_default={claimed_numbers(base['protocols'])['app_default']} in its own clause"
 
 
 def m45_condition_row_graded_but_uncounted(f):
