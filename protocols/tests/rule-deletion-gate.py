@@ -9,8 +9,14 @@ as protection.
 
 Why this and not the challenge gate: the challenge gate used to fire on any change
 to the validator, the suite or the locks, and a path cannot tell "added a digest
-check" from "deleted a rule". This compares the rules themselves, so an addition
-passes and a deletion is named.
+check" from "deleted a rule". This compares the rules themselves.
+
+Both directions fail, and the second one is the point. A deletion with no record
+fails, and an addition that the lock does not carry fails too, because a lock that
+may lag is a lock whose agreement means nothing: with the lock at 65 and the tree
+at 66, a later deletion of that rule would leave both at 65 and they would agree.
+The lock is a guard only while it is the tree's own set, so the friction of one
+regenerated line in the same commit is what buys it.
 
 What this gate cannot see, stated here because the number is the argument: the
 coverage instrument credits a rule only when a case that names it fires it, and it
@@ -18,7 +24,12 @@ reports a number of rules that no case proves. A rule that is *weakened* - its
 condition narrowed so it fires on fewer inputs, or its guard made unreachable -
 still fires on the case that names it and still passes here. Weakening is what the
 mutation suite is for: each case is rejected on its own rule, so a rule that stops
-refusing its case fails there. This gate is for deletion only.
+refusing its case fails there.
+
+A rule added with no case that fires it never reaches this gate at all: it is not
+covered, so it is not in the tree's set either, and it joins the unproven count
+instead. That is the same gap as weakening and it is held by the same thing - the
+coverage baseline and the cases that name rules - not by this gate.
 
     python3 rule-deletion-gate.py [--validator PATH] [--dead-rules PATH] [--lock PATH]
 
@@ -104,7 +115,7 @@ def main():
     for fragment in unrecorded:
         print("  GONE with no record: %s" % fragment[:90])
     for fragment in added:
-        print("  added, not in the lock yet: %s (run make-rule-firing-lock.py)" % fragment[:90])
+        print("  ADDED and not in the lock: %s" % fragment[:90])
 
     if unrecorded:
         print(
@@ -114,8 +125,16 @@ def main():
             "being any. Restore the rule, or record it and why it is gone." % len(unrecorded)
         )
         return 1
-    if not gone:
-        print("ok: every rule the lock names still fires")
+    if added:
+        print(
+            "\n%d rule(s) fire and are not in rule-firing.lock.json. Add them in this commit: "
+            "python3 protocols/tests/make-rule-firing-lock.py, and commit the lock with the rule that "
+            "earned it. A lock that may lag is a lock whose agreement means nothing - with the lock "
+            "behind the tree, a later deletion of an unrecorded rule leaves both counts equal and "
+            "nothing fails." % len(added)
+        )
+        return 1
+    print("ok: every rule the lock names still fires, and the lock carries every rule that fires")
     return 0
 
 
