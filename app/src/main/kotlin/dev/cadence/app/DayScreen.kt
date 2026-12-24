@@ -137,8 +137,8 @@ fun DayScreen(
         day.unplacedReasons["cold.exposure"]?.let { reason ->
             Spacer(Modifier.height(Space.m))
             Notice(
-                "Cold exposure is not on today: $reason. Training earlier, or a shorter session, " +
-                    "leaves room for it.",
+                "Cold exposure is not on today: $reason. It can go before training, so a session " +
+                    "that starts an hour or more after you wake leaves room for it.",
                 warn = false
             )
         }

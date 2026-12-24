@@ -112,10 +112,11 @@ class DayInvariantsTest {
         // floor of zero would pass on a sweep that never refuses a cold exposure, which is the same
         // coverage-shaped hole as a dimension quietly cut. The number printed above is the floor.
         assertTrue(
-            refusals >= 20,
-            "only $refusals of $runs days were refused a cold exposure, below the 23 this seed is " +
-                "known to produce: the refusal is nearly unreachable on this axis, or it stopped " +
-                "refusing. Those days are the only ones that exercise the reason the screen prints"
+            refusals >= 23,
+            "only $refusals of $runs days were refused a cold exposure, and this seed is known to produce " +
+                "exactly 23: the refusal stopped refusing on days it used to. Raise this floor when the " +
+                "rule reaches more days, never lower it - a floor chosen just under the observed count " +
+                "is a number chosen to pass, and it lets the rule go quiet on the difference"
         )
     }
 }
