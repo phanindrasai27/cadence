@@ -26,11 +26,19 @@ java -version        # 17
 echo $ANDROID_HOME   # set for app-module work, e.g. ~/Android/Sdk
 ```
 
+If `java -version` says 11 and you have a 17 installed somewhere, Gradle stops with `Android Gradle
+plugin requires Java 17 to run` and does not say which JDK it found. Name it in the command instead of
+fighting the shell:
+
+```bash
+JAVA_HOME=/path/to/jdk17 ./gradlew :core:test
+```
+
 ## Run the tests
 
 ```bash
-./gradlew :core:test          # the logic suite, plain JVM, no device or emulator
-./gradlew :app:assembleDebug  # the debug APK
+JAVA_HOME=/path/to/jdk17 ./gradlew :core:test          # the logic suite, plain JVM, no device
+JAVA_HOME=/path/to/jdk17 ./gradlew :app:assembleDebug  # the debug APK
 ```
 
 The screenshot tests render the real composables on the JVM and write PNGs to `/tmp/shots`:
@@ -72,13 +80,16 @@ welcome pull request.
 **A network permission.** The app has none on purpose, and `AndroidManifest.xml` backs it. Anything
 that phones home changes what the app is.
 
-**The protocol record and its referee.** `protocols/challenge_gate.py` lists eleven files it guards, in
-`REFEREE_FILES`: `protocols.json`, `protocols.schema.json`, `validate.py`, `mutations.py`,
-`mutations.lock.json`, `challenge_gate.py`, `test_challenge_gate.py`, `papers.lock.json`,
-`protocols.id-lock.json`, `build.py` and `CHALLENGES.md`. A pull request that touches one of them is
-judged by the Challenge workflow (`.github/workflows/challenge.yml`, job "Judge the challenge"), and a
-challenge names a rule and a claim. If you think a protocol is wrong, open the challenge rather than
+**The protocol record and its referee.** `protocols/challenge_gate.py` guards two files, listed in
+`DATA_FILES`: `protocols/protocols.json` and `protocols/protocols.schema.json`. A pull request that
+touches either is judged by the Challenge workflow (`.github/workflows/challenge.yml`, job "Judge the
+challenge"), which asks for four things - the claim, the rule, the evidence, the change - and fails the
+pull request when one is missing. If you think a protocol is wrong, open the challenge rather than
 editing the data.
+
+The validators and locks around the data - `validate.py`, `mutations.py`, `build.py`, the two lock
+files - are not guarded that way, and a change to one of them is welcome as an ordinary pull request
+with a test. They are held to the same standard the data is, just not by that gate.
 
 `protocols/AT-A-GLANCE.md` is generated from the data. CI checks it with `build.py --check` in the
 "The sheet matches the data" step, so a stale sheet is fixed by regenerating it, not by editing it.
