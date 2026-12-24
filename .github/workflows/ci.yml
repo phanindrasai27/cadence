@@ -109,6 +109,8 @@ jobs:
       # temporary directory of its own, so the real files are never touched either way.
       - name: Prove the validator rejects what it claims to
         run: python3 protocols/tests/mutations.py
+      - name: every protocol check runs
+        run: python3 protocols/tests/run_all.py
 
       # A case can be rejected for the wrong reason: the suite's verdict is "rejected, and
       # the expected text appears", which also passes when a different rule did the
