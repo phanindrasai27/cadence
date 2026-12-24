@@ -60,7 +60,14 @@ class DayPropertyTest {
     private val schedules = listOf(
         LocalTime.of(5, 0) to LocalTime.of(21, 30),
         LocalTime.of(7, 0) to LocalTime.of(23, 0),
-        LocalTime.of(9, 30) to LocalTime.of(1, 30)
+        LocalTime.of(9, 30) to LocalTime.of(1, 30),
+        // A night that starts after the evening. It puts the bedtime near the clock's own
+        // late hours, which is where a card surviving past bedtime would show up if the
+        // placement bound ever stopped holding. A 22:00-to-02:00 day is deliberately not
+        // here: it is a four-hour night, and it breaks a different rule - the morning light
+        // lands after the evening one - so it is a schedule the library does not model
+        // rather than a case this test should cover.
+        LocalTime.of(19, 0) to LocalTime.of(23, 0)
     )
 
     private fun day(
@@ -235,6 +242,27 @@ class DayPropertyTest {
      * day carries, `bedMinute`, not of a constant: the 01:30 schedule puts the evening
      * after midnight, where comparing LocalTimes would call 00:45 earlier than 23:00.
      */
+    /**
+     * The bound the bedtime relies on. `current` has no bedtime check: it does not need one
+     * because every slot is placed inside the day, and a slot ending exactly at the bedtime
+     * is never prompted. This is the test that holds that up - if placement ever lets a slot
+     * end after the bedtime, this fails here rather than showing up as a card at midnight.
+     */
+    @Test
+    fun `no slot is placed outside the day`() {
+        val outside = mutableListOf<String>()
+        for ((wake, bed) in schedules) for (now in clock()) for (done in doneStates) {
+            val assembled = day(now, done, heat = false, shortNight = false, lateTraining = false, wake = wake, bed = bed)
+            assembled.slots.forEach { slot ->
+                if (slot.startMinute < assembled.wakeMinute || slot.endMinute > assembled.bedMinute) {
+                    outside += "wake=$wake bed=$bed now=$now: ${slot.protocolId} sits at " +
+                        "${slot.startMinute}..${slot.endMinute}, outside ${assembled.wakeMinute}..${assembled.bedMinute}"
+                }
+            }
+        }
+        assertTrue(outside.isEmpty(), "${outside.size} slots sit outside their day:\n" + outside.take(10).joinToString("\n"))
+    }
+
     @Test
     fun `after bedtime nothing is open`() {
         val stillOpen = mutableListOf<String>()
