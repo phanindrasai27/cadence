@@ -159,6 +159,55 @@ class ProtocolTest {
         }
     }
 
+    /**
+     * The library already on his phone is a 2.3.0 file: papers carry `id`, disclosures carry
+     * `paper_id`, practice has no dose grade. The parser has to read both shapes, because
+     * accepting only the new one is the same defect in the other direction, and it would not
+     * show up until a phone held an older file than the one in the tree.
+     */
+    @Test
+    fun `a 2.3.0 library still loads`() {
+        val old = """
+            {
+              "schema_version": "2.3.0",
+              "library_version": "2026.12.23.9",
+              "evidence_scale": [{"id": "established", "label": "Well established"}],
+              "protocols": [
+                {
+                  "id": "light.morning",
+                  "name": "Morning light",
+                  "optionality": "core",
+                  "one_liner": "Ten minutes outside after waking.",
+                  "his_claim": "It sets the day.",
+                  "practice": {"anchor": "wake", "window_min": [0, 60], "scheduled": true},
+                  "evidence": {
+                    "tier": "established",
+                    "summary": "Morning light advances the clock.",
+                    "papers": [
+                      {"id": "brown-2022-plos-biology", "citation": "Brown TM et al., 2022",
+                       "requires_disclosure": ["funding"]}
+                    ],
+                    "disclosures": [
+                      {"paper_id": "brown-2022-plos-biology", "covers": ["funding"],
+                       "text": "Funded by a foundation with no stake in the result."}
+                    ]
+                  },
+                  "sources": [{"kind": "paper", "title": "Brown 2022"}]
+                }
+              ]
+            }
+        """.trimIndent()
+        val parsed = Protocols.parse(old)
+        assertTrue(parsed.valid, "a 2.3.0 library does not load: ${parsed.errors.take(3)}")
+        val protocol = parsed.protocols.single()
+        assertEquals("brown-2022-plos-biology", protocol.evidence.papers.single().id)
+        val disclosure = protocol.evidence.disclosures.single()
+        assertTrue(
+            protocol.evidence.paper(disclosure.paperId) != null,
+            "a 2.3.0 disclosure names ${disclosure.paperId}, which does not resolve to its paper"
+        )
+    }
+
     @Test
     fun `the morning anchors the day`() {
         val light = library.byId("light.morning")
