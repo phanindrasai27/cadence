@@ -564,8 +564,11 @@ fun ProtocolSheet(
         Spacer(Modifier.height(Space.s))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(evidenceLabel(protocol.evidence.tier), style = Type.label, color = Ink.accent)
-            val disclosed = protocol.evidence.papers.any { protocol.evidence.disclosuresFor(it.id).isNotEmpty() }
-            if (disclosed) {
+            // Only a funding disclosure is a stake. An affiliation or a published criticism
+            // of the design is a caveat about the evidence, and it is printed in full with the
+            // paper it qualifies; labelling those "industry-funded" made the summary row
+            // contradict the paragraph underneath it.
+            if (protocol.evidence.industryFunded()) {
                 Text("  ·  ", style = Type.label, color = Ink.muted)
                 Text("industry-funded source", style = Type.label, color = Ink.warn)
             }
