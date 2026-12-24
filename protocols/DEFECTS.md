@@ -10,19 +10,22 @@ alone are not entries, because the next person needs to know where to look.
 
 ## Known defects
 
-### light.evening-dim draws a shorter span than the entry claims
+### light.evening-dim is drawn as a minute where its entry describes an evening
 
-**Affects:** the day timeline, evening. `light.evening-dim` is drawn as a block spanning two hours
-to one hour before bed. Its own entry says "as little artificial light as you can safely use,
-from sunset to bed" - sunset to bed, not a two-hour window ending an hour before it.
+**Affects:** the day timeline, evening. `light.evening-dim` is placed as a zero-length anchor two
+hours before bed. Its own entry says "as little artificial light as you can safely use, from
+sunset to bed" - an evening, not a minute, and not two hours before bed either.
 
-**Evidence:** the `light.evening-dim` one-liner in `protocols/protocols.json`, against the
-placement that builds its block in `core/src/main/kotlin/dev/cadence/core/Day.kt`.
+**Evidence:** the `light.evening-dim` one-liner in `protocols/protocols.json`, against
+`core/src/main/kotlin/dev/cadence/core/Day.kt`, which places it at `bedOffset(-120)` with the same
+value as its start and its end.
 
 **Found:** 24 Dec, while checking the marker/deadline classification by reading each entry's
-one-liner. Making the entry a marker sidesteps the discrepancy rather than settling it, which was
-the right order given the containment work, but the span itself is still wrong, and it is a data
-problem rather than a display one.
+one-liner. The first version of this entry called it a block spanning two hours to one hour before
+bed; that block is gone, and the correction is recorded here because this entry is where the claim
+lives. Drawing it as a minute is what freed the hour the shower's window needs, so the placement is
+right for the schedule and wrong as a description of the practice: the question is the data, not
+the drawing.
 
 ### Three viewport-only screens are not checked for a bottom bar pushed off by a large font scale
 
