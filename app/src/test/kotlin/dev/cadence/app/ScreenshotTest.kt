@@ -106,6 +106,7 @@ class ScreenshotTest {
         return 0
     }
 
+
     @Test
     fun artDecodesFromTheBundledLibrary() {
         val app = RuntimeEnvironment.getApplication()
@@ -129,6 +130,61 @@ class ScreenshotTest {
      * plus a small margin. The overflow against a phone viewport is printed for every screen, so
      * "which of these is taller than a phone" is a number rather than a guess.
      */
+    /**
+     * A viewport render: what a person sees on first open, at a phone's height, for the screens
+     * content mode cannot measure.
+     *
+     * It declares rather than gates, and the declaration is in the output. There is no fit check
+     * here, and the reason is measured rather than assumed: a second composition with an unbounded
+     * height is refused outright by Compose ("Vertically scrollable component was measured with an
+     * infinity maximum height constraints"), and a bounded one returns the frame for a root that
+     * fills it, which is the number this harness exists to stop reporting. So for these screens
+     * the honest output is the frame and the statement that the bottom was not measured.
+     */
+    private fun renderViewport(name: String, content: @Composable () -> Unit) {
+        val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
+        val activity = controller.get()
+        val view = ComposeView(activity).apply {
+            setContent {
+                CadenceTheme {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        content()
+                    }
+                }
+            }
+        }
+        activity.setContentView(view)
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idle()
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, width, height)
+        repeat(12) {
+            looper.idleFor(java.time.Duration.ofMillis(100))
+            view.invalidate()
+        }
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        println("$name [viewport, declared]: frame ${height}px, bottom not measured, no fit claim")
+
+        val out = File("/tmp/shots").apply { mkdirs() }
+        val file = File(out, "$name.png")
+        FileOutputStream(file).use { stream ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+        bitmap.recycle()
+        controller.pause().stop().destroy()
+
+        assertTrue("$name.png was not written", file.exists())
+        assertTrue("$name.png is only ${file.length()} bytes, which is a blank frame", file.length() > 2_000)
+        val decoded = android.graphics.BitmapFactory.decodeFile(file.absolutePath)
+        assertTrue("$name.png does not decode", decoded != null)
+        assertEquals("$name.png is not $width px wide", width, decoded.width)
+        assertEquals("$name.png is not $height px tall", height, decoded.height)
+    }
+
     private fun render(name: String, content: @Composable () -> Unit) {
         val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
         val activity = controller.get()
@@ -278,7 +334,7 @@ class ScreenshotTest {
         }
         val run = SessionRun(session)
         run.completeSet()
-        render("03-run") {
+        renderViewport("03-run") {
             RunScreen(run = run, profile = profile, alternatives = { emptyList() }, hasWeight = true, onFinish = {}, onQuit = {})
         }
     }
@@ -346,7 +402,7 @@ class ScreenshotTest {
         println("library render: decode probe $warm of ${paths.size} drawings for ${probe.slug}; " +
             "frame cache ${Art.sizeKb()} of ${Art.CAP_KB} KB")
         org.junit.Assert.assertEquals("the decode probe warmed $warm of ${paths.size} drawings", paths.size, warm)
-        render("06-library") {
+        renderViewport("06-library") {
             LibraryScreen(index = index, profile = profile, onOpen = {})
         }
     }
@@ -696,7 +752,7 @@ class ScreenshotTest {
 
         val done = SessionRun(ProgramResolver.resolve(program, 1, 0, library, profile, today).session)
         while (!done.finished) done.completeSet()
-        render("19-run-summary-no-weight") {
+        renderViewport("19-run-summary-no-weight") {
             RunScreen(
                 run = done,
                 profile = profile,
