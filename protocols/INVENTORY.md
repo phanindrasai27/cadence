@@ -38,7 +38,7 @@ this change. It is the follow-up, not a reason to hold.
 | `claim-tiers-entry-is-expected-an-object` | validate.py | 395 | yes | fuzz: claim_tiers entry as a string |
 | `claim-tiers-must-be-a-list` | validate.py | 390 | yes | fuzz: claim_tiers as a string |
 | `conflict-is-not-a-protocol-id` | validate.py | 857 | yes | fuzz: conflict names an unknown protocol |
-| `counts-is-expected` | validate.py | 1016 | yes | fuzz: wrong type at protocols[0].category |
+| `counts-is-expected` | validate.py | 1032 | yes | fuzz: wrong type at protocols[0].category |
 | `day-duplicate-phase-id-in` | validate.py | 875 | yes | mutation: M29 duplicate phase id |
 | `disclosure-entry-is-expected-an-object` | validate.py | 207 | yes | fuzz: disclosure entry is a number |
 | `disclosure-for-covers-but-never-names-it-expected-one-of-in-the-text` | validate.py | 245 | yes | mutation: M35 disclosure never names its topic |
@@ -50,8 +50,8 @@ this change. It is the follow-up, not a reason to hold.
 | `dose-basis-is-but-carries-no-verified-value` | validate.py | 770 | no | mutation: L14 tested without verified |
 | `dose-basis-needs-a-verified-note-saying-who-opened-what` | validate.py | 772 | no | mutation: L15 tested without verified note |
 | `dose-summary-by-basis-is-stale-run-build-py` | validate.py | 950 | no | mutation: L22 stale dose summary |
-| `dose-summary-groups-misses-or-misplaces` | validate.py | 993 | no | mutation: L22 stale dose summary |
-| `dose-summary-sentence-does-not-state-run-build-py` | validate.py | 980 | no | mutation: L22 stale dose summary |
+| `dose-summary-groups-misses-or-misplaces` | validate.py | 1009 | no | mutation: L22 stale dose summary |
+| `dose-summary-sentence-does-not-state-in-its-own-clause-run-build-py` | validate.py | 996 | no | mutation: L22 stale dose summary |
 | `duplicate-protocol-ids` | validate.py | 668 | yes | mutation: L01 duplicate id |
 | `established-paper-needs-a-url-or-a-doi-a-citation-alone-cannot-be-chec` | validate.py | 178 | yes | mutation: M06 citation: 'some blog post' |
 | `established-tier-requires-at-least-one-paper-well-documented-in-our-ow` | validate.py | 789 | yes | mutation: L10 established without paper |
@@ -121,7 +121,7 @@ this change. It is the follow-up, not a reason to hold.
 | `dose-basis-needs-a-note` | validate.py | 752 | no | unproven |
 | `dose-basis-verified-is-but-its-guard-pins` | validate.py | 756 | no | unproven |
 | `dose-summary-graded-is-expected-run-build-py` | validate.py | 948 | no | unproven |
-| `dose-summary-groups-totals-but-numbers-are-graded-a-row-graded-without` | validate.py | 1000 | no | unproven |
+| `dose-summary-groups-totals-but-numbers-are-graded-a-row-graded-without` | validate.py | 1016 | no | unproven |
 | `dose-summary-sentence-is-missing` | validate.py | 952 | no | unproven |
 | `duplicate-paper-key` | validate.py | 797 | no | unproven |
 | `duplicate-source-key-within-the-protocol` | validate.py | 831 | no | unproven |
