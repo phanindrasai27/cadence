@@ -556,6 +556,21 @@ fun ProtocolSheet(
         )
         Text(protocol.oneLiner, style = Type.body, color = Ink.dim)
 
+        // The two facts that decide whether to trust the entry - how strong the evidence is, and
+        // whether the source has a stake - sat about a thousand pixels down the sheet, past a
+        // verbatim quote. They are the answer to "is this solid?", so they are in the first screen
+        // now. Nothing below moves: the full sections, the caveats and the disclosure text are
+        // where they were, so this is a summary above the argument rather than a shortening of it.
+        Spacer(Modifier.height(Space.s))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(evidenceLabel(protocol.evidence.tier), style = Type.label, color = Ink.accent)
+            val disclosed = protocol.evidence.papers.any { protocol.evidence.disclosuresFor(it.id).isNotEmpty() }
+            if (disclosed) {
+                Text("  ·  ", style = Type.label, color = Ink.muted)
+                Text("industry-funded source", style = Type.label, color = Ink.warn)
+            }
+        }
+
         // What he says, in his name. The contract is explicit that this is never the app's
         // own statement, because several entries assert in his voice what the evidence
         // summary walks back.
