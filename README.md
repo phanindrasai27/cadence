@@ -1,6 +1,6 @@
 # Cadence
 
-A one-screen answer to "what am I doing today", built on the open MoveKit exercise index.
+A one-screen answer to "what am I doing today", built on the open MoveKit exercise index. Every screen is rendered in CI on each change, so a screen that stops drawing fails the build rather than a review.
 
 Open the app and today's session is already there: which exercises, how many sets and reps,
 how long it will take, and roughly what it costs in kcal. Start it and the app walks you
