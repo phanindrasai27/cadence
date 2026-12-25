@@ -80,6 +80,15 @@
       "doi": ""
     },
     {
+      "id": "okamoto-mizuno-2012-jpa-thermal",
+      "citation": "Okamoto-Mizuno K, Mizuno K, Effects of thermal environment on sleep and circadian rhythm, Journal of Physiological Anthropology 31:14, 2012",
+      "requires": [
+        "design"
+      ],
+      "url": "https://doi.org/10.1186/1880-6805-31-14",
+      "doi": "10.1186/1880-6805-31-14"
+    },
+    {
       "id": "roberts-2015-jphys-cold-water",
       "citation": "Roberts LA et al., Post-exercise cold water immersion attenuates acute anabolic signalling and long-term adaptations in muscle to strength training, Journal of Physiology, 2015",
       "requires": [],

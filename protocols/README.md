@@ -32,12 +32,12 @@ Every protocol carries a tier, a plain-language summary of what the human eviden
 
 | Tier | Count |
 | --- | --- |
-| Well established | 5 |
-| Plausible | 10 |
+| Well established | 4 |
+| Plausible | 11 |
 | Thin | 7 |
 | His practice, not evidence | 1 |
 
-The spread is the point. Morning light, evening light, the dark cool room, the caffeine cut-off, walking after meals and alcohol away from bedtime are the ones that hold up; the 90-minute focus block and the caffeine delay are the ones that do not, and the library says so rather than presenting twenty-three equal habits.
+The spread is the point. Morning light, evening light, the caffeine cut-off, walking after meals and alcohol away from bedtime are the ones that hold up; the 90-minute focus block and the caffeine delay are the ones that do not, and the library says so rather than presenting twenty-three equal habits.
 
 ## How the app reads it
 
