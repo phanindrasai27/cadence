@@ -569,7 +569,7 @@
           {
             "claim": "A room that is not too warm helps sleep start and stay.",
             "tier": "plausible",
-            "note": "Heat is the direction the evidence runs: heat exposure raised wakefulness and reduced slow-wave and REM sleep in the laboratory studies this review collects, while cold exposure with bedding in place did not change sleep stages. A cool room is his instruction, not a measured intervention."
+            "note": "Heat is the direction the evidence runs on sleep stages: heat exposure raised wakefulness and reduced slow-wave and REM sleep in the laboratory studies this review collects, while cold exposure with bedding in place did not change sleep stages. The review's own conclusion is not that heat matters more: it says cold may have the greater effect in real life, because cold changes cardiac autonomic response during sleep without changing sleep stages, and it asks for further study. A cool room is his instruction, not a measured intervention."
           },
           {
             "claim": "One to three degrees cooler than the rest of the house is the temperature.",
@@ -599,7 +599,7 @@
             "covers": [
               "design"
             ],
-            "text": "A narrative review, not a trial of a cool bedroom: its method is to collect laboratory thermal-environment studies, most of them small, and its own conclusion on cold is that cold exposure with bedding in place did not change sleep stages.",
+            "text": "A narrative review, not a trial of a cool bedroom: its method is to collect laboratory thermal-environment studies, most of them small. It finds that heat raises wakefulness and cuts slow-wave and REM sleep, and that cold with bedding in place does not change sleep stages but does change cardiac autonomic response; its own conclusion is that cold may have the greater real-life impact, and that further studies are needed.",
             "key": "okamoto-mizuno-2012-jpa-thermal"
           }
         ]
