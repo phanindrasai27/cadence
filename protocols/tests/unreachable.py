@@ -24,7 +24,10 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import paths  # noqa: E402
+import paths  # noqa: E402  (beside this file; resolves the tree from here)
+
+sys.path.insert(0, paths.ROOT)
+import fixture  # noqa: E402  (the one derivation of the validator's module set)
 
 VALIDATOR = paths.path("validate.py")
 FILES = {
@@ -84,10 +87,20 @@ def cases():
 
 
 def run(files, with_checker):
+    """Run the validator once, with the schema layer present or withheld.
+
+    The module set comes from fixture.module_files rather than from a copy of validate.py
+    alone. It used to be validate.py plus, conditionally, schema_check.py, and that left
+    dose.py behind, which validate.py imports at module level: the validator died on import
+    in both configurations, nothing fired, and every candidate read as unreachable in fact.
+    The report was inverted and the harness printed ok. Only schema_check.py is withheld on
+    purpose, because the second configuration is the one without the schema layer.
+    """
     with tempfile.TemporaryDirectory() as tmp:
-        shutil.copy(VALIDATOR, os.path.join(tmp, "validate.py"))
-        if with_checker:
-            shutil.copy(paths.path("schema_check.py"), os.path.join(tmp, "schema_check.py"))
+        for name in ["validate.py"] + fixture.module_files(VALIDATOR):
+            if name == "schema_check.py" and not with_checker:
+                continue
+            shutil.copy(paths.path(name), os.path.join(tmp, name))
         for key, filename in FILES.items():
             with open(os.path.join(tmp, filename), "w", encoding="utf-8") as f:
                 # Each file is written in the convention the validator checks it

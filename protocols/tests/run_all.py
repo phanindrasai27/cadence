@@ -77,6 +77,10 @@ TABLE = {
                             "block, so its green means it produced a file rather than that the tree is right"),
     "levels.py": ("fixture", "every schema refusal must still be refused by name"),
     "inventory.py": ("fixture", "every rule must be accounted for against main's validator"),
+    "materialise.py": ("not a check",
+                      "a tool, not a check: it copies a script and the modules it imports "
+                      "into the directory it is given, so running it bare would write into "
+                      "the tree it is meant to be checking"),
     "paths.py": ("not a check", "a module the other scripts import, not a script; it exits 0 "
                                 "when run, so a bare entry here would read as a check that passed"),
     "delete-dead-rules.py": ("not a check",
