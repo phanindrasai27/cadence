@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Build AT-A-GLANCE.md from protocols.json.
+"""Build the generated parts of the library: dose_summary, and AT-A-GLANCE.md.
 
-The sheet is generated, never edited. It carries the library version, the build
-date, the table of protocols with their evidence tier, the minimal day, the
-excluded list, the evidence scale and every protocol where the app departs from
-Huberman's own instruction.
+Both are copies of the data and neither is edited by hand. dose_summary is the count of
+graded numbers, by basis and by how far each was checked, with the sentence a reader sees
+beside them; the sheet is the table of protocols with their tier, the minimal day, the
+excluded list, the evidence scale and every departure from Huberman's own instruction.
+validate.py checks both against the data, so a copy cannot drift from the thing it copies.
 
-    python3 build.py            # rewrite AT-A-GLANCE.md
-    python3 build.py --check    # exit 1 if AT-A-GLANCE.md is stale or hand-edited
+    python3 build.py            # rewrite dose_summary in protocols.json and AT-A-GLANCE.md
+    python3 build.py --check    # exit 1 if either is stale or hand-edited
 
 Run from the directory holding protocols.json.
 """
@@ -16,6 +17,9 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from dose import summarise  # noqa: E402  (the one enumerator, shared with validate.py)
+
 LIB = os.path.join(HERE, "protocols.json")
 OUT = os.path.join(HERE, "AT-A-GLANCE.md")
 
@@ -115,24 +119,42 @@ def render(lib):
 
 def main():
     with open(LIB, encoding="utf-8") as f:
-        lib = json.load(f)
+        current_data = f.read()
+    lib = json.loads(current_data)
+    lib["dose_summary"] = summarise(lib)
     text = render(lib)
+    # The same dump the file was written with, so an unchanged library round-trips to the
+    # same bytes and a no-op build leaves the tree clean.
+    data = json.dumps(lib, indent=2, ensure_ascii=False) + "\n"
 
     if "--check" in sys.argv:
+        failed = False
+        if data != current_data:
+            print(
+                "FAIL: dose_summary in %s does not match the data it counts "
+                "(stale build, or edited by hand). Run `python3 build.py`." % os.path.basename(LIB)
+            )
+            failed = True
         if not os.path.exists(OUT):
             print(f"FAIL: {OUT} does not exist; run `python3 build.py`")
+            failed = True
+        else:
+            with open(OUT, encoding="utf-8") as f:
+                if f.read() != text:
+                    print(
+                        "FAIL: %s is out of date with protocols.json " % os.path.basename(OUT) +
+                        "(stale build, or edited by hand). Run `python3 build.py`."
+                    )
+                    failed = True
+        if failed:
             return 1
-        with open(OUT, encoding="utf-8") as f:
-            current = f.read()
-        if current != text:
-            print(
-                "FAIL: %s is out of date with protocols.json " % os.path.basename(OUT) +
-                "(stale build, or edited by hand). Run `python3 build.py`."
-            )
-            return 1
-        print("ok: %s matches protocols.json" % os.path.basename(OUT))
+        print("ok: dose_summary and %s match protocols.json" % os.path.basename(OUT))
         return 0
 
+    if data != current_data:
+        with open(LIB, "w", encoding="utf-8") as f:
+            f.write(data)
+        print(f"wrote dose_summary in {LIB}")
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(text)
     print(f"wrote {OUT}")
