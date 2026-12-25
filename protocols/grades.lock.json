@@ -48,7 +48,8 @@
       "window_min": "his_heuristic"
     },
     "cold.exposure": {
-      "duration_min": "his_heuristic"
+      "duration_min": "his_heuristic",
+      "per_week_minutes": "his_heuristic"
     },
     "focus.block": {
       "duration_min": "his_heuristic",
@@ -67,14 +68,6 @@
       "duration_min": "app_default"
     }
   },
-  "pending": {
-    "cold.exposure": {
-      "per_week_minutes": {
-        "basis": "his_heuristic",
-        "why": "the library grades this number and the tree does not yet"
-      }
-    }
-  },
   "not_in_tree": {
     "travel.jetlag": "this entry is not in the tree yet",
     "focus.meditation": "this entry is not in the tree yet"
@@ -82,6 +75,6 @@
   "verified_against": {
     "library_version": "2026.12.24.42",
     "sha256": "66e1b8009bb1ed21d0261b87c3ca291aa2feaf7e8683b929282d41efda5244a0",
-    "how": "Diffed field for field against the library's .42 grade map by the library lane on 2026-12-24: 21 locked grades on 16 entries, two differences and both are already carried here - cold.exposure.per_week_minutes as pending and focus.meditation.duration_min as not_in_tree. No grade moved between .34 and .42; the four note changes did not move a basis."
+    "how": "Diffed field for field against the library's .42 grade map by the library lane on 2026-12-24: 21 locked grades on 16 entries, two differences and both are already carried here - cold.exposure.per_week_minutes (pending then; locked on 2026-12-25 when the field landed, see the commit that moved it) and focus.meditation.duration_min as not_in_tree. No grade moved between .34 and .42; the four note changes did not move a basis."
   }
 }

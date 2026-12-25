@@ -731,6 +731,12 @@ def main():
             err(f"{pid}: carries a duration but no dose_basis for duration_min")
         if not has_duration and "duration_min" in graded:
             err(f"{pid}: grades duration_min but carries no duration")
+        week = practice.get("per_week_minutes")
+        has_week = isinstance(week, list) and len(week) == 2 and (week[1] or 0) > 0
+        if has_week and "per_week_minutes" not in graded:
+            err(f"{pid}: per_week_minutes is ungraded; a weekly total that is a dose needs a basis")
+        if not has_week and "per_week_minutes" in graded:
+            err(f"{pid}: grades per_week_minutes but carries no weekly total")
         window = practice.get("window_min")
         has_window = window is not None and window[0] != window[1]
         if practice.get("window_is_dose"):

@@ -1500,6 +1500,10 @@
         "window_start_kind": "preferred",
         "window_end_kind": "preferred",
         "frequency": "2-4 sessions a week",
+        "per_week_minutes": [
+          11,
+          11
+        ],
         "details": [
           "Early in the day, not close to bedtime: it heats you up afterwards.",
           "End on cold and let the body reheat itself if you want the metabolic effect.",
@@ -1513,6 +1517,11 @@
             "basis": "his_heuristic",
             "note": "The 11 minutes a week is the figure he cites from Søberg's work; the 1 to 5-minute sessions are his range and the underlying paper was not opened here.",
             "effect_size_note": "Whether eleven minutes a week beats three sessions of three minutes is unmeasured; the small studies compared temperatures, not weekly totals."
+          },
+          "per_week_minutes": {
+            "basis": "his_heuristic",
+            "source_key": "newsletter-science-use-cold-exposure-2022",
+            "note": "The eleven minutes traces to Søberg 2021, which recorded what seven winter swimmers habitually did rather than assigning a dose. No trial has compared eleven minutes against another weekly total, so the figure is an observed average, not a tested prescription."
           }
         }
       },
@@ -2632,9 +2641,9 @@
     "A missed protocol produces one short line about what to do next, never a red mark."
   ],
   "dose_summary": {
-    "graded": 24,
+    "graded": 25,
     "by_basis": {
-      "his_heuristic": 17,
+      "his_heuristic": 18,
       "app_default": 3,
       "pooled_range": 2,
       "within_tested_range": 1,
@@ -2644,7 +2653,7 @@
       "abstract_read": 2,
       "methods_read": 2
     },
-    "sentence": "Of 24 numbers, 17 are Huberman's judgement, 2 rest on a study (2 at methods level), 2 are a pooled range nothing tested against another (2 at abstract level), and 3 are ours.",
+    "sentence": "Of 25 numbers, 18 are Huberman's judgement, 2 rest on a study (2 at methods level), 2 are a pooled range nothing tested against another (2 at abstract level), and 3 are ours.",
     "groups": {
       "his_heuristic": [
         {
@@ -2698,6 +2707,10 @@
         {
           "protocol_id": "cold.exposure",
           "field": "duration_min"
+        },
+        {
+          "protocol_id": "cold.exposure",
+          "field": "per_week_minutes"
         },
         {
           "protocol_id": "focus.block",
