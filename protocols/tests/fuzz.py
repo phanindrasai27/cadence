@@ -30,6 +30,7 @@ jsonschema 4.26 (draft-07) on every schema-level case this generator produces:
 script, because the library's own tooling has to run without third-party
 packages.
 """
+import ast
 import concurrent.futures
 import copy
 import json
@@ -397,10 +398,38 @@ def cross_reference_cases(files):
     return cases
 
 
+def helper_modules(validator):
+    """The modules the validator imports from beside itself, by filename.
+
+    Same derivation as the mutation suite's: the fixture copies the validator into a
+    throwaway directory, so whatever it imports from its own directory has to travel.
+    """
+    tree = ast.parse(open(validator, encoding="utf-8").read())
+    beside = os.path.dirname(validator)
+    names = set()
+    for node in ast.walk(tree):
+        # Two shapes, because the validator uses both: `import schema_check` names the module
+        # in node.names, and `from dose import dose_entries` names it in node.module. The first
+        # version of this read only the second, so schema_check.py was never copied, and the
+        # case below that removes it to prove the validator reports a missing checker then
+        # passed for the wrong reason: the file was not there to begin with. Nothing failed.
+        # Both shapes are read for that reason, and the mutation suite's fixture_smoke() is
+        # the guard against the next shape nobody has thought of.
+        modules = []
+        if isinstance(node, ast.Import):
+            modules = [alias.name.split(".")[0] for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            modules = [node.module.split(".")[0]]
+        for module in modules:
+            if os.path.exists(os.path.join(beside, module + ".py")):
+                names.add(module + ".py")
+    return sorted(names)
+
+
 def run(files, files_on_disk):
     skip = files.pop("_skip_helpers", [])
     with tempfile.TemporaryDirectory() as tmp:
-        for name in ("validate.py", "schema_check.py"):
+        for name in ["validate.py"] + helper_modules(paths.path("validate.py")):
             if name in skip:
                 continue
             source = paths.path(name)
