@@ -48,6 +48,15 @@ A challenge is not a preference. "I don't like the ten minutes" is not a challen
 3. CI runs the referee, which is `validate.py`, the mutation suite in `protocols/tests/mutations.py` and `build.py --check` in `ci.yml`. A pull request that changes the data must also name the rule it tests, and the gate in `challenge.yml` fails it otherwise. That is the line between an argument and a change.
 4. It merges when the data validates, the mutation suite still rejects every case it is meant to reject, the sheet is rebuilt, and a person has read the tier you propose. CI checks the arithmetic of a tier. Only a reader can check whether the tier is honest, and that is the part worth arguing about.
 
+## Opening the pull request when you cannot push
+
+A challenge that carries a change needs a branch, and the route in `CONTRIBUTING.md` assumes you can clone and push. If you cannot, a fork and an ordinary fork pull request work the same way.
+
+The route that is not a git client is GitHub's upload page, `/<owner>/<repo>/upload/<branch>/<path>`, and it has one behaviour worth knowing before you use it. Files staged in an earlier visit stay staged after a reload, and a later batch with the same names is silently renamed `protocols (2).json`, `AT-GLANCE (2).md`. A commit made at that point adds the renamed files beside the real ones instead of replacing them, and the page says nothing about it. The file list is the only place the names are shown, so the list is what you read before pressing the button, not the button's own label. Afterwards, check the branch rather than the confirmation page: `git diff --name-only <base>...<branch>` names every file the pull request will carry.
+
+If the list is wrong, this is the way back. Remove the staged entries with the remove control on each row before adding anything else, or leave the page and come back; adding more files on top does not clear them. If the renamed files already reached the branch, they did not replace the real ones, so delete them there (`git rm 'protocols (2).json' 'AT-GLANCE (2).md'`, commit, push), then add the real files under their own names and run the check above again.
+
+
 ## The rules
 
 | Id | Rule | What enforces it |
@@ -66,17 +75,19 @@ A challenge is not a preference. "I don't like the ten minutes" is not a challen
 | R12 | The sheet is generated, never edited. | `build.py --check` |
 | R13 | The library's shape is closed and its references resolve: an unknown key, a protocol placed twice, a one-way conflict, a self-conflict or a dangling id fails the validator. | `validate.py`: the closed objects, the day template and the conflicts; mutations m21, m22, m26 to m30 |
 
-`mutations.lock.json` records every case in the suite and the rule each one targets, and `protocols/tests/mutations.py` fails when its own case list and the lock disagree. Deleting a case is therefore a deliberate edit to a file the suite does not own, which is the same arrangement as `papers.lock.json`: the requirement cannot be deleted along with the thing it governs.
+`mutations.lock.json` records every case in the suite and the rule each one targets, and `lock_drift()` in `protocols/tests/mutations.py` fails the run when the two disagree, in either direction, naming the case and the rule it targets. Deleting a case is therefore a deliberate edit to a file the suite does not own, the same arrangement as `papers.lock.json`: the requirement cannot be deleted along with the thing it governs.
 
 R7 and R8 have no mechanical referee, and saying so is part of the point. A suite can check that a split exists and that its arithmetic holds. It cannot check that the tier you gave a number is the right one.
 
 ## Which files need a challenge
 
-A pull request that changes any of these has to name its rule, because each one can weaken the record or the referee that guards it:
+A pull request that changes either of these has to name its rule:
 
-`protocols/protocols.json`, `protocols/protocols.schema.json`, `protocols/validate.py`, `protocols/tests/mutations.py`, `protocols/tests/mutations.lock.json`, `protocols/challenge_gate.py`, `protocols/test_challenge_gate.py`, `protocols/papers.lock.json`, `protocols/protocols.id-lock.json`, `protocols/build.py`, `protocols/CHALLENGES.md`.
+`protocols/protocols.json`, `protocols/protocols.schema.json`
 
-Removing a rule, a case or a lock entry is a change to the argument, so it needs an argument.
+That is the whole list, and it is exactly the list the gate enforces: `DATA_FILES` in `protocols/challenge_gate.py`, which `challenge.yml` runs. Everything else in `protocols/`, this file included, changes by ordinary pull request. That is deliberate. A challenge is a challenge against a claim in the data, and requiring a challenge to change the rulebook would mean nobody could correct the process without first winning a claim dispute. The tools are guarded by checks that run instead: `protocols/tests/rule-deletion-gate.py` refuses a rule that stops firing without an entry in `protocols/DEAD-RULES.md`, and `lock_drift()` in `mutations.py` fails the run when the suite and `mutations.lock.json` disagree, naming the case and the rule it targets.
+
+A change to one of those files still has to be argued in the pull request. It just does not have to be a challenge.
 
 ## When the rule itself is wrong
 
