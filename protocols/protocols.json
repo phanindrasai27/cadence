@@ -558,12 +558,18 @@
         "window_note": "The window is the app's construction, not a tested dose: -60 to 0 minutes from the sleep anchor, which is this entry's own window_min."
       },
       "evidence": {
-        "tier": "established",
-        "summary": "Light during sleep has controlled evidence of harm at ordinary bedroom brightness (100 lux), and the link between falling core temperature and sleep onset is textbook physiology. The exact room temperature is not established; his 'one to three degrees cooler' is a practical instruction. The tier is for the effect of the room, not for that number.",
+        "tier": "plausible",
+        "summary": "One controlled study, 20 healthy adults, one night at 100 lux against a night below 3 lux: nighttime heart rate rose, heart-rate variability fell, next-morning insulin resistance rose, and sleep shifted toward N2 at the expense of slow-wave and REM sleep, with melatonin unchanged. The same study found no change in sleep fragmentation, in the number or length of wake episodes, or in sleep-wake stage stability, so it does not show that light costs a night's sleep or that darkness buys one. The temperature half is a separate claim: heat raises wakefulness and cuts slow-wave and REM sleep, while cold exposure with bedding in place did not change sleep stages. His 'one to three degrees cooler' is a practical instruction and is graded below.",
         "claim_tiers": [
           {
-            "claim": "A dark, cool room helps sleep start and stay.",
-            "tier": "established"
+            "claim": "One night of ordinary room light during sleep, 100 lux, raises nighttime heart rate, lowers heart-rate variability, raises next-morning insulin resistance and shifts sleep toward N2 at the expense of slow-wave and REM sleep.",
+            "tier": "plausible",
+            "note": "One controlled study, 20 adults, one night, and nothing in this entry replicates it, which is why it is plausible rather than established: the library's own scale reserves established for repeated trials. It measured sleep continuity too, and found no change, so it does not support the claim that a dark room helps sleep start or stay."
+          },
+          {
+            "claim": "A room that is not too warm helps sleep start and stay.",
+            "tier": "plausible",
+            "note": "Heat is the direction the evidence runs: heat exposure raised wakefulness and reduced slow-wave and REM sleep in the laboratory studies this review collects, while cold exposure with bedding in place did not change sleep stages. A cool room is his instruction, not a measured intervention."
           },
           {
             "claim": "One to three degrees cooler than the rest of the house is the temperature.",
@@ -576,6 +582,25 @@
             "citation": "Mason IC et al., Light exposure during sleep impairs cardiometabolic function, PNAS 119(12):e2113290119, 2022",
             "url": "https://www.pnas.org/doi/10.1073/pnas.2113290119",
             "key": "mason-2022-pnas-light-sleep"
+          },
+          {
+            "citation": "Okamoto-Mizuno K, Mizuno K, Effects of thermal environment on sleep and circadian rhythm, Journal of Physiological Anthropology 31:14, 2012",
+            "url": "https://doi.org/10.1186/1880-6805-31-14",
+            "doi": "10.1186/1880-6805-31-14",
+            "note": "a review of laboratory thermal-environment studies: heat increased wakefulness and reduced slow-wave and REM sleep; cold exposure with bedding in place did not change sleep stages",
+            "requires_disclosure": [
+              "design"
+            ],
+            "key": "okamoto-mizuno-2012-jpa-thermal"
+          }
+        ],
+        "disclosures": [
+          {
+            "covers": [
+              "design"
+            ],
+            "text": "A narrative review, not a trial of a cool bedroom: its method is to collect laboratory thermal-environment studies, most of them small, and its own conclusion on cold is that cold exposure with bedding in place did not change sleep stages.",
+            "key": "okamoto-mizuno-2012-jpa-thermal"
           }
         ]
       },
