@@ -246,10 +246,12 @@ The archive ships one `protocols.schema.json` at `$id`
 
 **The two lines are divergent, not a lineage.** Main's 2.3.0 and my 2.0.0 were
 built from the same 1.0.0 file and then went different ways. Mine added
-contraindications, dose_basis, per_week (since removed: #66 deleted the key and the four
+contraindications, dose_basis, per_week (removed by #66, which deleted the key and the four
 validator checks that policed it, because no protocol carried it and the app never accepted
-it), window_is_dose, condition_vocabulary and dose_summary, closed every object, and renamed
-the paper and disclosure fields.
+it; restored on 2026-12-25 as `per_week_minutes`, one number rather than the library's
+session-count object, because cold.exposure's eleven minutes is a graded dose with no field to
+live in), window_is_dose, condition_vocabulary and dose_summary, closed every object, and
+renamed the paper and disclosure fields.
 Main's added a range-checked timestamp pattern, a citation length floor and a
 `variants` flag, and kept the old names. Reading the version numbers as a
 lineage is what made this look like three minor versions of lost work; it was
