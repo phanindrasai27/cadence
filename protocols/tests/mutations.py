@@ -835,12 +835,69 @@ def preconditions(base):
     return True
 
 
+def lock_drift():
+    """Every case in the suite, and every case in the lock, or a named list of the gap.
+
+    The lock is the record of what this suite tests: a case that disappears from the
+    suite is a rule that stops being tested, and a case that appears without a line in
+    the lock has not been argued for. Nothing compared the two until now, so a case
+    could be added or edited and the lock would keep saying what it said before.
+
+    The rule a case targets is the string its refusal has to contain, which is what the
+    lock stores. A case whose expectation is a function is named but not compared: the
+    string does not exist until the case runs.
+    """
+    with open(os.path.join(paths.TESTS, "mutations.lock.json"), encoding="utf-8") as f:
+        lock = json.load(f)
+    entries = {c.get("id"): c for c in lock.get("cases", []) if isinstance(c, dict)}
+    suite = {}
+    for name, _mutate, expected in CASES:
+        suite[name.split()[0]] = (name, expected)
+
+    problems = []
+    for cid, (name, expected) in suite.items():
+        entry = entries.get(cid)
+        if entry is None:
+            rule = expected if isinstance(expected, str) else "an expectation only known at run time"
+            problems.append(
+                f"{name}: in the suite and not in mutations.lock.json; it targets {rule!r}. "
+                "Add it to the lock in the same commit that adds the case."
+            )
+            continue
+        if entry.get("name") != name:
+            problems.append(f"{cid}: the lock calls it {entry.get('name')!r}, the suite calls it {name!r}")
+        locked = entry.get("expected")
+        if isinstance(expected, str) and locked != expected:
+            problems.append(f"{cid}: the lock expects {locked!r}, the suite expects {expected!r}")
+        if expected is None and locked is not None:
+            problems.append(f"{cid}: a control in the suite, carrying the expectation {locked!r} in the lock")
+    for cid, entry in entries.items():
+        if cid not in suite:
+            problems.append(
+                f"{cid} ({entry.get('name')!r}): in mutations.lock.json and not in the suite; a case that "
+                "disappears is a rule that stops being tested"
+            )
+    if lock.get("case_count") != len(suite):
+        problems.append(f"case_count is {lock.get('case_count')}, the suite has {len(suite)} cases")
+    controls = sum(1 for _, _, e in CASES if e is None)
+    if lock.get("control_count") != controls:
+        problems.append(f"control_count is {lock.get('control_count')}, the suite has {controls} controls")
+    return problems
+
+
 def main():
     base = {}
     for key, filename in FILES.items():
         with open(paths.path(filename), encoding="utf-8") as f:
             base[key] = json.load(f)
     if not preconditions(base):
+        return 1
+
+    drift = lock_drift()
+    if drift:
+        print("FAIL: the suite and mutations.lock.json disagree:")
+        for line in drift:
+            print("  " + line)
         return 1
 
     failures = 0

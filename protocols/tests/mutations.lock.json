@@ -1,6 +1,6 @@
 {
  "note": "Every mutation case, with the rule it must fire. A case that disappears from mutations.py fails here, because a suite that shrinks silently is how a rule stops being tested.",
- "case_count": 73,
+ "case_count": 74,
  "control_count": 2,
  "cases": [
   {
@@ -357,6 +357,11 @@
    "id": "M38",
    "name": "M38 schema uses an unimplemented keyword",
    "expected": "not implemented by this checker"
+  },
+  {
+   "id": "M48",
+   "name": "M48 schema bound loosened under the same $id",
+   "expected": "changing SCHEMA_SHA in the same commit"
   },
   {
    "id": "C01",
