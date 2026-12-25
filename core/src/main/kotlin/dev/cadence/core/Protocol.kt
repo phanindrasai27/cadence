@@ -196,7 +196,8 @@ object Protocols {
     )
     internal val APP_KEYS = setOf("title", "line", "why", "done")
     internal val PRACTICE_KEYS = setOf(
-        "anchor", "window_min", "duration_min", "duration_by_condition", "frequency", "details",
+        "anchor", "window_min", "duration_min", "duration_by_condition", "frequency",
+        "per_week_minutes", "details",
         "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis",
         "window_start_kind", "window_end_kind"
     )
