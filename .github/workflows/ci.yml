@@ -88,9 +88,12 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          cp protocols/protocols.json protocols/validate.py protocols/schema_check.py \
-             protocols/protocols.schema.json protocols/papers.lock.json \
-             protocols/protocols.id-lock.json protocols/build.py "$work"/
+          # Every module beside the validator travels with it. Naming them one at a time is
+          # how the next one arrives as a ModuleNotFoundError in CI: dose.py landed, the
+          # validator imported it, and this step failed on a change that was green in the tree.
+          cp protocols/*.py "$work"/
+          cp protocols/protocols.json protocols/protocols.schema.json protocols/papers.lock.json \
+             protocols/protocols.id-lock.json "$work"/
           ( cd "$work" && python3 validate.py )
       # The schema declares practice keys, validate.py requires some of them, and Protocol.kt
       # rejects any it does not know. Three lists in three files, and nothing compared them until
@@ -103,10 +106,11 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          cp protocols/protocols.json protocols/validate.py protocols/schema_check.py \
-             protocols/protocols.schema.json protocols/papers.lock.json \
-             protocols/protocols.id-lock.json protocols/build.py \
-             protocols/AT-A-GLANCE.md "$work"/
+          # Same list as the validator step, for the same reason: build.py imports dose.py,
+          # and a step that copies only the script it names fails on the module beside it.
+          cp protocols/*.py "$work"/
+          cp protocols/protocols.json protocols/protocols.schema.json protocols/papers.lock.json \
+             protocols/protocols.id-lock.json protocols/AT-A-GLANCE.md "$work"/
           ( cd "$work" && python3 build.py --check )
       # The only thing in the tree that proves the validator rejects what it claims to
       # reject. A validator nobody has tried to break is a gate that proves nothing.
