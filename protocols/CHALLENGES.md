@@ -48,6 +48,13 @@ A challenge is not a preference. "I don't like the ten minutes" is not a challen
 3. CI runs the referee, which is `validate.py`, the mutation suite in `protocols/tests/mutations.py` and `build.py --check` in `ci.yml`. A pull request that changes the data must also name the rule it tests, and the gate in `challenge.yml` fails it otherwise. That is the line between an argument and a change.
 4. It merges when the data validates, the mutation suite still rejects every case it is meant to reject, the sheet is rebuilt, and a person has read the tier you propose. CI checks the arithmetic of a tier. Only a reader can check whether the tier is honest, and that is the part worth arguing about.
 
+## Opening the pull request when you cannot push
+
+A challenge that carries a change needs a branch, and the route in `CONTRIBUTING.md` assumes you can clone and push. If you cannot, a fork and an ordinary fork pull request work the same way.
+
+The route that is not a git client is GitHub's upload page, `/<owner>/<repo>/upload/<branch>/<path>`, and it has one behaviour worth knowing before you use it. Files staged in an earlier visit stay staged after a reload, and a later batch with the same names is silently renamed `protocols (2).json`, `AT-GLANCE (2).md`. A commit made at that point adds the renamed files beside the real ones instead of replacing them, and the page says nothing about it. The file list is the only place the names are shown, so the list is what you read before pressing the button, not the button's own label. Afterwards, check the branch rather than the confirmation page: `git diff --name-only <base>...<branch>` names every file the pull request will carry.
+
+
 ## The rules
 
 | Id | Rule | What enforces it |
