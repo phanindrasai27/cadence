@@ -64,7 +64,7 @@ def schema_practice_keys():
 
 def kotlin_accepted_keys():
     text = open(PROTOCOL_KT, encoding="utf-8").read()
-    m = re.search(r"private val PRACTICE_KEYS = setOf\((.*?)\)\s*\n", text, re.S)
+    m = re.search(r"(?:private|internal) val PRACTICE_KEYS = setOf\((.*?)\)\s*\n", text, re.S)
     if not m:
         raise AssertionError("PRACTICE_KEYS not found in Protocol.kt")
     return set(re.findall(r'"([^"]+)"', m.group(1)))
