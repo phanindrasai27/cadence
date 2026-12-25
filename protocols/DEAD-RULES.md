@@ -430,3 +430,18 @@ by the prefix rule, which catches a scheduling verb in an action whatever the li
 If someone later wants the assertions back, the place for them is a case in
 mutations.py, where a source edit that breaks the shape turns a test red instead of
 turning the validator red for everyone running it.
+
+## 6. Reworded, and the old id retired
+
+One rule changed its words rather than its job. The id is a slug of the literal text a
+rule prints, so rewording it retires the old id and registers a new one; the case that
+fires it still fires it, and the gate sees a rule leave unless the departure is written
+down here.
+
+| Old id | Replaced by |
+| --- | --- |
+| `dose_summary.by_basis is stale; run build.py` | `dose_summary.by_basis is ...; run build.py`, which now prints the basis it found and the basis the data supports, the way the `graded` rule beside it prints both counts |
+
+The check is unchanged in what it refuses. What changed is what it tells the reader: a
+stale `by_basis` used to name a command and nothing else, and a reader could not tell
+which basis had moved.

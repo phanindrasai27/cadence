@@ -51,6 +51,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dose import dose_entries  # noqa: E402  (the one enumerator, shared with build.py)
+
 try:
     import schema_check
 except ImportError:  # fail closed rather than skipping the schema half of the contract
@@ -469,30 +472,6 @@ def check_if_missed(pid, p):
             )
         if message.strip():
             err(f"{pid}: reference_only must keep if_missed.message empty; there is nothing to have missed")
-
-
-def dose_entries(practice):
-    """Every graded number in a practice, in one place.
-
-    Two shapes hold a grade: the field-keyed map under practice.dose_basis, and a
-    condition row under practice.duration_by_condition that carries its own
-    dose_basis. A condition row whose duration_min is [0, 0] says "no change for
-    this condition" and is not a number, which is the same exclusion the library's
-    own count makes.
-    """
-    for field, grade in (practice.get("dose_basis") or {}).items():
-        # A [0, 0] duration is not a duration, so a grade filed under it is not a
-        # number. This is a guard on the count rather than a rule with its own case:
-        # a duration_min grade on a [0, 0] pair already fails the per-protocol rule
-        # "grades duration_min but carries no duration", which runs first.
-        if field == "duration_min" and practice.get("duration_min") == [0, 0]:
-            continue
-        yield field, grade
-    for row in practice.get("duration_by_condition") or []:
-        grade = row.get("dose_basis")
-        if not grade:
-            continue
-        yield f"duration_by_condition[{row.get('condition', '?')}]", grade
 
 
 def schema_at(schema, path):
@@ -970,7 +949,10 @@ def main():
     if summary.get("graded") != sum(counts_b.values()):
         err(f"dose_summary.graded is {summary.get('graded')!r}, expected {sum(counts_b.values())}; run build.py")
     if summary.get("by_basis") != counts_b:
-        err("dose_summary.by_basis is stale; run build.py")
+        err(
+            f"dose_summary.by_basis is {summary.get('by_basis')!r}, expected {counts_b!r}; "
+            "run build.py"
+        )
     if not summary.get("sentence"):
         err("dose_summary.sentence is missing")
 
