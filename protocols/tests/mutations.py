@@ -801,10 +801,12 @@ def helper_modules(validator):
     names = set()
     for node in ast.walk(tree):
         # Two shapes, because the validator uses both: `import schema_check` names the module
-        # in node.names, and `from dose import dose_entries` names it in node.module. Reading
-        # only one of them is how schema_check.py went missing while the derivation looked
-        # right, and the validator's own graceful path then reported it as a missing checker
-        # rather than as a broken fixture.
+        # in node.names, and `from dose import dose_entries` names it in node.module. The first
+        # version of this read only the second. schema_check.py was then not copied, and the
+        # suite reported 46 rejected and 26 skipped where it should have reported 69 and 3:
+        # a fixture that had lost a module presented as a suite with fewer cases, not as a
+        # broken suite. Nothing failed. The counts were the only evidence, which is why both
+        # shapes are read here and why fixture_smoke() exists below them.
         modules = []
         if isinstance(node, ast.Import):
             modules = [alias.name.split(".")[0] for alias in node.names]

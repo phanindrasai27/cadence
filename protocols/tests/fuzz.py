@@ -409,10 +409,12 @@ def helper_modules(validator):
     names = set()
     for node in ast.walk(tree):
         # Two shapes, because the validator uses both: `import schema_check` names the module
-        # in node.names, and `from dose import dose_entries` names it in node.module. Reading
-        # only one of them is how schema_check.py went missing while the derivation looked
-        # right, and the validator's own graceful path then reported it as a missing checker
-        # rather than as a broken fixture.
+        # in node.names, and `from dose import dose_entries` names it in node.module. The first
+        # version of this read only the second, so schema_check.py was never copied, and the
+        # case below that removes it to prove the validator reports a missing checker then
+        # passed for the wrong reason: the file was not there to begin with. Nothing failed.
+        # Both shapes are read for that reason, and the mutation suite's fixture_smoke() is
+        # the guard against the next shape nobody has thought of.
         modules = []
         if isinstance(node, ast.Import):
             modules = [alias.name.split(".")[0] for alias in node.names]
