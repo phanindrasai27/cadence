@@ -29,7 +29,10 @@ def materialise(destination, scripts):
     """Copy each script and its module set into destination, once each."""
     copied = []
     for script in scripts:
-        for name in [script] + fixture.module_files(paths.path(script)):
+        source = paths.path(script)
+        if not os.path.exists(source):
+            raise SystemExit("no such file beside the validator: %s" % script)
+        for name in [script] + fixture.module_files(source):
             target = os.path.join(destination, name)
             if target in copied:
                 continue

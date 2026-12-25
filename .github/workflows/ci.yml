@@ -214,8 +214,12 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          cp protocols/protocols.json protocols/validate.py protocols/schema_check.py \
-             protocols/protocols.schema.json protocols/papers.lock.json "$work"/
+          # The validator's module set comes from the one derivation, not from a list here.
+          # It used to be a list, and the list was missing dose.py: validate.py died on import,
+          # which is a non-zero exit, so this step passed without ever witnessing the refusal it
+          # exists to witness. Only protocols.id-lock.json is withheld, on purpose.
+          python3 protocols/tests/materialise.py "$work" validate.py
+          cp protocols/protocols.json protocols/protocols.schema.json protocols/papers.lock.json "$work"/
           if ( cd "$work" && python3 validate.py ); then
             echo "validate.py passed without protocols.id-lock.json; the id lock is not enforced" >&2
             exit 1
