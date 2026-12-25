@@ -58,6 +58,29 @@ jobs:
       # would read as a test failure. Costs nothing once the distribution is cached.
       - name: Set up the Gradle wrapper
         run: ./gradlew --version
+      # Robolectric downloads its android-all jars from Maven Central inside the test JVM the
+      # first time a test needs one, so this job used to depend on Maven Central at test time:
+      # a slow minute turned a green tree red with a download error instead of a test failure
+      # (#154). The jars land in ~/.m2/repository, so keep that directory between runs and warm
+      # it in a step of its own, where a fetch failure reads as a fetch failure and is allowed to
+      # retry. The step below then runs with the jars already in place.
+      - name: Cache the Robolectric jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-4.13-${{ hashFiles('app/build.gradle.kts') }}
+      - name: Warm the Robolectric jars
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testDebugUnitTest --tests 'dev.cadence.app.PlainComposeHostTest' --stacktrace; then
+              exit 0
+            fi
+            echo "attempt ${attempt}: the jars could not be fetched; retrying in 10s" >&2
+            sleep 10
+          done
+          echo "Robolectric's jars could not be fetched after three attempts: this is the download, not a test" >&2
+          exit 1
       - name: Run every app test, and render every screen
         run: ./gradlew :app:testDebugUnitTest --stacktrace
       - uses: actions/upload-artifact@v4
