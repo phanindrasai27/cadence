@@ -203,7 +203,7 @@ object Protocols {
     )
     // 2.4.0 grades the dose instead of asserting it. The grade is closed like everything
     // else, so a basis the schema does not name is a load error rather than a field to skip.
-    internal val DOSE_BASIS_KEYS = setOf("duration_min", "window_min")
+    internal val DOSE_BASIS_KEYS = setOf("duration_min", "window_min", "per_week_minutes")
     internal val DOSE_KEYS = setOf(
         "basis", "note", "effect_size_note", "source_key", "verified", "verified_note"
     )
