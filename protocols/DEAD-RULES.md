@@ -442,6 +442,7 @@ down here.
 | --- | --- |
 | `dose_summary.by_basis is stale; run build.py` | `dose_summary.by_basis is ...; run build.py`, which now prints the basis it found and the basis the data supports, the way the `graded` rule beside it prints both counts |
 
-The check is unchanged in what it refuses. What changed is what it tells the reader: a
-stale `by_basis` used to name a command and nothing else, and a reader could not tell
-which basis had moved.
+The check is unchanged in what it refuses, and nothing was withdrawn: the same case still
+fires it, and after the lock was regenerated the gate reports 67 rules, 0 gone, 0 added.
+What changed is what it tells the reader. A stale `by_basis` used to name a command and
+nothing else, so a reader could not tell which basis had moved.
