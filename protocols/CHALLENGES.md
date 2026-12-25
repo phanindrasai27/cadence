@@ -75,7 +75,7 @@ If the list is wrong, this is the way back. Remove the staged entries with the r
 | R12 | The sheet is generated, never edited. | `build.py --check` |
 | R13 | The library's shape is closed and its references resolve: an unknown key, a protocol placed twice, a one-way conflict, a self-conflict or a dangling id fails the validator. | `validate.py`: the closed objects, the day template and the conflicts; mutations m21, m22, m26 to m30 |
 
-`mutations.lock.json` records every case in the suite and the rule each one targets. Nothing yet compares it with the case list in `protocols/tests/mutations.py`, so editing a case without the lock is possible today, and that gap is exactly what the lock exists to close. Deleting a case is meant to be a deliberate edit to a file the suite does not own, the same arrangement as `papers.lock.json`, where the requirement cannot be deleted along with the thing it governs.
+`mutations.lock.json` records every case in the suite and the rule each one targets, and `lock_drift()` in `protocols/tests/mutations.py` fails the run when the two disagree, in either direction, naming the case and the rule it targets. Deleting a case is therefore a deliberate edit to a file the suite does not own, the same arrangement as `papers.lock.json`: the requirement cannot be deleted along with the thing it governs.
 
 R7 and R8 have no mechanical referee, and saying so is part of the point. A suite can check that a split exists and that its arithmetic holds. It cannot check that the tier you gave a number is the right one.
 
@@ -85,7 +85,7 @@ A pull request that changes either of these has to name its rule:
 
 `protocols/protocols.json`, `protocols/protocols.schema.json`
 
-That is the whole list, and it is exactly the list the gate enforces: `DATA_FILES` in `protocols/challenge_gate.py`, which `challenge.yml` runs. Everything else in `protocols/`, this file included, changes by ordinary pull request. That is deliberate. A challenge is a challenge against a claim in the data, and requiring a challenge to change the rulebook would mean nobody could correct the process without first winning a claim dispute. The tools are guarded by checks that run instead: `protocols/tests/rule-deletion-gate.py` refuses a rule that stops firing without an entry in `protocols/DEAD-RULES.md`. `mutations.lock.json` records every mutation case and the rule it targets, but nothing yet compares it with the case list in `mutations.py`, so a case can be edited without the lock and nothing says so. That is a gap in the suite, not a licence to edit the lock.
+That is the whole list, and it is exactly the list the gate enforces: `DATA_FILES` in `protocols/challenge_gate.py`, which `challenge.yml` runs. Everything else in `protocols/`, this file included, changes by ordinary pull request. That is deliberate. A challenge is a challenge against a claim in the data, and requiring a challenge to change the rulebook would mean nobody could correct the process without first winning a claim dispute. The tools are guarded by checks that run instead: `protocols/tests/rule-deletion-gate.py` refuses a rule that stops firing without an entry in `protocols/DEAD-RULES.md`, and `lock_drift()` in `mutations.py` fails the run when the suite and `mutations.lock.json` disagree, naming the case and the rule it targets.
 
 A change to one of those files still has to be argued in the pull request. It just does not have to be a challenge.
 
