@@ -92,6 +92,12 @@ jobs:
              protocols/protocols.schema.json protocols/papers.lock.json \
              protocols/protocols.id-lock.json protocols/build.py "$work"/
           ( cd "$work" && python3 validate.py )
+      # The schema declares practice keys, validate.py requires some of them, and Protocol.kt
+      # rejects any it does not know. Three lists in three files, and nothing compared them until
+      # this test; it sat beside protocols/tests/ and outside the scan, so it ran nowhere.
+      - name: The schema, the validator and the app agree about a practice
+        run: python3 protocols/tests/test_contract_parity.py
+
       # AT-A-GLANCE.md is generated from the data; a stale sheet is a lie in the docs.
       - name: The sheet matches the data
         run: |

@@ -64,7 +64,7 @@ SCHEMA = os.path.join(HERE, "protocols.schema.json")
 # A schema's identity is its digest, not the $id inside it: two documents in
 # circulation both call themselves 2.4.0. Changing the schema means changing this
 # line in the same commit.
-SCHEMA_SHA = "65a533fd5d5e0fc13096149b821aa2a3e86e9a04c9b808eecf437f43a20160c6"
+SCHEMA_SHA = "11683db3f0777955aa1a5a1282555e3c56b8977eb2db628560e2f7a553290837"
 
 REQUIRED = [
     "id", "name", "category", "optionality", "one_liner", "what_it_is",
@@ -72,9 +72,12 @@ REQUIRED = [
     "app", "tags",
 ]
 PRACTICE_KEYS = [
-    "anchor", "window_min", "duration_min", "frequency", "details",
+    "anchor", "window_min", "duration_min", "details",
     "window_start_kind", "window_end_kind",
 ]
+# frequency is not in that list because it is optional: an entry may say how often with a
+# graded per_week_minutes instead. The either/or between the two is enforced below, because
+# the schema checker implements a subset of keywords and cannot express a conditional.
 # A window has two boundaries and they are not the same kind of thing. "required" is a
 # deadline: it may move earlier and never later. "preferred" is a preference or a state: it may
 # move either way. The planner reads the boundary it is moving, not the entry.
@@ -728,6 +731,12 @@ def main():
             err(f"{pid}: carries a duration but no dose_basis for duration_min")
         if not has_duration and "duration_min" in graded:
             err(f"{pid}: grades duration_min but carries no duration")
+        week = practice.get("per_week_minutes")
+        has_week = isinstance(week, list) and len(week) == 2 and (week[1] or 0) > 0
+        if has_week and "per_week_minutes" not in graded:
+            err(f"{pid}: per_week_minutes is ungraded; a weekly total that is a dose needs a basis")
+        if not has_week and "per_week_minutes" in graded:
+            err(f"{pid}: grades per_week_minutes but carries no weekly total")
         window = practice.get("window_min")
         has_window = window is not None and window[0] != window[1]
         if practice.get("window_is_dose"):
@@ -772,6 +781,17 @@ def main():
                     err(f"{pid}: dose_basis.{field} needs a verified_note saying who opened what")
             elif g.get("verified"):
                 err(f"{pid}: dose_basis.{field} carries verified but is not tested")
+
+        # How often has two legal forms and the schema cannot express the choice: a
+        # frequency string, or a graded per_week_minutes. One of the two has to say it.
+        # The rule lives here by choice rather than by oversight, because schema_check.py
+        # implements a subset of keywords and has no conditional.
+        has_frequency = bool((practice.get("frequency") or "").strip())
+        if not has_frequency and "per_week_minutes" not in graded:
+            err(
+                f"{pid}: carries neither a frequency nor a graded per_week; one of the two "
+                "has to say how often"
+            )
 
         ev = p.get("evidence", {})
         if ev.get("tier") not in tiers:

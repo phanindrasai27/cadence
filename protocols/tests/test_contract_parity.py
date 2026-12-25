@@ -22,9 +22,11 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VALIDATE = os.path.join(HERE, "validate.py")
-SCHEMA = os.path.join(HERE, "protocols.schema.json")
-PROTOCOL_KT = os.path.join(HERE, "..", "core", "src", "main", "kotlin", "dev", "cadence", "core", "Protocol.kt")
+PROTOCOLS = os.path.dirname(HERE)
+VALIDATE = os.path.join(PROTOCOLS, "validate.py")
+SCHEMA = os.path.join(PROTOCOLS, "protocols.schema.json")
+PROTOCOL_KT = os.path.join(PROTOCOLS, "..", "core", "src", "main", "kotlin", "dev", "cadence",
+                           "core", "Protocol.kt")
 
 
 def python_required_keys():
@@ -64,7 +66,7 @@ def schema_practice_keys():
 
 def kotlin_accepted_keys():
     text = open(PROTOCOL_KT, encoding="utf-8").read()
-    m = re.search(r"private val PRACTICE_KEYS = setOf\((.*?)\)\s*\n", text, re.S)
+    m = re.search(r"(?:private|internal) val PRACTICE_KEYS = setOf\((.*?)\)\s*\n", text, re.S)
     if not m:
         raise AssertionError("PRACTICE_KEYS not found in Protocol.kt")
     return set(re.findall(r'"([^"]+)"', m.group(1)))

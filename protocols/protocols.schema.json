@@ -445,7 +445,6 @@
       "anchor",
       "window_min",
       "duration_min",
-      "frequency",
       "details"
      ],
      "properties": {
@@ -510,6 +509,15 @@
       },
       "frequency": {
        "type": "string"
+      },
+      "per_week_minutes": {
+       "type": "array",
+       "items": {
+        "type": "integer"
+       },
+       "minItems": 2,
+       "maxItems": 2,
+       "description": "The weekly total in minutes, as [min, max], when the source states how much per week rather than only how often. A number here is a dose, so it needs a dose_basis.per_week_minutes grade; an entry that states only a session count says so in frequency and leaves this absent. It exists because the weekly total used to live in the prose of frequency, where nothing could check it. The app accepts the key and does not schedule from it yet."
       },
       "details": {
        "type": "array",

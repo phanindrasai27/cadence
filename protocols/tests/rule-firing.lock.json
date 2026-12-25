@@ -92,6 +92,12 @@
       ]
     },
     {
+      "fragment": ": per_week_minutes is ungraded; a weekly total that is a dose needs a basis",
+      "proven_by": [
+        "mutation: L19 week total ungraded"
+      ]
+    },
+    {
       "fragment": ": reference_only must carry the not_advice tag",
       "proven_by": [
         "fuzz: reference_only without the not_advice tag"

@@ -196,13 +196,14 @@ object Protocols {
     )
     internal val APP_KEYS = setOf("title", "line", "why", "done")
     internal val PRACTICE_KEYS = setOf(
-        "anchor", "window_min", "duration_min", "duration_by_condition", "frequency", "details",
+        "anchor", "window_min", "duration_min", "duration_by_condition", "frequency",
+        "per_week_minutes", "details",
         "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis",
         "window_start_kind", "window_end_kind"
     )
     // 2.4.0 grades the dose instead of asserting it. The grade is closed like everything
     // else, so a basis the schema does not name is a load error rather than a field to skip.
-    internal val DOSE_BASIS_KEYS = setOf("duration_min", "window_min")
+    internal val DOSE_BASIS_KEYS = setOf("duration_min", "window_min", "per_week_minutes")
     internal val DOSE_KEYS = setOf(
         "basis", "note", "effect_size_note", "source_key", "verified", "verified_note"
     )
