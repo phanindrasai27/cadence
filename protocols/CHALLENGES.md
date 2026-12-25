@@ -79,11 +79,13 @@ R7 and R8 have no mechanical referee, and saying so is part of the point. A suit
 
 ## Which files need a challenge
 
-A pull request that changes any of these has to name its rule, because each one can weaken the record or the referee that guards it:
+A pull request that changes either of these has to name its rule:
 
-`protocols/protocols.json`, `protocols/protocols.schema.json`, `protocols/validate.py`, `protocols/tests/mutations.py`, `protocols/tests/mutations.lock.json`, `protocols/challenge_gate.py`, `protocols/test_challenge_gate.py`, `protocols/papers.lock.json`, `protocols/protocols.id-lock.json`, `protocols/build.py`, `protocols/CHALLENGES.md`.
+`protocols/protocols.json`, `protocols/protocols.schema.json`
 
-Removing a rule, a case or a lock entry is a change to the argument, so it needs an argument.
+That is the whole list, and it is exactly the list the gate enforces: `DATA_FILES` in `protocols/challenge_gate.py`, which `challenge.yml` runs. Everything else in `protocols/`, this file included, changes by ordinary pull request. That is deliberate. A challenge is a challenge against a claim in the data, and requiring a challenge to change the rulebook would mean nobody could correct the process without first winning a claim dispute. The tools are guarded by checks that run instead: `protocols/tests/rule-deletion-gate.py` refuses a rule that stops firing without an entry in `protocols/DEAD-RULES.md`, and `mutations.py` fails when its own case list and `mutations.lock.json` disagree.
+
+A change to one of those files still has to be argued in the pull request. It just does not have to be a challenge.
 
 ## When the rule itself is wrong
 
