@@ -22,9 +22,11 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VALIDATE = os.path.join(HERE, "validate.py")
-SCHEMA = os.path.join(HERE, "protocols.schema.json")
-PROTOCOL_KT = os.path.join(HERE, "..", "core", "src", "main", "kotlin", "dev", "cadence", "core", "Protocol.kt")
+PROTOCOLS = os.path.dirname(HERE)
+VALIDATE = os.path.join(PROTOCOLS, "validate.py")
+SCHEMA = os.path.join(PROTOCOLS, "protocols.schema.json")
+PROTOCOL_KT = os.path.join(PROTOCOLS, "..", "core", "src", "main", "kotlin", "dev", "cadence",
+                           "core", "Protocol.kt")
 
 
 def python_required_keys():

@@ -59,6 +59,8 @@ TABLE = {
                                       "recorded in protocols/DEAD-RULES.md as gone"),
     "test_rule_deletion_gate.py": ("bare", "the gate's refusal path must be witnessed: run_all only "
                                            "exercises the pass path against a clean tree"),
+    "test_contract_parity.py": ("bare", "the schema, the validator and the app must agree about what "
+                                        "a practice may contain"),
     "make-rule-firing-lock.py": ("not a check",
                                  "a generator, not a check: it rewrites rule-firing.lock.json, which is "
                                  "what rule-deletion-gate.py compares against, and running it on every "
