@@ -31,6 +31,8 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import paths  # noqa: E402  (beside this file; resolves the tree from here)
+sys.path.insert(0, paths.ROOT)
+from fixture import module_files  # noqa: E402  (the one derivation of the module set)
 
 
 class FixtureError(Exception):
@@ -788,36 +790,6 @@ CASES = [
 ]
 
 
-def helper_modules(validator):
-    """The modules the validator imports from beside itself, by filename.
-
-    The fixture runs the validator in a throwaway directory, so every module it imports
-    from its own directory has to be copied there too. Derived from the imports rather
-    than listed, because a list carries the modules that existed when it was written and
-    the next one arrives as a broken fixture that reads as broken rules.
-    """
-    tree = ast.parse(open(validator, encoding="utf-8").read())
-    beside = os.path.dirname(validator)
-    names = set()
-    for node in ast.walk(tree):
-        # Two shapes, because the validator uses both: `import schema_check` names the module
-        # in node.names, and `from dose import dose_entries` names it in node.module. The first
-        # version of this read only the second. schema_check.py was then not copied, and the
-        # suite reported 46 rejected and 26 skipped where it should have reported 69 and 3:
-        # a fixture that had lost a module presented as a suite with fewer cases, not as a
-        # broken suite. Nothing failed. The counts were the only evidence, which is why both
-        # shapes are read here and why fixture_smoke() exists below them.
-        modules = []
-        if isinstance(node, ast.Import):
-            modules = [alias.name.split(".")[0] for alias in node.names]
-        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
-            modules = [node.module.split(".")[0]]
-        for module in modules:
-            if os.path.exists(os.path.join(beside, module + ".py")):
-                names.add(module + ".py")
-    return sorted(names)
-
-
 def fixture_smoke(base):
     """Run the copied validator once on the untouched data, before any case is judged.
 
@@ -842,7 +814,7 @@ def run(files, validator=VALIDATOR):
         shutil.copy(validator, os.path.join(tmp, "validate.py"))
         # The validator's own modules travel with it, derived from its own imports rather
         # than listed here: a list is today's modules, and the next one is a bug deferred.
-        for helper_name in helper_modules(validator):
+        for helper_name in module_files(validator):
             shutil.copy(
                 os.path.join(os.path.dirname(validator), helper_name),
                 os.path.join(tmp, helper_name),

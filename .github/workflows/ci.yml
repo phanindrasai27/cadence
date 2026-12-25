@@ -126,10 +126,12 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          # Every module beside the validator travels with it. Naming them one at a time is
-          # how the next one arrives as a ModuleNotFoundError in CI: dose.py landed, the
-          # validator imported it, and this step failed on a change that was green in the tree.
-          cp protocols/*.py "$work"/
+          # Every module beside the validator travels with it, through the one derivation the
+          # fixtures also use: naming them one at a time is how the next one arrives as a
+          # ModuleNotFoundError in CI (dose.py landed, the validator imported it, and this step
+          # failed on a change that was green in the tree), and `cp protocols/*.py` copied what
+          # was in the directory rather than what the validator needs.
+          python3 protocols/tests/materialise.py "$work" validate.py
           cp protocols/protocols.json protocols/protocols.schema.json protocols/papers.lock.json \
              protocols/protocols.id-lock.json "$work"/
           ( cd "$work" && python3 validate.py )
@@ -144,9 +146,9 @@ jobs:
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          # Same list as the validator step, for the same reason: build.py imports dose.py,
-          # and a step that copies only the script it names fails on the module beside it.
-          cp protocols/*.py "$work"/
+          # Same derivation as the validator step, for the same reason: build.py imports
+          # dose.py, and a step that copies only the script it names fails on the module beside it.
+          python3 protocols/tests/materialise.py "$work" build.py
           cp protocols/protocols.json protocols/protocols.schema.json protocols/papers.lock.json \
              protocols/protocols.id-lock.json protocols/AT-A-GLANCE.md "$work"/
           ( cd "$work" && python3 build.py --check )
