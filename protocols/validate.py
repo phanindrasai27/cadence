@@ -109,7 +109,10 @@ SCHEDULING_PREFIXES = (
 BASIS_ALLOWED = {"tested", "within_tested_range", "pooled_range", "his_heuristic", "app_default"}
 EVIDENCE_BASES = {"tested", "within_tested_range", "pooled_range"}
 VERIFIED_VALUES = {"abstract_read", "methods_read", "as_described"}
-DOSE_FIELDS = {"duration_min", "duration_by_condition", "window_min", "per_week_minutes"}
+# The keys a practice.dose_basis may carry: the fields that hold a number. A condition row is
+# graded inside the row (duration_by_condition[i].dose_basis), not by a key of its own here, so a
+# list-level grade has no field to describe and the app has no key to read it with.
+DOSE_FIELDS = {"duration_min", "window_min", "per_week_minutes"}
 
 ALLOWED_DISCLOSURE_KEYS = {"key", "covers", "text"}
 # A disclosure has to name the topic it claims to discharge, in words. The
