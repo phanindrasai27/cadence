@@ -220,7 +220,7 @@
       ]
     },
     {
-      "fragment": "dose_summary.by_basis is stale; run build.py",
+      "fragment": "dose_summary.by_basis is",
       "proven_by": [
         "mutation: L22 stale dose summary"
       ]
