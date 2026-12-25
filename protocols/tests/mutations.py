@@ -791,9 +791,13 @@ def run(files, validator=VALIDATOR):
     """Validate one mutated file set in a throwaway directory."""
     with tempfile.TemporaryDirectory() as tmp:
         shutil.copy(validator, os.path.join(tmp, "validate.py"))
-        helper = os.path.join(os.path.dirname(validator), "schema_check.py")
-        if os.path.exists(helper):
-            shutil.copy(helper, os.path.join(tmp, "schema_check.py"))
+        # The validator's own modules travel with it: a fixture that copies the script and
+        # leaves a module behind runs an ImportError, which reads as a rule that stopped
+        # firing rather than as a broken fixture.
+        for helper_name in ("schema_check.py", "dose.py"):
+            helper = os.path.join(os.path.dirname(validator), helper_name)
+            if os.path.exists(helper):
+                shutil.copy(helper, os.path.join(tmp, helper_name))
         for key, filename in FILES.items():
             if key not in files:
                 continue

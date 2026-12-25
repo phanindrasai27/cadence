@@ -400,7 +400,7 @@ def cross_reference_cases(files):
 def run(files, files_on_disk):
     skip = files.pop("_skip_helpers", [])
     with tempfile.TemporaryDirectory() as tmp:
-        for name in ("validate.py", "schema_check.py"):
+        for name in ("validate.py", "schema_check.py", "dose.py"):
             if name in skip:
                 continue
             source = paths.path(name)
