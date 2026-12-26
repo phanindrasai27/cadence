@@ -112,13 +112,48 @@ object Planner {
     /** A session is exercises, not a fixed number of them: longer asks need more blocks. */
     private fun maxBlocks(minutes: Int): Int = (minutes / 3).coerceIn(5, 14)
 
+    /**
+     * Movements the muscle queue never asks for. Mobility and stretching are not training
+     * volume, a carry has no rep prescription worth guessing, and cardio is not a muscle:
+     * it is added deliberately by [plan] when the week is short of it, so letting the queue
+     * pick it would both displace strength work and credit a muscle for a run.
+     */
     private val skippedPatterns = setOf(Pattern.Mobility, Pattern.Stretch, Pattern.Cardio, Pattern.Carry)
 
-    /** Exercises this profile can actually do today. */
-    fun eligible(catalog: List<Exercise>, profile: Profile): List<Exercise> = catalog.filter { ex ->
+    /**
+     * Minutes of conditioning a week should carry before the generator stops adding it.
+     *
+     * A coaching default, not a number from the dataset: ordinary guidance for a mixed
+     * programme is 75-150 minutes of moderate work a week, and a phone session of about
+     * twenty minutes cannot carry that alone. Thirty is the share the app asks the daily
+     * session for, so a week of short sessions still adds up to something.
+     */
+    const val CONDITIONING_TARGET_MINUTES = 30
+
+    /**
+     * One conditioning block: two four-minute efforts with a minute between them.
+     *
+     * Fixed rather than derived from the session length, because a dose that shrinks with
+     * the session stops being conditioning; the block is offered only when the session has
+     * room for it, and skipped when it does not.
+     */
+    private const val CONDITIONING_SETS = 2
+    private const val CONDITIONING_SECONDS = 240
+    private const val CONDITIONING_REST = 60
+
+    /** Seconds of clock a conditioning block takes, which is what decides whether it fits. */
+    private const val CONDITIONING_CLOCK =
+        CONDITIONING_SETS * CONDITIONING_SECONDS + (CONDITIONING_SETS - 1) * CONDITIONING_REST
+
+    /** Exercises this profile can actually do today, in the movements the queue asks for. */
+    fun eligible(
+        catalog: List<Exercise>,
+        profile: Profile,
+        skip: Set<Pattern> = skippedPatterns
+    ): List<Exercise> = catalog.filter { ex ->
         profile.maxDifficulty.allows(ex.difficulty) &&
             profile.equipment.containsAll(ex.equipment) &&
-            ex.patterns.none { it in skippedPatterns }
+            ex.patterns.none { it in skip }
     }
 
     /**
@@ -134,7 +169,8 @@ object Planner {
         day: LocalDate,
         shortOn: Map<Muscle, Double> = emptyMap(),
         recent: Set<String> = emptySet(),
-        restedMuscles: Set<Muscle> = emptySet()
+        restedMuscles: Set<Muscle> = emptySet(),
+        cardioMinutesThisWeek: Int = 0
     ): Session {
         val pool = eligible(catalog, profile)
         if (pool.isEmpty()) return Session(day, emptyList(), 0, 0, 0.0)
@@ -158,7 +194,14 @@ object Planner {
         var clock = 0
 
         val blockLimit = maxBlocks(profile.minutes)
-        while (queue.isNotEmpty() && picks.size < blockLimit && clock < targetSeconds) {
+        // Conditioning is due when the week is short of it and the session is long enough to
+        // carry the block without becoming a run with a warm-up attached: at most 45% of the
+        // time asked for. When it is due, its room is held back here so the finisher is part
+        // of the session's length rather than an overrun on top of it.
+        val conditioningDue = cardioMinutesThisWeek < CONDITIONING_TARGET_MINUTES &&
+            CONDITIONING_CLOCK <= targetSeconds * 0.45
+        val strengthBudget = targetSeconds
+        while (queue.isNotEmpty() && picks.size < blockLimit && clock < strengthBudget) {
             val muscle = queue.removeAt(0)
             val open = pool.filter { it.slug !in used && it.involves(muscle) }
             if (open.isEmpty()) continue
@@ -189,6 +232,36 @@ object Planner {
         while (picks.size > 1 && clock > targetSeconds * 1.15) {
             val dropped = picks.removeAt(picks.lastIndex)
             clock -= dropped.clockSeconds
+        }
+
+        // Conditioning, once, when the week is short of it. The room is reserved before the
+        // strength work is chosen rather than taken back afterwards, so the session stays the
+        // length it was asked for and the strength picks are the ones that fit around it.
+        if (conditioningDue) {
+            val conditioning = eligible(catalog, profile, skip = skippedPatterns - Pattern.Cardio)
+                .filter { it.category == Category.Cardio && it.slug !in used }
+                .maxByOrNull { rotationKey(day, it.slug) }
+            if (conditioning != null) {
+                // The last strength block can overshoot the budget by a whole block, so the
+                // tail gives way until the finisher fits inside the same ceiling the session
+                // already lives under. One strength block always stays.
+                while (picks.size > 1 && clock + CONDITIONING_CLOCK > targetSeconds * 1.15) {
+                    val dropped = picks.removeAt(picks.lastIndex)
+                    clock -= dropped.clockSeconds
+                }
+            }
+            if (conditioning != null && clock + CONDITIONING_CLOCK <= targetSeconds * 1.15) {
+                picks += PlannedBlock(
+                    exercise = conditioning,
+                    sets = CONDITIONING_SETS,
+                    reps = 0,
+                    restSeconds = CONDITIONING_REST,
+                    seconds = CONDITIONING_SECONDS,
+                    role = "Conditioning"
+                )
+                used += conditioning.slug
+                clock += CONDITIONING_CLOCK
+            }
         }
 
         val work = picks.sumOf { it.workSeconds }
