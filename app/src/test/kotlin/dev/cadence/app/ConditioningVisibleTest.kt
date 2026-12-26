@@ -1,11 +1,11 @@
 package dev.cadence.app
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.runtime.mutableStateOf
 import dev.cadence.core.Builtin
 import dev.cadence.core.Catalog
 import dev.cadence.core.Category
@@ -19,6 +19,8 @@ import dev.cadence.core.Exercise
 import dev.cadence.core.PlannedBlock
 import dev.cadence.core.Planner
 import dev.cadence.core.Profile
+import dev.cadence.core.ProgramResolver
+import dev.cadence.core.Programs
 import dev.cadence.core.Protocols
 import dev.cadence.core.Session
 import dev.cadence.core.TrainingWindow
@@ -41,11 +43,19 @@ import org.robolectric.annotation.GraphicsMode
  * person actually opens showed the session as "N exercises · X min" and never named a block. The
  * block existed, was planned, was logged and was run, and on the day screen it was invisible.
  *
- * Three cases, because a caption that appears is only half the job. The first proves the line is
- * there on the session the generator plans. The second and third are sessions a person built,
- * where the order is theirs: one ends with strength and must carry no line at all, and one has
- * two conditioning blocks and must name the last of them. A line that reads "Ends with High
- * Knees" over a session that ends with a squat is the same defect one layer down.
+ * The line is about a block the generator added, so it is keyed on the role only the generator
+ * sets, and these cases are the three ways keying it on anything else went wrong:
+ *
+ * - the generated session carries the line, and it sits inside the root bounds (a node in the tree
+ *   can still be laid out off the screen);
+ * - a plan that ends with strength carries no line, which the first cardio block in the session
+ *   would have broken by naming a movement that was not the ending;
+ * - a plan with two cardio blocks carries no line either, because neither of them is the block the
+ *   app added;
+ * - a Couch to 5K day carries no line, and that is the one a real screen produces: eighteen cardio
+ *   blocks, no finisher, and a caption reading "Ends with Brisk Walk" over a run.
+ *
+ * The card's shape is the other half of the change, and its case is at the bottom.
  *
  * The generated session comes from the planner rather than a program, because that is the path
  * that adds conditioning. Twenty minutes of bodyweight is the shortest session a conditioning
@@ -134,6 +144,10 @@ class ConditioningVisibleTest {
     private fun line(block: PlannedBlock): String =
         "Ends with ${block.exercise.name}: ${block.sets} × ${block.seconds / 60} min"
 
+    /** How many lines on the card claim an ending: none, unless the generator added the block. */
+    private fun endings(): Int =
+        compose.onAllNodesWithText("Ends with", substring = true).fetchSemanticsNodes().size
+
     @Test
     fun `the day screen names the conditioning the session ends with`() {
         val session: Session = Planner.plan(library, profile, today, cardioMinutesThisWeek = 0)
@@ -144,6 +158,11 @@ class ConditioningVisibleTest {
             conditioning.size
         )
         val block = conditioning.single()
+        assertEquals(
+            "the block the generator added has to be the one that says so, or the caption looks for it in vain",
+            "Conditioning",
+            block.role
+        )
 
         show(session)
 
@@ -178,28 +197,24 @@ class ConditioningVisibleTest {
         show(session)
 
         // The first cardio block is in this session. Keying the line off it rather than off the
-        // last block prints "Ends with <the first movement>" over a session that ends with a
-        // squat, which is the defect this whole change is about, one layer down. Counted the way
-        // the other screen tests count, so an absence is a number and not an assertion helper
-        // this module has never used.
-        val lines = compose.onAllNodesWithText("Ends with", substring = true).fetchSemanticsNodes()
-        assertTrue(
-            "the card claims an ending on a session that ends with strength: " +
-                "${lines.size} line(s) beginning " +
-                "\"Ends with\"",
-            lines.isEmpty()
+        // last block prints "Ends with <the first movement>" over a session that ends with a squat.
+        val lines = endings()
+        assertEquals(
+            "the card claims an ending on a session that ends with strength",
+            0,
+            lines
         )
     }
 
     @Test
-    fun `a plan with two conditioning blocks names the last one`() {
+    fun `a plan with two cardio blocks carries no line either`() {
         assertTrue(
             "the library ships fewer than two timed cardio movements, so the case cannot be built",
             cardio.size >= 2
         )
         val first = cardio[0]
         val second = cardio[1]
-        assertTrue("the two conditioning movements are the same one", first.slug != second.slug)
+        assertTrue("the two cardio movements are the same one", first.slug != second.slug)
         val session = planned(
             item(first, sets = 2, seconds = 240),
             item(second, sets = 2, seconds = 300)
@@ -212,7 +227,42 @@ class ConditioningVisibleTest {
 
         show(session)
 
-        compose.onNodeWithText(line(session.blocks.last())).fetchSemanticsNode()
+        // Neither of these is the block the app added, so neither is an ending the card can name.
+        val lines = endings()
+        assertEquals(
+            "the card claims an ending on a plan whose cardio blocks the app did not add",
+            0,
+            lines
+        )
+    }
+
+    @Test
+    fun `a running session carries no line about a finisher`() {
+        val program = Programs.byId("couch-to-5k") ?: error("the Couch to 5K program is gone")
+        val session = ProgramResolver.resolve(program, 1, 0, library, profile, today).session
+        assertTrue(
+            "the Couch to 5K day came back with ${session.blocks.size} blocks, so there is nothing to render",
+            session.blocks.size > 2
+        )
+        assertTrue(
+            "every block of a Couch to 5K day is cardio, which is what made this case look like a finisher",
+            session.blocks.all { it.exercise.category == Category.Cardio }
+        )
+        assertTrue(
+            "a program day must not carry the generator's conditioning block, or this case proves nothing",
+            session.blocks.none { it.role == "Conditioning" }
+        )
+
+        show(session)
+
+        // The case that caught the category-keyed caption: every block here is cardio, so "the last
+        // cardio block" is the last interval of a run, and the card called it a finisher.
+        val lines = endings()
+        assertEquals(
+            "the card names an interval of a run as though the app had added it",
+            0,
+            lines
+        )
     }
 
     /**
@@ -220,10 +270,11 @@ class ConditioningVisibleTest {
      * always the last one, and says "and N more" only when something is actually left out. Six and
      * seven blocks fit whole; eight leaves one out, nine leaves two.
      *
-     * The last block's name is counted rather than looked for: a card that drew it twice would
-     * pass a presence check, and drawing it twice is the failure this shape could grow. Changing
-     * the elision from `> 7` to `>= 7` passes every other test in this file and fails here at
-     * seven, which is the whole reason the case exists.
+     * Two assertions guard it and they are not the same guard. The count of the last block's name
+     * guards the shape: with the elision changed from `> 7` to `>= 7`, a card of seven blocks draws
+     * the last one twice, so the count fails first ("drew ... more than once") and the elision
+     * assertion below is never reached. The elision assertions guard the line's wording and its
+     * absence at six and seven. A reader should not take the second as the boundary check.
      */
     @Test
     fun `the card draws six blocks and the last, and elides only what is left out`() {
