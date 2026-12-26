@@ -20,7 +20,13 @@ data class LoggedBlock(
     /** Sets actually finished. A block cut short logs what happened, not what was planned. */
     val completedSets: Int = sets,
     /** True when the block was skipped and earned no volume. */
-    val skipped: Boolean = false
+    val skipped: Boolean = false,
+    /**
+     * True when the block is conditioning rather than strength work. A run credits no
+     * muscle volume: it is training, but it is not sets for a band, and counting it made a
+     * cardio day read as a leg day. Sessions logged before this field existed read as false.
+     */
+    val cardio: Boolean = false
 ) {
     val creditedSets: Int get() = if (skipped) 0 else completedSets
 }
@@ -89,6 +95,9 @@ object Balance {
     fun credits(block: LoggedBlock): Map<Muscle, Double> {
         val sets = block.creditedSets
         if (sets <= 0) return emptyMap()
+        // Conditioning is not strength volume: a run has a primary muscle in the dataset,
+        // and crediting it filled the quadriceps band with minutes rather than sets.
+        if (block.cardio) return emptyMap()
         val out = mutableMapOf<Muscle, Double>()
         block.primary.forEach { out[it] = (out[it] ?: 0.0) + sets }
         block.secondary.filter { it !in block.primary }
@@ -110,6 +119,22 @@ object Balance {
                 }
             }
         return totals
+    }
+
+    /**
+     * Minutes of conditioning inside the week that contains [weekOf].
+     *
+     * This is what the generator reads to decide whether today still needs a conditioning
+     * block, so it counts the work actually logged, not what a session was planned to be.
+     */
+    fun cardioMinutes(sessions: List<LoggedSession>, weekOf: LocalDate): Int {
+        val start = weekStart(weekOf)
+        val end = start.plusDays(7)
+        return sessions
+            .filter { !it.day.isBefore(start) && it.day.isBefore(end) }
+            .flatMap { it.blocks }
+            .filter { it.cardio && !it.skipped }
+            .sumOf { it.workSeconds } / 60
     }
 
     /** How far each muscle still is from the bottom of its band. */
@@ -169,7 +194,8 @@ object SessionLog {
                     weightKg,
                     block.workSeconds,
                     block.clockSeconds - block.workSeconds
-                )
+                ),
+                cardio = block.exercise.category == Category.Cardio
             )
         },
         programId = session.programId,
