@@ -38,6 +38,7 @@ import dev.cadence.core.DaySlot
 import dev.cadence.core.MissedOutcome
 import dev.cadence.core.Protocol
 import dev.cadence.core.PlannedBlock
+import dev.cadence.core.Planner
 import dev.cadence.core.Session
 import java.time.format.DateTimeFormatter
 
@@ -194,7 +195,7 @@ fun DayScreen(
                         // wrong movement on a plan, and the last named the wrong one on a plan with
                         // two. When the session does not end with the generator's block, no line.
                         training.blocks.lastOrNull()
-                            ?.takeIf { it.role == CONDITIONING_ROLE }
+                            ?.takeIf { it.role == Planner.CONDITIONING_ROLE }
                             ?.let { conditioning ->
                             Text(
                                 "Ends with ${conditioning.exercise.name}: ${dose(conditioning)}",
@@ -749,9 +750,6 @@ private fun basisLabel(tier: String): String = when (tier) {
 }
 
 private fun time(slot: DaySlot): String = slot.start.format(DateTimeFormatter.ofPattern("HH:mm"))
-
-/** The role the planner puts on the conditioning block it adds. Nothing else sets it. */
-private const val CONDITIONING_ROLE = "Conditioning"
 
 /**
  * A timed block's dose in the units a person reads: "2 × 4 min", and the seconds when they are
