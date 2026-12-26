@@ -160,7 +160,7 @@ class ConditioningVisibleTest {
         val block = conditioning.single()
         assertEquals(
             "the block the generator added has to be the one that says so, or the caption looks for it in vain",
-            "Conditioning",
+            Planner.CONDITIONING_ROLE,
             block.role
         )
 
@@ -250,7 +250,7 @@ class ConditioningVisibleTest {
         )
         assertTrue(
             "a program day must not carry the generator's conditioning block, or this case proves nothing",
-            session.blocks.none { it.role == "Conditioning" }
+            session.blocks.none { it.role == Planner.CONDITIONING_ROLE }
         )
 
         show(session)
