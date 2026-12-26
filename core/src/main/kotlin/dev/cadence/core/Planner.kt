@@ -131,6 +131,16 @@ object Planner {
     const val CONDITIONING_TARGET_MINUTES = 30
 
     /**
+     * The role [plan] puts on the conditioning block it adds, and the only thing that tells that
+     * block apart from a cardio block a program or a plan brought with it. The day screen reads it
+     * to decide whether the session ends with a finisher worth naming, so the definition lives
+     * where the block is built rather than as a matching literal in the UI: two literals that
+     * happen to agree drift the day one side is edited, and the caption would then name a block
+     * nobody added or stop naming the one that is there.
+     */
+    const val CONDITIONING_ROLE = "Conditioning"
+
+    /**
      * One conditioning block: two four-minute efforts with a minute between them.
      *
      * Fixed rather than derived from the session length, because a dose that shrinks with
@@ -265,7 +275,7 @@ object Planner {
                     reps = 0,
                     restSeconds = CONDITIONING_REST,
                     seconds = CONDITIONING_SECONDS,
-                    role = "Conditioning"
+                    role = CONDITIONING_ROLE
                 )
                 used += conditioning.slug
                 clock += CONDITIONING_CLOCK
