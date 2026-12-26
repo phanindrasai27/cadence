@@ -37,6 +37,8 @@ import dev.cadence.core.Day
 import dev.cadence.core.DaySlot
 import dev.cadence.core.MissedOutcome
 import dev.cadence.core.Protocol
+import dev.cadence.core.Category
+import dev.cadence.core.PlannedBlock
 import dev.cadence.core.Session
 import java.time.format.DateTimeFormatter
 
@@ -180,6 +182,25 @@ fun DayScreen(
                             style = Type.caption,
                             color = Ink.muted
                         )
+                        // The session card named the size of the session and never its shape, so
+                        // the conditioning block the generator adds to the end of it was invisible
+                        // on the screen a person actually opens. One line, the movement and its
+                        // dose, only when there is one.
+                        //
+                        // The block it names is the last one, not the first cardio block anywhere in
+                        // the session: the generator appends conditioning, but a plan a person built
+                        // keeps their order, and "Ends with High Knees" on a session that ends with
+                        // a squat is the same lie as saying nothing at all. When the session ends
+                        // with something else, the line is simply absent.
+                        training.blocks.lastOrNull()
+                            ?.takeIf { it.exercise.category == Category.Cardio }
+                            ?.let { conditioning ->
+                            Text(
+                                "Ends with ${conditioning.exercise.name}: ${dose(conditioning)}",
+                                style = Type.caption,
+                                color = Ink.muted
+                            )
+                        }
                     }
                     TextAction("Start", onStartTraining)
                 }
@@ -727,3 +748,12 @@ private fun basisLabel(tier: String): String = when (tier) {
 }
 
 private fun time(slot: DaySlot): String = slot.start.format(DateTimeFormatter.ofPattern("HH:mm"))
+
+/**
+ * A timed block's dose in the units a person reads: "2 × 4 min", and the seconds when they are
+ * not whole minutes. The prescription itself says "2 × 240s", which is the unit the runner
+ * counts in, not the one a caption should use.
+ */
+private fun dose(block: PlannedBlock): String =
+    if (block.seconds >= 60 && block.seconds % 60 == 0) "${block.sets} × ${block.seconds / 60} min"
+    else "${block.sets} × ${block.seconds}s"
