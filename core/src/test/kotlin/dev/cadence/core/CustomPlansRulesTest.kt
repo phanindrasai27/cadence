@@ -329,4 +329,16 @@ class CustomPlansRulesTest {
         assertTrue(CustomPlans.decode("{not json").isEmpty())
         assertTrue(CustomPlans.decode("""[{"id":"x","name":"y","days":[{"weekday":"nope"}]}]""").isEmpty())
     }
+
+    @Test
+    fun `remove then add leaves two days with the same heading`() {
+        // The ambiguity the class documents is only harmless in one direction. Remove a middle
+        // day, add one, and the new day takes its number from days.size + 1, which another day
+        // already carries: two cards headed "Day 3", remove on the same row, and no undo.
+        val start = plan()
+        val removed = CustomPlans.removeDay(start, 1)
+        val after = CustomPlans.addDay(removed)
+        val labels = after.days.map { it.label }
+        assertEquals(labels.size, labels.toSet().size, "two days share a heading: $labels")
+    }
 }
