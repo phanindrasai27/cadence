@@ -1,6 +1,6 @@
 # Third-party material in `library/`
 
-Setlist's own code is MIT (see the repository `LICENSE`). The files in this
+Cadence's own code is MIT (see the repository `LICENSE`). The files in this
 directory are not all ours, and this file says exactly which are whose.
 
 ## Exercise records: Free Exercise DB — Unlicense
