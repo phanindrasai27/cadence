@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.runtime.mutableStateOf
 import dev.cadence.core.Builtin
 import dev.cadence.core.Catalog
 import dev.cadence.core.Category
@@ -212,5 +213,69 @@ class ConditioningVisibleTest {
         show(session)
 
         compose.onNodeWithText(line(session.blocks.last())).fetchSemanticsNode()
+    }
+
+    /**
+     * The card's shape, which is the other half of this change: it draws the first six blocks and
+     * always the last one, and says "and N more" only when something is actually left out. Six and
+     * seven blocks fit whole; eight leaves one out, nine leaves two.
+     *
+     * The last block's name is counted rather than looked for: a card that drew it twice would
+     * pass a presence check, and drawing it twice is the failure this shape could grow. Changing
+     * the elision from `> 7` to `>= 7` passes every other test in this file and fails here at
+     * seven, which is the whole reason the case exists.
+     */
+    @Test
+    fun `the card draws six blocks and the last, and elides only what is left out`() {
+        val movements = library.filter { !it.timed }.distinctBy { it.name }.take(9)
+        assertEquals(
+            "the library ships fewer than nine distinct untimed movements, so the case cannot be built",
+            9,
+            movements.size
+        )
+
+        val shown = mutableStateOf(6)
+        compose.setContent {
+            TodayScreen(
+                session = planned(*movements.take(shown.value).map { item(it, sets = 3) }.toTypedArray()),
+                loggedToday = null,
+                profile = profile,
+                activeProgram = null,
+                active = null,
+                librarySize = library.size,
+                needsWeight = false,
+                onSetWeight = {},
+                onStart = {},
+                onSetup = {},
+                onPlans = {},
+                onLibrary = {}
+            )
+        }
+
+        for (blocks in 6..9) {
+            compose.runOnIdle { shown.value = blocks }
+            compose.waitForIdle()
+
+            val last = movements[blocks - 1]
+            assertEquals(
+                "a card of $blocks blocks drew \"${last.name}\" more than once",
+                1,
+                compose.onAllNodesWithText(last.name).fetchSemanticsNodes().size
+            )
+
+            if (blocks <= 7) {
+                assertEquals(
+                    "a card of $blocks blocks leaves nothing out, so it must print no elision line",
+                    0,
+                    compose.onAllNodesWithText(" more", substring = true).fetchSemanticsNodes().size
+                )
+            } else {
+                assertEquals(
+                    "a card of $blocks blocks leaves ${blocks - 7} out and has to say so once",
+                    1,
+                    compose.onAllNodesWithText("and ${blocks - 7} more").fetchSemanticsNodes().size
+                )
+            }
+        }
     }
 }
