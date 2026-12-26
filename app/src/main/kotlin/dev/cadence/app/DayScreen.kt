@@ -37,6 +37,7 @@ import dev.cadence.core.Day
 import dev.cadence.core.DaySlot
 import dev.cadence.core.MissedOutcome
 import dev.cadence.core.Protocol
+import dev.cadence.core.PlannedBlock
 import dev.cadence.core.Session
 import java.time.format.DateTimeFormatter
 
@@ -180,6 +181,27 @@ fun DayScreen(
                             style = Type.caption,
                             color = Ink.muted
                         )
+                        // The session card named the size of the session and never its shape, so
+                        // the conditioning block the generator adds to the end of it was invisible
+                        // on the screen a person actually opens. One line, the movement and its
+                        // dose, only when there is one.
+                        //
+                        // Keyed on the role, because that is the one thing only the generator sets:
+                        // a program block carries its own slot's role and a plan block carries none.
+                        // Category got this wrong three ways. A Couch to 5K day is eighteen cardio
+                        // blocks and no finisher, so naming its last interval "Ends with Brisk Walk"
+                        // describes a block the app never added; the first cardio block named the
+                        // wrong movement on a plan, and the last named the wrong one on a plan with
+                        // two. When the session does not end with the generator's block, no line.
+                        training.blocks.lastOrNull()
+                            ?.takeIf { it.role == CONDITIONING_ROLE }
+                            ?.let { conditioning ->
+                            Text(
+                                "Ends with ${conditioning.exercise.name}: ${dose(conditioning)}",
+                                style = Type.caption,
+                                color = Ink.muted
+                            )
+                        }
                     }
                     TextAction("Start", onStartTraining)
                 }
@@ -727,3 +749,15 @@ private fun basisLabel(tier: String): String = when (tier) {
 }
 
 private fun time(slot: DaySlot): String = slot.start.format(DateTimeFormatter.ofPattern("HH:mm"))
+
+/** The role the planner puts on the conditioning block it adds. Nothing else sets it. */
+private const val CONDITIONING_ROLE = "Conditioning"
+
+/**
+ * A timed block's dose in the units a person reads: "2 × 4 min", and the seconds when they are
+ * not whole minutes. The prescription itself says "2 × 240s", which is the unit the runner
+ * counts in, not the one a caption should use.
+ */
+private fun dose(block: PlannedBlock): String =
+    if (block.seconds >= 60 && block.seconds % 60 == 0) "${block.sets} × ${block.seconds / 60} min"
+    else "${block.sets} × ${block.seconds}s"

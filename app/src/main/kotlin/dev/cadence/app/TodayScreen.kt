@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cadence.core.ActiveProgram
 import dev.cadence.core.LoggedSession
+import dev.cadence.core.PlannedBlock
 import dev.cadence.core.Program
 import dev.cadence.core.Profile
 import dev.cadence.core.Session
@@ -225,29 +226,22 @@ private fun SessionCard(session: Session, program: Program?, active: ActiveProgr
         ChipRow(session.muscles.take(4).map { it.label })
 
         Spacer(Modifier.height(16.dp))
-        session.blocks.take(6).forEach { block ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(block.exercise.name, color = Ink.text, fontSize = 15.sp)
-                    if (block.role.isNotBlank()) {
-                        Text(block.role, color = Ink.muted, fontSize = 11.sp)
-                    }
-                }
-                Text(block.prescription, color = Ink.muted, fontSize = 13.sp)
-            }
-        }
-        if (session.blocks.size > 6) {
+        // The card carries the first six blocks, and always the last one as well. The generator
+        // puts conditioning at the end of the session, so a finisher that fell behind "and N
+        // more" was a part of the session nobody could see before starting it. Seven fits: six
+        // rows and the last, with the elision line between them only when there is something
+        // left out.
+        val blocks = session.blocks
+        val head = if (blocks.size <= 7) blocks else blocks.take(6)
+        head.forEach { block -> BlockRow(block) }
+        if (blocks.size > 7) {
             Text(
-                text = "and ${session.blocks.size - 6} more",
+                text = "and ${blocks.size - 7} more",
                 color = Ink.muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
+            BlockRow(blocks.last())
         }
         if (session.energyEstimated && showEnergy) {
             Spacer(Modifier.height(10.dp))
@@ -285,3 +279,22 @@ private fun StepperButton(label: String, onClick: () -> Unit) {
 
 private fun shortWeekday(index: Int): String =
     listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").getOrElse(index) { "?" }
+
+/** One exercise in the session list: what it is, what it is for, and what to do. */
+@Composable
+private fun BlockRow(block: PlannedBlock) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(block.exercise.name, color = Ink.text, fontSize = 15.sp)
+            if (block.role.isNotBlank()) {
+                Text(block.role, color = Ink.muted, fontSize = 11.sp)
+            }
+        }
+        Text(block.prescription, color = Ink.muted, fontSize = 13.sp)
+    }
+}
