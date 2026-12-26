@@ -92,7 +92,7 @@ object Schedule {
             .flatMap { it.blocks }
             .flatMap { it.primary }
             .toSet()
-        return Planner.plan(library, profile, day, gaps, recent, rested)
+        return Planner.plan(library, profile, day, gaps, recent, rested, Balance.cardioMinutes(sessions, day))
     }
 
     /** The next program day, for the "up next" line. */
