@@ -1,8 +1,8 @@
 package dev.cadence.app
 
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import dev.cadence.core.Builtin
@@ -178,8 +178,16 @@ class ConditioningVisibleTest {
 
         // The first cardio block is in this session. Keying the line off it rather than off the
         // last block prints "Ends with <the first movement>" over a session that ends with a
-        // squat, which is the defect this whole change is about, one layer down.
-        compose.onNodeWithText("Ends with", substring = true).assertDoesNotExist()
+        // squat, which is the defect this whole change is about, one layer down. Counted the way
+        // the other screen tests count, so an absence is a number and not an assertion helper
+        // this module has never used.
+        val lines = compose.onAllNodesWithText("Ends with", substring = true).fetchSemanticsNodes()
+        assertTrue(
+            "the card claims an ending on a session that ends with strength: " +
+                "${lines.size} line(s) beginning " +
+                "\"Ends with\"",
+            lines.isEmpty()
+        )
     }
 
     @Test
