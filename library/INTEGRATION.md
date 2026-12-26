@@ -1,4 +1,4 @@
-# Setlist library: what the app reads
+# Cadence library: what the app reads
 
 897 exercises, each with a name, a category, muscles, patterns, a MET, and two
 frames of art. All local, no network.
@@ -79,7 +79,9 @@ A JSON array, one record per exercise:
   cover 731 exercises, so two different movements inside one pattern can look the same.
   Everkinetic drawings are per-movement.
 - `artSource`: `everkinetic` (CC BY-SA 4.0, credit line required, see NOTICE.md)
-  or `setlist` (ours, no credit needed).
+  or `setlist` (ours, no credit needed). `setlist` is the app's former name and the identifier
+  is unchanged: it is a value in the shipped data, so renaming it means regenerating the library
+  and the app's enum together, which is a data change and not a doc one.
 
 ## Ids are locked
 
@@ -97,9 +99,11 @@ instead. Saved programs can reference `id` and expect it to survive a rebuild.
 These counts are from the build at this head, and `tools/build_library.py` prints them itself
 (the record count, then the category and artSource counters), so a reader can check the prose
 against a run.
-- Cardio is thin: 35 exercises, and the pictograms are one figure per mode
-  (run, cycle, rower, jump rope, swim, jump), so two different cardio machines can
-  look the same. Do not present cardio as a deep library.
+- Cardio is thin: 35 exercises, and the pictograms are one figure per mode, so two different
+  cardio machines can look the same. Ten figures cover all 35: run (13 records), swim (5),
+  treadmill (4), rower (3), walk (3), cycle (2), stair climb (2), elliptical (1), jumping jacks
+  (1) and burpee (1). Do not present cardio as a deep library, and do not read the count of
+  records as a count of movements.
 - `instructions` come from Free Exercise DB and are written for someone standing
   in a gym ("secure your feet"), not as form coaching. Show them, but do not
   treat them as a substitute for the drawing.

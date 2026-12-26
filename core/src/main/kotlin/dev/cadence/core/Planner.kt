@@ -195,9 +195,17 @@ object Planner {
 
         val blockLimit = maxBlocks(profile.minutes)
         // Conditioning is due when the week is short of it and the session is long enough to
-        // carry the block without becoming a run with a warm-up attached: at most 45% of the
-        // time asked for. When it is due, its room is held back here so the finisher is part
-        // of the session's length rather than an overrun on top of it.
+        // carry the block without becoming a run with a warm-up attached. In numbers: the block
+        // is CONDITIONING_CLOCK, 540 seconds of clock, and 45% of the session is the ceiling, so
+        // the floor is a 1200-second session, twenty minutes. Anything shorter keeps the
+        // strength work and goes without. When it is due, its room is held back here so the
+        // finisher is part of the session's length rather than an overrun on top of it.
+        //
+        // The commit that added this (ce7a737) says "sessions shorter than twelve minutes" in
+        // its message. That number is wrong: twelve minutes was never the rule, twenty is, and
+        // the message cannot be edited. This comment is the record, and the tests pin the
+        // behaviour: `a session too short to hold both keeps the strength work` plans ten
+        // minutes and expects no conditioning.
         val conditioningDue = cardioMinutesThisWeek < CONDITIONING_TARGET_MINUTES &&
             CONDITIONING_CLOCK <= targetSeconds * 0.45
         val strengthBudget = targetSeconds
