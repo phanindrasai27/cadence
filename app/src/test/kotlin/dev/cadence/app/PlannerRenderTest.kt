@@ -106,6 +106,10 @@ class PlannerRenderTest {
         // The caption and the numbers, as the screen lays them out. The prescription is taken
         // from the block rather than written out here, so the test follows the planner instead of
         // pinning a number that could legitimately change.
+        // This line is what catches a change to the row's role: with the role emptied the test
+        // fails here, before the render, so the mutation never reaches the screen. Delete it as
+        // redundant and a role change goes through to the render, where onNodeWithText("") is not
+        // a check that a row is captioned.
         assertEquals("the row's caption is the block's role", "Conditioning", block.role)
         val caption = compose.onNodeWithText(block.role)
         val prescription = compose.onNodeWithText(block.prescription)
