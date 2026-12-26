@@ -108,7 +108,8 @@ class SessionRun(val session: Session) {
                 restSeconds = rest,
                 kcal = Energy.kcal(block.exercise.met, weightKg, work, rest),
                 completedSets = sets,
-                skipped = run.skipped
+                skipped = run.skipped,
+                cardio = block.exercise.category == Category.Cardio
             )
         }
         return LoggedSession(

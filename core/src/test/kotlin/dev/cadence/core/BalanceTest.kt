@@ -125,5 +125,20 @@ class BalanceTest {
         val older = SessionLog.encode(listOf(logged)).replace(",\"difficulty\":\"advanced\"", "")
         assertEquals(Difficulty.Intermediate, SessionLog.decode(older).single().difficulty)
     }
+    @Test
+    fun `conditioning credits no strength volume`() {
+        val run = LoggedBlock(
+            slug = "run",
+            name = "Run",
+            primary = listOf(Muscle.Quadriceps),
+            sets = 2,
+            workSeconds = 480,
+            cardio = true
+        )
+        assertTrue(Balance.credits(run).isEmpty(), "a run is not quadriceps sets")
+        val week = listOf(LoggedSession.of(monday, listOf(run)))
+        assertEquals(0.0, Balance.weekly(week, monday)[Muscle.Quadriceps] ?: 0.0)
+        assertEquals(8, Balance.cardioMinutes(week, monday), "eight minutes of work was logged")
+    }
 
 }
