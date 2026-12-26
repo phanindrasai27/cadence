@@ -67,7 +67,11 @@ object CustomPlans {
     )
 
     fun addDay(plan: CustomPlan, weekday: Int = -1): CustomPlan {
-        val next = plan.days.size + 1
+        // From the highest number already on the plan, not from the count: remove a middle day
+        // and the count reuses a number another day still carries, which is two cards headed
+        // "Day 3" with remove on the same row and no undo.
+        val next = (plan.days.mapNotNull { it.label.removePrefix("Day ").toIntOrNull() }.maxOrNull()
+            ?: plan.days.size) + 1
         return plan.copy(days = plan.days + CustomDay(label = "Day $next", weekday = weekday))
     }
 
