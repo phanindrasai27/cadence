@@ -79,7 +79,10 @@ happened: sets finished, sets skipped, the movement actually used.
 `library/library.json` ships 897 exercises: 639 strength, 121 mobility, 102 calisthenics and 35
 cardio. Each has a name, primary and secondary muscles, equipment, movement patterns, difficulty, a
 MET, instructions and two frames of art, the start and the end of the movement. The app mounts the
-folder as assets, so nothing is copied and nothing is downloaded.
+folder as assets, so nothing is copied and nothing is downloaded. The app shows 901 rather than 897:
+`Library.load` merges `Builtin`'s four movements on top of the file at startup (a run, a jog, a walk
+and a jump rope), so the screens count the merged catalogue and the number here is what
+`library.json` holds.
 
 The Library screen is search and three filters: what you have, what you want to train, and the
 movement pattern. Search is written for a person rather than a query language, so "abs", "pushup",
