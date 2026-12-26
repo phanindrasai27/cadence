@@ -1,5 +1,6 @@
 package dev.cadence.core
 
+import java.io.File
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -160,7 +161,10 @@ class PlannerTest {
             val rested = log.filter { !it.day.isBefore(today.minusDays(2)) }
                 .flatMap { it.blocks }.flatMap { it.primary }.toSet()
             val session = Planner.plan(catalog, kitProfile, today, gaps, recent, rested)
-            ledByDay += session.blocks.flatMap { it.exercise.primary }.distinct()
+            // Conditioning is not muscle-led work: it earns no volume, so it does not
+            // count as leading a day for the rotation rule either.
+            ledByDay += session.blocks.filter { it.exercise.category != Category.Cardio }
+                .flatMap { it.exercise.primary }.distinct()
             log = log + SessionLog.from(session, kitProfile.weightKg)
         }
         Muscle.entries.forEach { muscle ->
@@ -178,5 +182,47 @@ class PlannerTest {
     fun `an impossible profile plans nothing instead of inventing work`() {
         val nothing = Profile(equipment = setOf("Sled"))
         assertTrue(Planner.plan(catalog, nothing, day).isEmpty)
+    }
+
+    // The conditioning tests read the library that ships, because the portable fallback in
+    // `catalog.json` carries no cardio at all: a test of conditioning against it would pass
+    // by planning nothing.
+    private val shipped: List<Exercise> = Catalog.parse(File("../library/library.json").readText())
+
+    @Test
+    fun `a week with no conditioning gets one block of it, last`() {
+        val session = Planner.plan(shipped, homeProfile, day, cardioMinutesThisWeek = 0)
+        val cardio = session.blocks.filter { it.exercise.category == Category.Cardio }
+        assertEquals(
+            1,
+            cardio.size,
+            "expected one conditioning block, got " + session.blocks.joinToString { it.exercise.name }
+        )
+        assertTrue(cardio.single().timed, "conditioning is prescribed in seconds, not reps")
+        assertEquals(cardio.single(), session.blocks.last(), "conditioning is the finisher, not the warm-up")
+    }
+
+    @Test
+    fun `a week that already carries its conditioning gets none`() {
+        val session = Planner.plan(
+            shipped,
+            homeProfile,
+            day,
+            cardioMinutesThisWeek = Planner.CONDITIONING_TARGET_MINUTES
+        )
+        assertTrue(
+            session.blocks.none { it.exercise.category == Category.Cardio },
+            "the week already had its minutes"
+        )
+    }
+
+    @Test
+    fun `a session too short to hold both keeps the strength work`() {
+        val session = Planner.plan(shipped, homeProfile.copy(minutes = 10), day, cardioMinutesThisWeek = 0)
+        assertTrue(session.blocks.isNotEmpty(), "a short session still has to plan something")
+        assertTrue(
+            session.blocks.none { it.exercise.category == Category.Cardio },
+            "ten minutes cannot hold a strength session and a conditioning block"
+        )
     }
 }
