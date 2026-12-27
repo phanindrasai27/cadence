@@ -1,10 +1,13 @@
 package dev.cadence.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.cadence.core.CustomItem
@@ -163,37 +169,14 @@ fun PlanEditorScreen(
                             }) { Text(if (open) "close" else "edit", color = Ink.accent, style = Type.caption) }
                         }
                         if (open) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                NumberStepper("sets", item.sets) { value ->
-                                    save(
-                                        CustomPlans.updateItem(
-                                            current, dayIndex, itemIndex,
-                                            item.copy(sets = value.coerceIn(1, 10))
-                                        )
-                                    )
+                            PlanItemControls(
+                                item = item,
+                                onChange = { updated -> save(CustomPlans.updateItem(current, dayIndex, itemIndex, updated)) },
+                                onRemove = {
+                                    save(CustomPlans.removeItem(current, dayIndex, itemIndex))
+                                    editing = null
                                 }
-                                NumberStepper(if (item.timed) "sec" else "reps", if (item.timed) item.seconds else item.reps) { value ->
-                                    save(
-                                        CustomPlans.updateItem(
-                                            current, dayIndex, itemIndex,
-                                            if (item.timed) item.copy(seconds = value.coerceIn(10, 600))
-                                            else item.copy(reps = value.coerceIn(1, 50))
-                                        )
-                                    )
-                                }
-                                NumberStepper("rest", item.restSeconds) { value ->
-                                    save(
-                                        CustomPlans.updateItem(
-                                            current, dayIndex, itemIndex,
-                                            item.copy(restSeconds = value.coerceIn(0, 300))
-                                        )
-                                    )
-                                }
-                            }
-                            TextButton(onClick = {
-                                save(CustomPlans.removeItem(current, dayIndex, itemIndex))
-                                editing = null
-                            }) { Text("Remove exercise", color = Ink.warn, style = Type.caption) }
+                            )
                         }
                     }
                 }
@@ -214,15 +197,45 @@ fun PlanEditorScreen(
 }
 
 @Composable
-private fun NumberStepper(label: String, value: Int, onChange: (Int) -> Unit) {
+private fun NumberStepper(label: String, value: Int, step: Int = 1, onChange: (Int) -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(label, color = Ink.muted, fontSize = 10.sp)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onChange(value - 1) }) { Text("−", color = Ink.text, fontSize = 16.sp) }
-            Box(Modifier.width(34.dp), contentAlignment = Alignment.Center) {
+            // Where two expanded targets did meet, Compose hit-tests children in reverse draw
+            // order, so the later sibling wins: the plus on the left loses to the minus on its
+            // right. Nothing overlaps at 360dp today, and a sixth control could change that.
+            // A Box the size of the glyph rather than a TextButton: three of these share the width
+            // at 360dp, and a button's own minimum width plus its padding pushed the third one's
+            // plus sign off the edge of the card. The hit target is 32dp square, which is a thumb
+            // and not a hairline.
+            // Drawn at 32dp, touched at the Material 48dp: minimumInteractiveComponentSize
+            // expands the touch area to the recommended size and keeps the glyph where it is.
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .minimumInteractiveComponentSize()
+                    .clickable { onChange(value - step) }
+                    // Five controls reading "minus" and "plus" to a screen reader is not a
+                    // usable screen, and this app's claim is that anyone can use it.
+                    .semantics { contentDescription = "decrease $label" },
+                contentAlignment = Alignment.Center
+            ) { Text("−", color = Ink.text, fontSize = 16.sp) }
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 30.dp)
+                    .semantics { contentDescription = "$label $value" },
+                contentAlignment = Alignment.Center
+            ) {
                 Text("$value", color = Ink.text, style = Type.body)
             }
-            TextButton(onClick = { onChange(value + 1) }) { Text("+", color = Ink.text, fontSize = 16.sp) }
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .minimumInteractiveComponentSize()
+                    .clickable { onChange(value + step) }
+                    .semantics { contentDescription = "increase $label" },
+                contentAlignment = Alignment.Center
+            ) { Text("+", color = Ink.text, fontSize = 16.sp) }
         }
     }
 }
@@ -236,3 +249,68 @@ private fun itemFor(exercise: Exercise): CustomItem = CustomItem(
     seconds = if (exercise.timed) 30 else 0,
     restSeconds = if (exercise.timed) 20 else 60
 )
+
+/**
+ * The controls for one item, in their own composable so a render can see them.
+ *
+ * They live behind the item's "edit" toggle, which meant the two ends could be built, saved and
+ * walked without any picture of the row that sets them. The last clipping defect in this app was
+ * found by looking at a render, and a control no render reaches is a control nobody has looked at.
+ */
+@Composable
+internal fun PlanItemControls(
+    item: CustomItem,
+    onChange: (CustomItem) -> Unit,
+    onRemove: () -> Unit
+) {
+    // Twelve dp of inset, not for looks: the minus and plus are drawn at 32dp and touched at
+    // 48dp, and the outer controls' expansion ran 9dp past the card's inner edge, where the
+    // rounded corner clipped it. StepperTargetTest measures the containment.
+    Column(modifier = Modifier.padding(horizontal = 12.dp)) {
+        // Wraps rather than overflows: three controls plus their labels ran off the card at
+        // 360dp and the third one, rest, was never on screen. A render found it, which is the
+        // whole reason these controls were lifted out of the screen.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                NumberStepper("sets", item.sets) { value ->
+                    onChange(item.copy(sets = value.coerceIn(1, 10)))
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                NumberStepper(
+                    if (item.timed) "sec" else "reps",
+                    if (item.timed) item.seconds else item.reps
+                ) { value ->
+                    onChange(
+                        if (item.timed) item.copy(seconds = value.coerceIn(10, 600))
+                        else item.copy(reps = value.coerceIn(1, 50))
+                    )
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                NumberStepper("rest", item.restSeconds) { value ->
+                    onChange(item.copy(restSeconds = value.coerceIn(0, 300)))
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        // The two ends he sets are the same two ends the app's own conditioning block carries, so
+        // the runner walks them here exactly as it does there. Fifteen-second steps: ninety taps
+        // to reach a ninety-second warm-up is not a control, it is a punishment.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) {
+                NumberStepper("warm-up", item.warmupSeconds, step = 15) { value ->
+                    onChange(item.copy(warmupSeconds = value.coerceIn(0, 300)))
+                }
+            }
+            Box(Modifier.weight(1f)) {
+                NumberStepper("cool-down", item.cooldownSeconds, step = 15) { value ->
+                    onChange(item.copy(cooldownSeconds = value.coerceIn(0, 300)))
+                }
+            }
+        }
+        TextButton(onClick = onRemove) {
+            Text("Remove exercise", color = Ink.warn, style = Type.caption)
+        }
+    }
+}

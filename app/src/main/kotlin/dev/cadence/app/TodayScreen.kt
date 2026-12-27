@@ -291,15 +291,19 @@ private fun BlockRow(block: PlannedBlock) {
     ) {
         Column(Modifier.weight(1f)) {
             Text(block.exercise.name, color = Ink.text, fontSize = 15.sp)
-            if (block.role.isNotBlank()) {
-                // A conditioning block is one row: the role and the shape of the session it
-                // prescribes, so the warm-up and the cool-down are part of this row rather than
-                // rows of their own.
-                Text(
-                    text = if (block.structure.isNotBlank()) "${block.role} · ${block.structure}" else block.role,
-                    color = Ink.muted,
-                    fontSize = 11.sp
-                )
+            // A conditioning block is one row: the role and the shape of the session it
+            // prescribes, so the warm-up and the cool-down are part of this row rather than rows
+            // of their own. A block he built himself has no role but can still have the same two
+            // ends, so the shape is drawn on its own when there is no role to put in front of it:
+            // the data has the ends and the runner walks them, and a row that hid them would be
+            // the app promising something it does not show.
+            val detail = when {
+                block.role.isNotBlank() && block.structure.isNotBlank() -> "${block.role} · ${block.structure}"
+                block.role.isNotBlank() -> block.role
+                else -> block.structure
+            }
+            if (detail.isNotBlank()) {
+                Text(text = detail, color = Ink.muted, fontSize = 11.sp)
             }
         }
         Text(block.prescription, color = Ink.muted, fontSize = 13.sp)

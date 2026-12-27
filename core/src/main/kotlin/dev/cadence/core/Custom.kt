@@ -27,7 +27,14 @@ data class CustomItem(
 ) {
     val timed: Boolean get() = seconds > 0
     val prescription: String
-        get() = if (timed) "$sets × ${seconds}s" else "$sets × $reps"
+        get() {
+            val work = if (timed) "$sets × ${seconds}s" else "$sets × $reps"
+            val ends = listOf(
+                if (warmupSeconds > 0) "warm-up ${warmupSeconds} s" else "",
+                if (cooldownSeconds > 0) "cool-down ${cooldownSeconds} s" else ""
+            ).filter { it.isNotBlank() }.joinToString(", ")
+            return if (ends.isBlank()) work else "$work · $ends"
+        }
 }
 
 /** One day of a custom plan. [weekday] is 0 for Monday, 6 for Sunday, -1 for "any day". */
