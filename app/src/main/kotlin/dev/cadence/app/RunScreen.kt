@@ -108,16 +108,10 @@ fun RunScreen(
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        text = if (block == null) "${run.totalSets} sets logged"
-                        // One unit per indicator. The bar counts parts, so the header cannot
-                        // count sets while a part is under way: "8 of 8 sets done" in the
-                        // cool-down read as finished with a minute still owed, and "0 of 8"
-                        // in the warm-up read as nothing started while a part was in progress.
-                        else when (run.phase) {
-                            SessionRun.Phase.Warmup -> "Warm-up"
-                            SessionRun.Phase.Cooldown -> "Cool-down"
-                            SessionRun.Phase.Work -> "${run.doneSets} of ${run.totalSets} sets done"
-                        },
+                        // One unit per indicator: the bar counts parts, so this line names the
+                        // phase at the two ends and counts sets only in the work rounds. See
+                        // runSubLine, which the test reads instead of the pixels.
+                        text = runSubLine(run),
                         style = Type.caption,
                         color = Ink.dim
                     )
