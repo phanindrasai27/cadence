@@ -38,6 +38,7 @@ JAVA_HOME=/path/to/jdk17 ./gradlew :core:test
 
 ```bash
 JAVA_HOME=/path/to/jdk17 ./gradlew :core:test          # the logic suite, plain JVM, no device
+JAVA_HOME=/path/to/jdk17 ./gradlew :app:testDebugUnitTest # the app unit tests CI runs, plain JVM, no device
 JAVA_HOME=/path/to/jdk17 ./gradlew :app:assembleDebug  # the debug APK
 ```
 
@@ -57,6 +58,8 @@ The screenshot tests render the real composables on the JVM and write PNGs to `/
 ```bash
 ./gradlew :app:testDebugUnitTest --tests "dev.cadence.app.ScreenshotTest"
 ```
+
+That filtered run is a subset of `:app:testDebugUnitTest`, not a substitute for it: run the whole app suite before pushing, because that is what CI judges the change on.
 
 CI runs `:core:test`, the screenshot renders, the protocol checks, an unsigned release size gate and a
 signed release. The signed release job needs repository secrets, so it does not run on a pull request
