@@ -232,16 +232,21 @@ private fun SessionCard(session: Session, program: Program?, active: ActiveProgr
         // rows and the last, with the elision line between them only when there is something
         // left out.
         val blocks = session.blocks
-        val head = if (blocks.size <= 7) blocks else blocks.take(6)
+        // The card shows the first six blocks and the last two. The last two rather than the last
+        // one because the generator ends a session with a conditioning sequence: a warm-up, the
+        // rounds and a cool-down, three rows of it, and showing only the final row would print a
+        // cool-down as though it were the session's finisher. Eight rows at most, which the card
+        // carries; anything left out is counted in the line between them.
+        val head = if (blocks.size <= 8) blocks else blocks.take(6)
         head.forEach { block -> BlockRow(block) }
-        if (blocks.size > 7) {
+        if (blocks.size > 8) {
             Text(
-                text = "and ${blocks.size - 7} more",
+                text = "and ${blocks.size - 8} more",
                 color = Ink.muted,
                 fontSize = 13.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
-            BlockRow(blocks.last())
+            blocks.takeLast(2).forEach { block -> BlockRow(block) }
         }
         if (session.energyEstimated && showEnergy) {
             Spacer(Modifier.height(10.dp))

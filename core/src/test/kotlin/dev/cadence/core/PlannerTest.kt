@@ -4,6 +4,8 @@ import java.io.File
 import java.time.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -101,7 +103,16 @@ class PlannerTest {
     @Test
     fun `no exercise is planned twice in one session`() {
         val session = Planner.plan(catalog, kitProfile, day)
-        assertEquals(session.blocks.size, session.blocks.map { it.exercise.slug }.distinct().size)
+        // Conditioning is one movement in three blocks, a warm-up, the rounds and a cool-down.
+        // Every other movement in the session appears once, which is what this has always
+        // asserted; the sequence is the exception and it is bounded to one movement.
+        val strength = session.blocks.filter { it.exercise.category != Category.Cardio }
+        assertEquals(strength.size, strength.map { it.exercise.slug }.distinct().size)
+        val cardio = session.blocks.filter { it.exercise.category == Category.Cardio }
+        assertTrue(
+            cardio.map { it.exercise.slug }.distinct().size <= 1,
+            "more than one conditioning movement: " + cardio.joinToString { it.exercise.name }
+        )
     }
 
     @Test
@@ -109,7 +120,11 @@ class PlannerTest {
         val first = Planner.plan(catalog, kitProfile, day)
         val recent = first.blocks.map { it.exercise.slug }.toSet()
         val next = Planner.plan(catalog, kitProfile, day, recent = recent)
-        val repeated = next.blocks.count { it.exercise.slug in recent }
+        // Counted over the strength work: the conditioning sequence is the same movement three
+        // times by design, and it is chosen by rotation rather than by what was trained recently.
+        val repeated = next.blocks
+            .filter { it.exercise.category != Category.Cardio }
+            .count { it.exercise.slug in recent }
         assertTrue(repeated <= 1, "the same exercises came back $repeated times")
     }
 
@@ -190,16 +205,33 @@ class PlannerTest {
     private val shipped: List<Exercise> = Catalog.parse(File("../library/library.json").readText())
 
     @Test
-    fun `a week with no conditioning gets one block of it, last`() {
+    fun `the conditioning is a warm-up, the intervals and a cool-down`() {
         val session = Planner.plan(shipped, homeProfile, day, cardioMinutesThisWeek = 0)
         val cardio = session.blocks.filter { it.exercise.category == Category.Cardio }
         assertEquals(
-            1,
+            3,
             cardio.size,
-            "expected one conditioning block, got " + session.blocks.joinToString { it.exercise.name }
+            "a conditioning session is three parts, not one block: " +
+                session.blocks.joinToString { it.exercise.name }
         )
-        assertTrue(cardio.single().timed, "conditioning is prescribed in seconds, not reps")
-        assertEquals(cardio.single(), session.blocks.last(), "conditioning is the finisher, not the warm-up")
+        // The warm-up comes first and is one effort with no rest after it.
+        assertEquals(1, cardio[0].sets)
+        assertEquals(0, cardio[0].restSeconds)
+        assertTrue(cardio[0].role.isBlank(), "the warm-up is not the block the day screen names")
+        // The work is rounds of effort with recovery between them, and it is the named block.
+        assertEquals(Planner.CONDITIONING_ROLE, cardio[1].role)
+        assertTrue(cardio[1].sets >= 1, "the work is prescribed in rounds")
+        assertTrue(cardio[1].timed, "conditioning is prescribed in seconds, not reps")
+        // The cool-down closes the session.
+        assertEquals(1, cardio[2].sets)
+        assertTrue(cardio[2].role.isBlank())
+        assertEquals(cardio.last(), session.blocks.last(), "the session ends with the cool-down")
+        // One movement, three parts.
+        assertEquals(1, cardio.map { it.exercise.slug }.distinct().size)
+        assertTrue(
+            session.clockSeconds <= (homeProfile.minutes * 60 * 1.15).toInt(),
+            "the sequence runs past the session's own ceiling"
+        )
     }
 
     @Test
@@ -224,5 +256,42 @@ class PlannerTest {
             session.blocks.none { it.exercise.category == Category.Cardio },
             "ten minutes cannot hold a strength session and a conditioning block"
         )
+    }
+
+    @Test
+    fun `every cardio mode prescribes its own structure`() {
+        val room = 540 // what a twenty-minute session gives conditioning
+        val shapes = ConditioningPrescriptions.modes().map { mode ->
+            val plan = ConditioningPrescriptions.forMode(mode, room)
+            assertNotNull(plan, "$mode does not fit the room a twenty-minute session has")
+            plan!!
+        }
+        assertEquals(
+            ConditioningPrescriptions.modes().size,
+            shapes.distinct().size,
+            "two modes came out as one prescription, so the mode is a label and not a shape: $shapes"
+        )
+        assertTrue(shapes.all { it.clockSeconds <= room }, "a prescription runs past its room: $shapes")
+        assertTrue(
+            shapes.all { it.warmupSeconds > 0 && it.cooldownSeconds > 0 },
+            "every mode warms up and cools down: $shapes"
+        )
+    }
+
+    @Test
+    fun `a steady walk and an interval session are not the same prescription`() {
+        val room = 540
+        val steady = ConditioningPrescriptions.forMode(ConditioningMode.Steady, room)!!
+        val hiit = ConditioningPrescriptions.forMode(ConditioningMode.Hiit, room)!!
+        assertEquals(1, steady.rounds, "a walk is one continuous effort")
+        assertEquals(0, steady.recoverySeconds, "a walk has no recovery interval")
+        assertTrue(hiit.rounds >= 4, "a burst session is many rounds, got ${hiit.rounds}")
+        assertTrue(hiit.workSeconds < steady.workSeconds, "a burst is shorter than a walk's effort")
+        assertTrue(hiit.clockSeconds >= 300, "a burst session still has to be a session, got ${hiit.clockSeconds}")
+    }
+
+    @Test
+    fun `a mode that cannot fit plans nothing rather than another mode`() {
+        assertNull(ConditioningPrescriptions.forMode(ConditioningMode.Hiit, 200))
     }
 }

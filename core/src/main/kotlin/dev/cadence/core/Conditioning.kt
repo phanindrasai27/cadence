@@ -1,0 +1,137 @@
+package dev.cadence.core
+
+/**
+ * One conditioning session, prescribed as the shape it is rather than as a movement and a
+ * duration.
+ *
+ * The reason this type exists: "High Knees, 8 minutes" is a movement and a number, and a person
+ * reading it still has to invent the session. A steady walk, a run with walking recoveries and a
+ * set of short intervals are different sessions, and the difference has to survive into what the
+ * app prescribes or the mode is only a label.
+ */
+data class Conditioning(
+    val warmupSeconds: Int,
+    val rounds: Int,
+    val workSeconds: Int,
+    val recoverySeconds: Int,
+    val cooldownSeconds: Int
+) {
+    /** The work and the recovery between the rounds. The last round has nothing after it. */
+    val workClockSeconds: Int get() = rounds * workSeconds + (rounds - 1) * recoverySeconds
+
+    /** What the whole session takes, warm-up and cool-down included. */
+    val clockSeconds: Int get() = warmupSeconds + workClockSeconds + cooldownSeconds
+}
+
+/**
+ * How a cardio movement is trained.
+ *
+ * Not a category, because every one of these is cardio: the library's own `patterns` say Cardio
+ * for all thirty-five records, and that is exactly the field that cannot tell a walk from a
+ * rower. This is the distinction the prescription needs and the dataset does not carry.
+ */
+enum class ConditioningMode {
+    /** One continuous effort: a walk, a hike. */
+    Steady,
+
+    /** Effort and a walking recovery: running, the treadmill. */
+    RunWalk,
+
+    /** Long efforts with short easy spells: a bike, an elliptical. */
+    LongIntervals,
+
+    /** Short hard efforts: a rower, a stair climb. */
+    ShortIntervals,
+
+    /** Repeats with rest between them: a pool. */
+    Sets,
+
+    /** Very short efforts, many rounds: a rope, burpees, jacks. */
+    Hiit,
+
+    /** A cardio record that is none of the above. */
+    Mixed
+}
+
+/**
+ * The prescription per mode, and the rule that fits it into the room a session has.
+ *
+ * Rounds scale with the room. The warm-up, the cool-down and the ratio between work and recovery
+ * belong to the mode and do not scale: a steady walk that turned into intervals to fill a longer
+ * session would be a different prescription wearing the same name.
+ */
+object ConditioningPrescriptions {
+
+    private data class Shape(
+        val warmupSeconds: Int,
+        val workSeconds: Int,
+        val recoverySeconds: Int,
+        val minRounds: Int,
+        val maxRounds: Int,
+        val cooldownSeconds: Int
+    )
+
+    /**
+     * Seven shapes, and they differ in kind, not only in label. At the 540 seconds a
+     * twenty-minute session gives conditioning they come out as: a 300-second walk with no
+     * recovery; two 120-second runs with a minute of walking between; two 150-second bike
+     * efforts; five 60-second rows with 30 seconds between; three 90-second swim repeats; seven
+     * 30-second bursts; three 100-second mixed efforts. The ratios are what make them different
+     * sessions, and they are coaching defaults rather than values from the dataset.
+     */
+    private val shapes: Map<ConditioningMode, Shape> = mapOf(
+        ConditioningMode.Steady to Shape(warmupSeconds = 60, workSeconds = 300, recoverySeconds = 0, minRounds = 1, maxRounds = 4, cooldownSeconds = 60),
+        ConditioningMode.RunWalk to Shape(warmupSeconds = 90, workSeconds = 120, recoverySeconds = 60, minRounds = 2, maxRounds = 8, cooldownSeconds = 60),
+        ConditioningMode.LongIntervals to Shape(warmupSeconds = 60, workSeconds = 150, recoverySeconds = 60, minRounds = 2, maxRounds = 6, cooldownSeconds = 60),
+        ConditioningMode.ShortIntervals to Shape(warmupSeconds = 60, workSeconds = 60, recoverySeconds = 30, minRounds = 3, maxRounds = 12, cooldownSeconds = 60),
+        ConditioningMode.Sets to Shape(warmupSeconds = 60, workSeconds = 90, recoverySeconds = 60, minRounds = 2, maxRounds = 8, cooldownSeconds = 60),
+        ConditioningMode.Hiit to Shape(warmupSeconds = 60, workSeconds = 30, recoverySeconds = 30, minRounds = 4, maxRounds = 16, cooldownSeconds = 60),
+        ConditioningMode.Mixed to Shape(warmupSeconds = 60, workSeconds = 100, recoverySeconds = 40, minRounds = 2, maxRounds = 10, cooldownSeconds = 60)
+    )
+
+    /** Every mode the app can prescribe, so a test can walk them rather than list them. */
+    fun modes(): List<ConditioningMode> = shapes.keys.toList()
+
+    /**
+     * Which way a movement is trained, read from its name.
+     *
+     * The library carries no field for this, so the name is what separates a walk from a rower.
+     * Names come from the same dataset the locked ids do, so they are as stable as the ids are,
+     * and the fallback is [ConditioningMode.Mixed] rather than a guess at something specific.
+     */
+    fun modeOf(exercise: Exercise): ConditioningMode {
+        val name = exercise.name.lowercase()
+        return when {
+            name.contains("walk") || name.contains("hike") -> ConditioningMode.Steady
+            name.contains("swim") -> ConditioningMode.Sets
+            name.contains("row") -> ConditioningMode.ShortIntervals
+            name.contains("cycl") || name.contains("bike") || name.contains("elliptical") -> ConditioningMode.LongIntervals
+            name.contains("run") || name.contains("jog") || name.contains("sprint") -> ConditioningMode.RunWalk
+            name.contains("jump") || name.contains("burpee") || name.contains("jack") ||
+                name.contains("skip") || name.contains("mountain") || name.contains("knee") -> ConditioningMode.Hiit
+            else -> ConditioningMode.Mixed
+        }
+    }
+
+    /**
+     * The prescription for [mode] inside [availableSeconds], or null when even its shortest
+     * version does not fit. A mode that does not fit is not replaced by another mode: the caller
+     * plans no conditioning rather than a session of a kind it did not ask for.
+     */
+    fun forMode(mode: ConditioningMode, availableSeconds: Int): Conditioning? {
+        val shape = shapes[mode] ?: return null
+        fun clock(rounds: Int): Int =
+            shape.warmupSeconds + rounds * shape.workSeconds +
+                (rounds - 1) * shape.recoverySeconds + shape.cooldownSeconds
+        if (clock(shape.minRounds) > availableSeconds) return null
+        var rounds = shape.maxRounds
+        while (rounds > shape.minRounds && clock(rounds) > availableSeconds) rounds--
+        return Conditioning(
+            warmupSeconds = shape.warmupSeconds,
+            rounds = rounds,
+            workSeconds = shape.workSeconds,
+            recoverySeconds = shape.recoverySeconds,
+            cooldownSeconds = shape.cooldownSeconds
+        )
+    }
+}

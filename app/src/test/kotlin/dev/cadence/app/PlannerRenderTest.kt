@@ -68,7 +68,7 @@ class PlannerRenderTest {
 
         // The row has to exist before the screen can be asked about it, or this test would pass
         // by asking about a row that was never planned.
-        val conditioning = session.blocks.filter { it.exercise.category == Category.Cardio }
+        val conditioning = session.blocks.filter { it.role == Planner.CONDITIONING_ROLE }
         assertEquals(
             "the generator planned no conditioning block, so there is no row to look for: " +
                 session.blocks.joinToString { it.exercise.name },
@@ -77,13 +77,14 @@ class PlannerRenderTest {
         )
         val block = conditioning.single()
 
-        // TodayScreen draws the first six blocks. A seventh would put the row off the card, and
-        // the test would then be asserting about a row the screen never had.
+        // TodayScreen draws the first six blocks and the last two. A row outside both would be
+        // behind the elision line, and the test would then be asserting about a row the screen
+        // never had.
         val at = session.blocks.indexOf(block)
         assertTrue(
-            "the conditioning block is at index $at of ${session.blocks.size}, past the six rows " +
-                "the card draws",
-            at < 6
+            "the conditioning block is at index $at of ${session.blocks.size}, behind the elision " +
+                "line the card draws",
+            at < 6 || at >= session.blocks.size - 2
         )
 
         compose.setContent {

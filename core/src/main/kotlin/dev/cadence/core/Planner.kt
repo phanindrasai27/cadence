@@ -141,19 +141,11 @@ object Planner {
     const val CONDITIONING_ROLE = "Conditioning"
 
     /**
-     * One conditioning block: two four-minute efforts with a minute between them.
-     *
-     * Fixed rather than derived from the session length, because a dose that shrinks with
-     * the session stops being conditioning; the block is offered only when the session has
-     * room for it, and skipped when it does not.
+     * The share of a session conditioning may take. A session that is half conditioning is a
+     * conditioning session with strength work attached, which is not what the generator is for;
+     * this is the ceiling that keeps the finisher a finisher.
      */
-    private const val CONDITIONING_SETS = 2
-    private const val CONDITIONING_SECONDS = 240
-    private const val CONDITIONING_REST = 60
-
-    /** Seconds of clock a conditioning block takes, which is what decides whether it fits. */
-    private const val CONDITIONING_CLOCK =
-        CONDITIONING_SETS * CONDITIONING_SECONDS + (CONDITIONING_SETS - 1) * CONDITIONING_REST
+    private const val CONDITIONING_SHARE = 0.45
 
     /** Exercises this profile can actually do today, in the movements the queue asks for. */
     fun eligible(
@@ -204,20 +196,27 @@ object Planner {
         var clock = 0
 
         val blockLimit = maxBlocks(profile.minutes)
-        // Conditioning is due when the week is short of it and the session is long enough to
-        // carry the block without becoming a run with a warm-up attached. In numbers: the block
-        // is CONDITIONING_CLOCK, 540 seconds of clock, and 45% of the session is the ceiling, so
-        // the floor is a 1200-second session, twenty minutes. Anything shorter keeps the
-        // strength work and goes without. When it is due, its room is held back here so the
-        // finisher is part of the session's length rather than an overrun on top of it.
+        // Conditioning is due when the week is short of it and the mode's shortest prescription
+        // fits inside the share of the session it may take. The prescription is the mode's own
+        // (ConditioningPrescriptions): a walk is one effort, a run is efforts with walking
+        // recoveries, a rope is many short bursts. What the room decides is the number of
+        // rounds, never the shape.
         //
-        // The commit that added this (ce7a737) says "sessions shorter than twelve minutes" in
-        // its message. That number is wrong: twelve minutes was never the rule, twenty is, and
-        // the message cannot be edited. This comment is the record, and the tests pin the
-        // behaviour: `a session too short to hold both keeps the strength work` plans ten
-        // minutes and expects no conditioning.
-        val conditioningDue = cardioMinutesThisWeek < CONDITIONING_TARGET_MINUTES &&
-            CONDITIONING_CLOCK <= targetSeconds * 0.45
+        // The room is 45% of the session, so at twenty minutes it is 540 seconds and anything
+        // shorter keeps the strength work and goes without. An earlier version of this rule was
+        // a single fixed block of 540 seconds and its commit message (ce7a737) claimed a
+        // twelve-minute floor; twelve was never the rule and the message cannot be edited. The
+        // tests pin what is: `a session too short to hold both keeps the strength work` plans
+        // ten minutes and expects no conditioning.
+        val conditioningRoom = (targetSeconds * CONDITIONING_SHARE).toInt()
+        val conditioningExercise = if (cardioMinutesThisWeek < CONDITIONING_TARGET_MINUTES) {
+            eligible(catalog, profile, skip = skippedPatterns - Pattern.Cardio)
+                .filter { it.category == Category.Cardio && it.slug !in used }
+                .maxByOrNull { rotationKey(day, it.slug) }
+        } else null
+        val conditioning = conditioningExercise?.let { exercise ->
+            ConditioningPrescriptions.forMode(ConditioningPrescriptions.modeOf(exercise), conditioningRoom)
+        }
         val strengthBudget = targetSeconds
         while (queue.isNotEmpty() && picks.size < blockLimit && clock < strengthBudget) {
             val muscle = queue.removeAt(0)
@@ -252,33 +251,45 @@ object Planner {
             clock -= dropped.clockSeconds
         }
 
-        // Conditioning, once, when the week is short of it. The room is reserved before the
-        // strength work is chosen rather than taken back afterwards, so the session stays the
-        // length it was asked for and the strength picks are the ones that fit around it.
-        if (conditioningDue) {
-            val conditioning = eligible(catalog, profile, skip = skippedPatterns - Pattern.Cardio)
-                .filter { it.category == Category.Cardio && it.slug !in used }
-                .maxByOrNull { rotationKey(day, it.slug) }
-            if (conditioning != null) {
-                // The last strength block can overshoot the budget by a whole block, so the
-                // tail gives way until the finisher fits inside the same ceiling the session
-                // already lives under. One strength block always stays.
-                while (picks.size > 1 && clock + CONDITIONING_CLOCK > targetSeconds * 1.15) {
-                    val dropped = picks.removeAt(picks.lastIndex)
-                    clock -= dropped.clockSeconds
-                }
+        // Conditioning, once, when the week is short of it: a warm-up, the rounds the mode
+        // prescribes, and a cool-down, as three blocks of the same movement. Three rather than
+        // one because a single block can only carry one duration, and the warm-up, the effort
+        // and the cool-down are three different durations of the same session. Only the middle
+        // block carries CONDITIONING_ROLE, which is what the day screen names and what tells
+        // this apart from cardio a program brought with it.
+        if (conditioningExercise != null && conditioning != null) {
+            // The last strength block can overshoot the budget by a whole block, so the tail
+            // gives way until the sequence fits inside the same ceiling the session already
+            // lives under. One strength block always stays.
+            while (picks.size > 1 && clock + conditioning.clockSeconds > targetSeconds * 1.15) {
+                val dropped = picks.removeAt(picks.lastIndex)
+                clock -= dropped.clockSeconds
             }
-            if (conditioning != null && clock + CONDITIONING_CLOCK <= targetSeconds * 1.15) {
+            if (clock + conditioning.clockSeconds <= targetSeconds * 1.15) {
                 picks += PlannedBlock(
-                    exercise = conditioning,
-                    sets = CONDITIONING_SETS,
+                    exercise = conditioningExercise,
+                    sets = 1,
                     reps = 0,
-                    restSeconds = CONDITIONING_REST,
-                    seconds = CONDITIONING_SECONDS,
+                    restSeconds = 0,
+                    seconds = conditioning.warmupSeconds
+                )
+                picks += PlannedBlock(
+                    exercise = conditioningExercise,
+                    sets = conditioning.rounds,
+                    reps = 0,
+                    restSeconds = conditioning.recoverySeconds,
+                    seconds = conditioning.workSeconds,
                     role = CONDITIONING_ROLE
                 )
-                used += conditioning.slug
-                clock += CONDITIONING_CLOCK
+                picks += PlannedBlock(
+                    exercise = conditioningExercise,
+                    sets = 1,
+                    reps = 0,
+                    restSeconds = 0,
+                    seconds = conditioning.cooldownSeconds
+                )
+                used += conditioningExercise.slug
+                clock += conditioning.clockSeconds
             }
         }
 

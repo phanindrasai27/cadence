@@ -141,8 +141,19 @@ class ConditioningVisibleTest {
         return CustomPlans.resolve(plan, customDay, library, profile, today).session
     }
 
-    private fun line(block: PlannedBlock): String =
-        "Ends with ${block.exercise.name}: ${block.sets} × ${block.seconds / 60} min"
+    /**
+     * The line the card prints, written out here rather than borrowed from the screen: a test
+     * that formats its expectation with the production formatter passes when the formatter is
+     * wrong. Sub-minute work is printed in seconds, which a burst session's rounds are.
+     */
+    private fun line(block: PlannedBlock): String {
+        val dose = if (block.seconds >= 60 && block.seconds % 60 == 0) {
+            "${block.sets} × ${block.seconds / 60} min"
+        } else {
+            "${block.sets} × ${block.seconds}s"
+        }
+        return "Ends with ${block.exercise.name}: $dose"
+    }
 
     /** How many lines on the card claim an ending: none, unless the generator added the block. */
     private fun endings(): Int =
@@ -151,7 +162,16 @@ class ConditioningVisibleTest {
     @Test
     fun `the day screen names the conditioning the session ends with`() {
         val session: Session = Planner.plan(library, profile, today, cardioMinutesThisWeek = 0)
-        val conditioning = session.blocks.filter { it.exercise.category == Category.Cardio }
+        // The conditioning session is three blocks of one movement: the warm-up, the rounds and
+        // the cool-down. The card names the middle one, which is the only block carrying the
+        // role, so the filter is on the role and not on the category: every cardio block a
+        // program brings with it is also Category.Cardio and none of them is a finisher.
+        assertEquals(
+            "the conditioning session is not three blocks, so the card is naming part of one",
+            3,
+            session.blocks.count { it.exercise.category == Category.Cardio }
+        )
+        val conditioning = session.blocks.filter { it.role == Planner.CONDITIONING_ROLE }
         assertEquals(
             "the generator planned no conditioning block, so there is nothing for the card to name",
             1,
