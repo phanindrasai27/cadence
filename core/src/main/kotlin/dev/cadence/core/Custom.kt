@@ -14,11 +14,27 @@ data class CustomItem(
     val sets: Int = 3,
     val reps: Int = 0,
     val seconds: Int = 0,
-    val restSeconds: Int = 60
+    val restSeconds: Int = 60,
+    /**
+     * A hand-built item carries the same shape a generated conditioning block carries: an effort
+     * with a warm-up before it and a cool-down after it. Without these a plan he writes himself
+     * was a list of sets, while the plan the app wrote for him had a beginning, rounds and an end,
+     * and the runner had nothing to walk in the first case. Both default to zero, so every plan
+     * written before this change decodes unchanged and is walked exactly as it was.
+     */
+    val warmupSeconds: Int = 0,
+    val cooldownSeconds: Int = 0
 ) {
     val timed: Boolean get() = seconds > 0
     val prescription: String
-        get() = if (timed) "$sets × ${seconds}s" else "$sets × $reps"
+        get() {
+            val work = if (timed) "$sets × ${seconds}s" else "$sets × $reps"
+            val ends = listOf(
+                if (warmupSeconds > 0) "warm-up ${warmupSeconds} s" else "",
+                if (cooldownSeconds > 0) "cool-down ${cooldownSeconds} s" else ""
+            ).filter { it.isNotBlank() }.joinToString(", ")
+            return if (ends.isBlank()) work else "$work · $ends"
+        }
 }
 
 /** One day of a custom plan. [weekday] is 0 for Monday, 6 for Sunday, -1 for "any day". */
@@ -120,7 +136,19 @@ object CustomPlans {
                     reps = item.reps,
                     restSeconds = item.restSeconds,
                     seconds = item.seconds,
-                    role = ""
+                    // The two ends he set are the block's two ends, so the runner walks them
+                    // rather than printing them on a card it does not follow. The role stays
+                    // empty: CONDITIONING_ROLE is what the day caption keys on to say "this
+                    // session ends with a conditioning block", and it belongs to the block the
+                    // generator adds, not to a set of push-ups that happens to have a warm-up.
+                    // A role invented from the two ends would label a strength block Conditioning
+                    // on the day screen and describe a shape that block does not have.
+                    warmupSeconds = item.warmupSeconds,
+                    cooldownSeconds = item.cooldownSeconds,
+                    structure = listOf(
+                        if (item.warmupSeconds > 0) "warm-up ${item.warmupSeconds} s" else "",
+                        if (item.cooldownSeconds > 0) "cool-down ${item.cooldownSeconds} s" else ""
+                    ).filter { it.isNotBlank() }.joinToString(", ")
                 )
             }
         }
