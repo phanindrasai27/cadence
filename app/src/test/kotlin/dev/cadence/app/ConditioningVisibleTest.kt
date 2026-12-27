@@ -147,10 +147,12 @@ class ConditioningVisibleTest {
      * wrong. Sub-minute work is printed in seconds, which a burst session's rounds are.
      */
     private fun line(block: PlannedBlock): String {
-        val dose = if (block.seconds >= 60 && block.seconds % 60 == 0) {
-            "${block.sets} × ${block.seconds / 60} min"
-        } else {
-            "${block.sets} × ${block.seconds}s"
+        // One effort is written as a duration, several as sets of seconds, which is what the
+        // screen prints: "11 min 30 s" for a steady walk, "7 × 30s" for a burst session.
+        val dose = when {
+            block.sets == 1 && block.seconds % 60 == 0 -> "${block.seconds / 60} min"
+            block.sets == 1 -> "${block.seconds / 60} min ${block.seconds % 60} s"
+            else -> "${block.sets} × ${block.seconds}s"
         }
         val structure = if (block.structure.isNotBlank()) " (${block.structure})" else ""
         return "Finisher: ${block.exercise.name}, $dose$structure"

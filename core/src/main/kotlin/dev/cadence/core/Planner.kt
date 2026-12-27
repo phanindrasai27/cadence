@@ -46,13 +46,29 @@ data class PlannedBlock(
     val tempo: Double
         get() = if (exercise.patterns.any { it == Pattern.Plyometric }) Planner.FAST_TEMPO else Planner.TEMPO
 
-    /** What the row reads: "3 × 8", "3 × 8 /side", "4 × 60s". */
+    /**
+     * What the row reads: "3 × 8", "3 × 8 /side", "4 × 60s", and a duration for a single effort.
+     *
+     * "1 × 690s" is a set of a set, and for a steady conditioning block it is also the wrong
+     * shape: there is one effort and it lasts eleven and a half minutes.
+     */
     val prescription: String
         get() = when {
+            timed && sets == 1 -> duration(seconds)
             timed -> "$sets × ${seconds}s"
             exercise.unilateral -> "$sets × $reps /side"
             else -> "$sets × $reps"
         }
+
+    private fun duration(seconds: Int): String {
+        val minutes = seconds / 60
+        val rest = seconds % 60
+        return when {
+            minutes == 0 -> "$rest s"
+            rest == 0 -> "$minutes min"
+            else -> "$minutes min $rest s"
+        }
+    }
 }
 
 data class Session(
