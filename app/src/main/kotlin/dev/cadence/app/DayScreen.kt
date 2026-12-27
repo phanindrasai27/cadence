@@ -194,11 +194,22 @@ fun DayScreen(
                         // describes a block the app never added; the first cardio block named the
                         // wrong movement on a plan, and the last named the wrong one on a plan with
                         // two. When the session does not end with the generator's block, no line.
-                        training.blocks.lastOrNull()
-                            ?.takeIf { it.role == Planner.CONDITIONING_ROLE }
+                        // The last block, and its role. The generator appends the finisher, so
+                        // the two agree today. A version of this looked the role up wherever it
+                        // sat instead, and no test could tell the two apart: a mid-session fixture
+                        // was written and it passed with this lookup restored, so the wider form
+                        // was a belt nobody had seen do anything and it is gone. "Finisher" is
+                        // the word because that is what the block is.
+                        // The last block, and it carries the role: the generator appends this
+                        // block last, and the predicate form is deliberate rather than a plain
+                        // `last()`, because a program could one day set that role itself and the
+                        // caption should then still be about the finisher and not about whatever
+                        // happens to be final.
+                        training.blocks.lastOrNull { it.role == Planner.CONDITIONING_ROLE }
                             ?.let { conditioning ->
                             Text(
-                                "Ends with ${conditioning.exercise.name}: ${dose(conditioning)}",
+                                "Finisher: ${conditioning.exercise.name}, ${dose(conditioning)}" +
+                                    if (conditioning.structure.isNotBlank()) " (${conditioning.structure})" else "",
                                 style = Type.caption,
                                 color = Ink.muted
                             )

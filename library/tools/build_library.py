@@ -8,6 +8,45 @@ Sources (all fetched by tools/fetch_sources.py, see INTEGRATION.md):
   movekit           data/exercises.json   CC BY 4.0   (MET, movement pattern, difficulty)
   everkinetic       exercises.json        CC BY-SA 4.0 (start/end drawings)
 """
+
+CARDIO_MODE = {
+    'aqua-jogging': 'Steady',
+    'assault-runner': 'RunWalk',
+    'bicycling': 'LongIntervals',
+    'bicycling-stationary': 'LongIntervals',
+    'burpees': 'Hiit',
+    'butt-kicks': 'Hiit',
+    'elliptical-trainer': 'LongIntervals',
+    'fan-bike': 'LongIntervals',
+    'high-knees': 'Hiit',
+    'hiking': 'Steady',
+    'hill-sprints': 'ShortIntervals',
+    'jogging-treadmill': 'RunWalk',
+    'jumping-jacks': 'Hiit',
+    'kickboard-swimming': 'Sets',
+    'prowler-sprint': 'ShortIntervals',
+    'recumbent-bike': 'LongIntervals',
+    'rope-jumping': 'Hiit',
+    'rowing-on-water': 'ShortIntervals',
+    'rowing-stationary': 'ShortIntervals',
+    'rucking': 'Steady',
+    'running-outdoor': 'RunWalk',
+    'running-treadmill': 'RunWalk',
+    'shadow-boxing': 'Hiit',
+    'shuttle-runs': 'ShortIntervals',
+    'skating': 'Steady',
+    'sprints': 'ShortIntervals',
+    'stairmaster': 'LongIntervals',
+    'step-mill': 'LongIntervals',
+    'swimming-backstroke': 'Sets',
+    'swimming-breaststroke': 'Sets',
+    'swimming-butterfly': 'Sets',
+    'swimming-freestyle': 'Sets',
+    'trail-running-walking': 'RunWalk',
+    'walking-outdoor': 'Steady',
+    'walking-treadmill': 'Steady',
+}
+
 import argparse, json, os, re, difflib, hashlib
 
 # ---------- vocabulary ----------
@@ -303,6 +342,8 @@ def main():
              'images':[f'exercises/{art_id}-0.webp',f'exercises/{art_id}-1.webp'],
              'artSource':art_src,
              'instructions':f['instructions']}
+        if cat == 'cardio':
+            rec['mode'] = CARDIO_MODE.get(rid)
         if f.get('mechanic'): rec['mechanic']=f['mechanic']
         if f.get('force'): rec['force']=f['force']
         records.append(rec)

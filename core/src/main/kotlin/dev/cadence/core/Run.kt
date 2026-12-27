@@ -94,7 +94,7 @@ class SessionRun(val session: Session) {
             val block = run.block
             val sets = if (run.skipped) 0 else run.completedSets
             val work = if (sets == 0) 0 else when {
-                block.timed -> sets * block.seconds
+                block.timed -> sets * block.seconds + block.warmupSeconds + block.cooldownSeconds
                 else -> (sets * block.reps * block.sides * block.tempo).toInt()
             }
             val rest = if (sets <= 1) 0 else (sets - 1) * block.restSeconds

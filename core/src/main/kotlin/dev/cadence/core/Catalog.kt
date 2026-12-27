@@ -48,6 +48,7 @@ object Catalog {
             else -> if (metValue == null) MetSource.Default else MetSource.Movekit
         }
         val timed = boolean(o, "timed") ?: derivesTimed(category, patterns)
+        val mode = ConditioningMode.parse(string(o, "mode"))
         return Exercise(
             slug = slug,
             name = name,
@@ -65,6 +66,7 @@ object Catalog {
             images = strings(o, "images"),
             instructions = strings(o, "instructions"),
             metSource = metSource,
+            mode = mode,
             artSource = when (string(o, "artSource")?.lowercase()) {
                 "everkinetic" -> ArtSource.Everkinetic
                 else -> ArtSource.Setlist

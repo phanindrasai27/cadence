@@ -112,7 +112,8 @@ class PlannerRenderTest {
         // redundant and a role change goes through to the render, where onNodeWithText("") is not
         // a check that a row is captioned.
         assertEquals("the row's caption is the block's role", "Conditioning", block.role)
-        val caption = compose.onNodeWithText(block.role)
+        // Substring: the row prints the role and the shape on one line.
+        val caption = compose.onNodeWithText(block.role, substring = true)
         val prescription = compose.onNodeWithText(block.prescription)
         caption.fetchSemanticsNode()
         prescription.fetchSemanticsNode()

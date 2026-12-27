@@ -20,7 +20,15 @@ data class PlannedBlock(
     /** Per-set duration for work measured in seconds rather than reps. 0 means reps. */
     val seconds: Int = 0,
     /** What the slot is for, when a program names it ("Main push", "Intervals"). */
-    val role: String = ""
+    val role: String = "",
+    /**
+     * A conditioning block is one block with a shape inside it: a warm-up before the rounds and
+     * a cool-down after them. Both count as working time, and neither has rest around it.
+     */
+    val warmupSeconds: Int = 0,
+    val cooldownSeconds: Int = 0,
+    /** The warm-up and the cool-down in words, for the row and the caption. Empty otherwise. */
+    val structure: String = ""
 ) {
     val sides: Int get() = if (exercise.unilateral) 2 else 1
 
@@ -28,7 +36,8 @@ data class PlannedBlock(
 
     /** Working time only: reps at [tempo], both sides for a unilateral move, or the hold. */
     val workSeconds: Int
-        get() = if (timed) sets * seconds else (sets * reps * sides * tempo).roundToInt()
+        get() = if (timed) sets * seconds + warmupSeconds + cooldownSeconds
+        else (sets * reps * sides * tempo).roundToInt()
 
     /** Working time plus the rest between sets; the last set needs no rest after it. */
     val clockSeconds: Int get() = workSeconds + (sets - 1) * restSeconds
@@ -215,7 +224,10 @@ object Planner {
                 .maxByOrNull { rotationKey(day, it.slug) }
         } else null
         val conditioning = conditioningExercise?.let { exercise ->
-            ConditioningPrescriptions.forMode(ConditioningPrescriptions.modeOf(exercise), conditioningRoom)
+            ConditioningPrescriptions.forMode(
+                exercise.mode ?: ConditioningMode.Mixed,
+                conditioningRoom
+            )
         }
         val strengthBudget = targetSeconds
         while (queue.isNotEmpty() && picks.size < blockLimit && clock < strengthBudget) {
@@ -266,27 +278,20 @@ object Planner {
                 clock -= dropped.clockSeconds
             }
             if (clock + conditioning.clockSeconds <= targetSeconds * 1.15) {
-                picks += PlannedBlock(
-                    exercise = conditioningExercise,
-                    sets = 1,
-                    reps = 0,
-                    restSeconds = 0,
-                    seconds = conditioning.warmupSeconds
-                )
+                // One block, one row. The warm-up, the rounds and the cool-down are the shape of
+                // the block rather than three rows of the same movement: a person reading the
+                // session sees "High Knees, 7 x 30s, warm-up 1 min, cool-down 1 min", and the
+                // header counts one exercise because it is one.
                 picks += PlannedBlock(
                     exercise = conditioningExercise,
                     sets = conditioning.rounds,
                     reps = 0,
                     restSeconds = conditioning.recoverySeconds,
                     seconds = conditioning.workSeconds,
-                    role = CONDITIONING_ROLE
-                )
-                picks += PlannedBlock(
-                    exercise = conditioningExercise,
-                    sets = 1,
-                    reps = 0,
-                    restSeconds = 0,
-                    seconds = conditioning.cooldownSeconds
+                    role = CONDITIONING_ROLE,
+                    warmupSeconds = conditioning.warmupSeconds,
+                    cooldownSeconds = conditioning.cooldownSeconds,
+                    structure = conditioning.structure
                 )
                 used += conditioningExercise.slug
                 clock += conditioning.clockSeconds

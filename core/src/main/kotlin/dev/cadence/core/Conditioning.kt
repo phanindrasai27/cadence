@@ -21,6 +21,25 @@ data class Conditioning(
 
     /** What the whole session takes, warm-up and cool-down included. */
     val clockSeconds: Int get() = warmupSeconds + workClockSeconds + cooldownSeconds
+
+    /**
+     * The warm-up and the cool-down in words, for the row and the caption, so one row carries
+     * the whole prescription rather than the rounds alone.
+     */
+    val structure: String
+        get() {
+            // One unit for both parts. "warm-up 90 s, cool-down 1 min" is two measures of the same
+            // kind of thing in one line, and this is the line a person reads every day. Minutes
+            // when both are whole minutes, seconds otherwise, because a 90-second warm-up and a
+            // one-minute cool-down cannot both be whole minutes.
+            val wholeMinutes = warmupSeconds % 60 == 0 && cooldownSeconds % 60 == 0
+            fun words(seconds: Int): String =
+                if (wholeMinutes) "${seconds / 60} min" else "$seconds s"
+            return listOf(
+                if (warmupSeconds > 0) "warm-up ${words(warmupSeconds)}" else "",
+                if (cooldownSeconds > 0) "cool-down ${words(cooldownSeconds)}" else ""
+            ).filter { it.isNotBlank() }.joinToString(", ")
+        }
 }
 
 /**
@@ -50,7 +69,18 @@ enum class ConditioningMode {
     Hiit,
 
     /** A cardio record that is none of the above. */
-    Mixed
+    Mixed;
+
+    companion object {
+        /**
+         * The mode a library record declares. It is data, not inference: `mode` is written into
+         * library.json by the builder from a table keyed by id, because a name is not a reliable
+         * way to tell a prowler push from a rowing machine ("prowler" contains "row") and a
+         * missed keyword silently prescribes the wrong session.
+         */
+        fun parse(value: String?): ConditioningMode? =
+            entries.firstOrNull { it.name.equals(value?.trim(), ignoreCase = true) }
+    }
 }
 
 /**
@@ -92,28 +122,7 @@ object ConditioningPrescriptions {
     /** Every mode the app can prescribe, so a test can walk them rather than list them. */
     fun modes(): List<ConditioningMode> = shapes.keys.toList()
 
-    /**
-     * Which way a movement is trained, read from its name.
-     *
-     * The library carries no field for this, so the name is what separates a walk from a rower.
-     * Names come from the same dataset the locked ids do, so they are as stable as the ids are,
-     * and the fallback is [ConditioningMode.Mixed] rather than a guess at something specific.
-     */
-    fun modeOf(exercise: Exercise): ConditioningMode {
-        val name = exercise.name.lowercase()
-        return when {
-            name.contains("walk") || name.contains("hike") -> ConditioningMode.Steady
-            name.contains("swim") -> ConditioningMode.Sets
-            name.contains("row") -> ConditioningMode.ShortIntervals
-            name.contains("cycl") || name.contains("bike") || name.contains("elliptical") -> ConditioningMode.LongIntervals
-            name.contains("run") || name.contains("jog") || name.contains("sprint") -> ConditioningMode.RunWalk
-            name.contains("jump") || name.contains("burpee") || name.contains("jack") ||
-                name.contains("skip") || name.contains("mountain") || name.contains("knee") -> ConditioningMode.Hiit
-            else -> ConditioningMode.Mixed
-        }
-    }
-
-    /**
+        /**
      * The prescription for [mode] inside [availableSeconds], or null when even its shortest
      * version does not fit. A mode that does not fit is not replaced by another mode: the caller
      * plans no conditioning rather than a session of a kind it did not ask for.

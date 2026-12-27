@@ -152,12 +152,13 @@ class ConditioningVisibleTest {
         } else {
             "${block.sets} × ${block.seconds}s"
         }
-        return "Ends with ${block.exercise.name}: $dose"
+        val structure = if (block.structure.isNotBlank()) " (${block.structure})" else ""
+        return "Finisher: ${block.exercise.name}, $dose$structure"
     }
 
     /** How many lines on the card claim an ending: none, unless the generator added the block. */
     private fun endings(): Int =
-        compose.onAllNodesWithText("Ends with", substring = true).fetchSemanticsNodes().size
+        compose.onAllNodesWithText("Finisher:", substring = true).fetchSemanticsNodes().size
 
     @Test
     fun `the day screen names the conditioning the session ends with`() {
@@ -167,8 +168,8 @@ class ConditioningVisibleTest {
         // role, so the filter is on the role and not on the category: every cardio block a
         // program brings with it is also Category.Cardio and none of them is a finisher.
         assertEquals(
-            "the conditioning session is not three blocks, so the card is naming part of one",
-            3,
+            "the conditioning session is not one block, so the card is naming part of one",
+            1,
             session.blocks.count { it.exercise.category == Category.Cardio }
         )
         val conditioning = session.blocks.filter { it.role == Planner.CONDITIONING_ROLE }

@@ -205,32 +205,43 @@ class PlannerTest {
     private val shipped: List<Exercise> = Catalog.parse(File("../library/library.json").readText())
 
     @Test
-    fun `the conditioning is a warm-up, the intervals and a cool-down`() {
+    fun `the conditioning is one block with the session's shape inside it`() {
         val session = Planner.plan(shipped, homeProfile, day, cardioMinutesThisWeek = 0)
         val cardio = session.blocks.filter { it.exercise.category == Category.Cardio }
         assertEquals(
-            3,
+            1,
             cardio.size,
-            "a conditioning session is three parts, not one block: " +
-                session.blocks.joinToString { it.exercise.name }
+            "one block, one row: " + session.blocks.joinToString { "${it.exercise.name}[${it.prescription}]" }
         )
-        // The warm-up comes first and is one effort with no rest after it.
-        assertEquals(1, cardio[0].sets)
-        assertEquals(0, cardio[0].restSeconds)
-        assertTrue(cardio[0].role.isBlank(), "the warm-up is not the block the day screen names")
-        // The work is rounds of effort with recovery between them, and it is the named block.
-        assertEquals(Planner.CONDITIONING_ROLE, cardio[1].role)
-        assertTrue(cardio[1].sets >= 1, "the work is prescribed in rounds")
-        assertTrue(cardio[1].timed, "conditioning is prescribed in seconds, not reps")
-        // The cool-down closes the session.
-        assertEquals(1, cardio[2].sets)
-        assertTrue(cardio[2].role.isBlank())
-        assertEquals(cardio.last(), session.blocks.last(), "the session ends with the cool-down")
-        // One movement, three parts.
-        assertEquals(1, cardio.map { it.exercise.slug }.distinct().size)
+        val block = cardio.single()
+        assertEquals(Planner.CONDITIONING_ROLE, block.role)
+        assertTrue(block.warmupSeconds > 0, "a conditioning session warms up")
+        assertTrue(block.cooldownSeconds > 0, "and cools down")
+        assertTrue(block.sets >= 1, "the rounds are the block's sets")
+        assertTrue(block.timed, "conditioning is prescribed in seconds")
+        assertTrue(
+            block.structure.isNotBlank(),
+            "the row has to carry the shape, not only the rounds: '${block.structure}'"
+        )
+        assertEquals(block, session.blocks.last(), "the generator adds the finisher at the end")
         assertTrue(
             session.clockSeconds <= (homeProfile.minutes * 60 * 1.15).toInt(),
             "the sequence runs past the session's own ceiling"
+        )
+    }
+
+    @Test
+    fun `the mode is data in the library, not a guess at the name`() {
+        // The two a name gets wrong: "prowler" contains "row", so a sled push was prescribed as
+        // five one-minute rows, and "hiking" does not contain "hike", so the most obvious steady
+        // cardio in the library fell to the fallback.
+        assertEquals(ConditioningMode.ShortIntervals, shipped.first { it.slug == "prowler-sprint" }.mode)
+        assertEquals(ConditioningMode.Steady, shipped.first { it.slug == "hiking" }.mode)
+        assertEquals(35, shipped.count { it.category == Category.Cardio })
+        assertEquals(
+            0,
+            shipped.count { it.category == Category.Cardio && it.mode == null },
+            "a cardio record with no mode is prescribed as Mixed without anyone saying so"
         )
     }
 

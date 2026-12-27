@@ -274,7 +274,9 @@ data class Exercise(
     val instructions: List<String> = emptyList(),
     val metSource: MetSource = MetSource.Movekit,
     val artSource: ArtSource = ArtSource.Setlist,
-    val sourceCategory: String = ""
+    val sourceCategory: String = "",
+    /** How a cardio record is trained. Data from the library; null for everything else. */
+    val mode: ConditioningMode? = null
 ) {
     /** The shipped id. Stable: the library locks it, so a program reference never drifts. */
     val id: String get() = slug
