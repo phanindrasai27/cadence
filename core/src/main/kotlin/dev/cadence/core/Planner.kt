@@ -213,8 +213,9 @@ object Planner {
         //
         // The room is 45% of the session, so at twenty minutes it is 540 seconds and anything
         // shorter keeps the strength work and goes without. An earlier version of this rule was
-        // a single fixed block of 540 seconds and its commit message (ce7a737) claimed a
-        // twelve-minute floor; twelve was never the rule and the message cannot be edited. The
+        // a single fixed block of 540 seconds and its commit message claimed a twelve-minute
+        // floor; twelve was never the rule, and that message is not on main to edit because the
+        // branch was squashed into f87ce07 through #163. The
         // tests pin what is: `a session too short to hold both keeps the strength work` plans
         // ten minutes and expects no conditioning.
         val conditioningRoom = (targetSeconds * CONDITIONING_SHARE).toInt()
