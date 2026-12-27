@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
@@ -180,11 +182,15 @@ fun SecondaryButton(text: String, modifier: Modifier = Modifier, onClick: () -> 
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            // A minimum rather than a fixed height: at 360dp "Skip exercise" wrapped to two
+            // lines inside a 50dp box and the second line was cut off by the button's own edge.
+            // A fixed height and a label that can wrap cannot both be right, and the label is
+            // the part that varies.
+            .heightIn(min = 50.dp),
         shape = RoundedCornerShape(Radius.control),
         colors = ButtonDefaults.buttonColors(containerColor = Ink.surfaceHigh, contentColor = Ink.text)
     ) {
-        Text(text, style = Type.body, color = Ink.text)
+        Text(text, style = Type.body, color = Ink.text, textAlign = TextAlign.Center)
     }
 }
 

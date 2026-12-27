@@ -61,10 +61,16 @@ Three sources, in this order, and the first one that produces work wins (`core/S
    to the back of the queue, and the same day always plans the same session.
 
 Conditioning is the fourth thing and it is not a muscle. When the week has under 30 minutes of
-cardio and the session is at least 20 minutes long, the generator adds one conditioning block, two
-four-minute efforts with a minute between them, last, inside the session's own time budget rather
-than on top of it. A run credits no strength volume: 27 of the 35 cardio records have quadriceps as
-their primary muscle, and counting minutes as quadriceps sets read a cardio day as a leg day.
+cardio and the session is long enough to hold it, the generator adds one conditioning block last,
+inside the session's own time budget rather than on top of it. The block is a session rather than a
+movement and a duration: a warm-up, the work, and a cool-down, in the shape the movement's mode
+asks for. A walk is one continuous effort; a run is efforts with walking recoveries; a rower is
+short hard efforts; a pool is repeats; a rope is many short bursts. The mode is a field on the
+record in the library, not a guess at its name, and the rounds scale with the room while the shape
+does not.
+
+A run credits no strength volume: 27 of the 35 cardio records have quadriceps as their primary
+muscle, and counting minutes as quadriceps sets read a cardio day as a leg day.
 
 ## Running a session
 
@@ -155,8 +161,9 @@ whether today is hot enough to move the outdoor slots.
 - **Reps and sets.** Prescribed from the movement pattern: three sets of ten by default, fewer reps
   for pulls and jumps, more for core, two sets at advanced level, four when the session is set to 40
   minutes or more.
-- **Conditioning.** Thirty minutes a week is the share the daily session is asked for, and the block
-  is two four-minute efforts. Both are coaching defaults, like the rep and rest defaults above.
+- **Conditioning.** Thirty minutes a week is the share the daily session is asked for. The block's
+  shape per mode, its warm-up and cool-down and the ratios between work and recovery are coaching
+  defaults, like the rep and rest defaults above.
 
 The sets, the reps, the tempo, the bands and the conditioning dose are coaching defaults: the
 dataset carries none of them, and the working time that comes out is a prescription rather than a

@@ -4,8 +4,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -107,7 +109,15 @@ fun RunScreen(
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = if (block == null) "${run.totalSets} sets logged"
-                        else "${run.doneSets} of ${run.totalSets} sets done",
+                        // One unit per indicator. The bar counts parts, so the header cannot
+                        // count sets while a part is under way: "8 of 8 sets done" in the
+                        // cool-down read as finished with a minute still owed, and "0 of 8"
+                        // in the warm-up read as nothing started while a part was in progress.
+                        else when (run.phase) {
+                            SessionRun.Phase.Warmup -> "Warm-up"
+                            SessionRun.Phase.Cooldown -> "Cool-down"
+                            SessionRun.Phase.Work -> "${run.doneSets} of ${run.totalSets} sets done"
+                        },
                         style = Type.caption,
                         color = Ink.dim
                     )
@@ -169,8 +179,14 @@ fun RunScreen(
                 SetCard(
                     setIndex = run.setIndex,
                     sets = block.block.sets,
+                    // The warm-up and the cool-down are parts of the same block, so the card
+                    // names the part he is in and counts the seconds that part lasts. Before
+                    // this the runner walked the rounds only, and the two minutes the card
+                    // promised at each end never appeared in the session at all.
+                    phase = run.phase,
+                    phaseSeconds = run.phaseSeconds,
                     reps = when {
-                        block.block.timed -> block.block.seconds.toString()
+                        block.block.timed -> run.phaseSeconds.toString()
                         else -> block.block.reps.toString()
                     },
                     unit = when {
@@ -179,7 +195,9 @@ fun RunScreen(
                         else -> "reps"
                     },
                     restSeconds = block.block.restSeconds,
-                    energy = energyLine(block.block.exercise)
+                    // The MET line answers "how sure is the energy number", which is a question
+                    // about an exercise being measured. Nothing is being measured in a warm-up.
+                    energy = if (run.phase == SessionRun.Phase.Work) energyLine(block.block.exercise) else ""
                 )
 
                 if (rest.running) {
@@ -264,7 +282,15 @@ fun RunScreen(
                         version += 1
                     }
                 } else {
-                    PrimaryButton("Set done") {
+                    // The button finishes the part he is in, so it is named for that part: a
+                    // "Set done" in the warm-up asks him to agree to a set he has not started.
+                    PrimaryButton(
+                        when (run.phase) {
+                            SessionRun.Phase.Warmup -> "Warm-up done"
+                            SessionRun.Phase.Cooldown -> "Cool-down done"
+                            SessionRun.Phase.Work -> "Set done"
+                        }
+                    ) {
                         run.completeSet()
                         val pause = run.restAfterSet()
                         if (pause > 0 && !run.finished) {
@@ -274,15 +300,20 @@ fun RunScreen(
                     }
                 }
                 Spacer(Modifier.height(Space.s))
-                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                    Box(Modifier.weight(1f)) {
+                // One height for both: at 360dp "Skip exercise" takes two lines, and a row whose
+                // buttons size themselves leaves the pair ragged at the bottom of the screen.
+                Row(
+                    modifier = Modifier.height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(Space.s)
+                ) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
                         SecondaryButton("Skip exercise") {
                             run.skipExercise()
                             rest.skip()
                             version += 1
                         }
                     }
-                    Box(Modifier.weight(1f)) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
                         SecondaryButton(if (showSwap) "Hide swaps" else "Swap") { showSwap = !showSwap }
                     }
                 }
@@ -299,6 +330,8 @@ fun RunScreen(
 private fun SetCard(
     setIndex: Int,
     sets: Int,
+    phase: SessionRun.Phase,
+    phaseSeconds: Int,
     reps: String,
     unit: String,
     restSeconds: Int,
@@ -307,7 +340,15 @@ private fun SetCard(
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("SET $setIndex OF $sets", style = Type.section, color = Ink.muted)
+                Text(
+                    when (phase) {
+                        SessionRun.Phase.Warmup -> "WARM-UP"
+                        SessionRun.Phase.Cooldown -> "COOL-DOWN"
+                        SessionRun.Phase.Work -> "SET $setIndex OF $sets"
+                    },
+                    style = Type.section,
+                    color = Ink.muted
+                )
                 Spacer(Modifier.height(Space.xs))
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(reps, style = Type.number, color = Ink.accent)
@@ -320,10 +361,12 @@ private fun SetCard(
                     )
                 }
             }
-            Text("${restSeconds}s rest", style = Type.caption, color = Ink.muted)
+            if (phase == SessionRun.Phase.Work) {
+                Text("${restSeconds}s rest", style = Type.caption, color = Ink.muted)
+            }
         }
         Spacer(Modifier.height(Space.s))
-        Text(energy, style = Type.micro, color = Ink.muted)
+        if (energy.isNotBlank()) Text(energy, style = Type.micro, color = Ink.muted)
     }
 }
 

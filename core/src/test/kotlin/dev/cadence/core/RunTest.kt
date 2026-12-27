@@ -159,4 +159,41 @@ class RunTest {
         )
     }
 
+    @Test
+    fun `a conditioning block is walked through its warm-up, its rounds and its cool-down`() {
+        // Before this the runner walked the rounds only: the warm-up and the cool-down were
+        // fields on the block that nothing stepped through, so the two minutes the card
+        // promised at each end never appeared in the session he was following.
+        val exercise = Catalog.bundled().first()
+        val block = PlannedBlock(
+            exercise = exercise,
+            sets = 3,
+            reps = 0,
+            restSeconds = 30,
+            seconds = 60,
+            role = Planner.CONDITIONING_ROLE,
+            warmupSeconds = 60,
+            cooldownSeconds = 60
+        )
+        val run = SessionRun(Session(LocalDate.of(2026, 12, 23), listOf(block), 180, 300, 10.0))
+
+        assertEquals(SessionRun.Phase.Warmup, run.phase, "the session opens with the warm-up")
+        assertEquals(60, run.phaseSeconds)
+        assertEquals(5, run.totalParts, "warm-up, three rounds, cool-down")
+
+        run.completeSet()
+        assertEquals(SessionRun.Phase.Work, run.phase, "then the first round")
+
+        run.completeSet()
+        run.completeSet()
+        run.completeSet()
+        assertEquals(SessionRun.Phase.Cooldown, run.phase, "the last round is not the end")
+        assertEquals(60, run.phaseSeconds)
+
+        run.completeSet()
+        assertTrue(run.finished, "the cool-down closes the block")
+        assertEquals(5, run.doneParts)
+        assertEquals(1f, run.progress, "the bar cannot fill before the cool-down is done")
+        assertEquals(3, run.doneSets, "and the sets are sets of work, not of parts")
+    }
 }

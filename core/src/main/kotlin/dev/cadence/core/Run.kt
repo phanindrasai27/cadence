@@ -11,10 +11,20 @@ import java.time.LocalDate
  */
 class SessionRun(val session: Session) {
 
+    /**
+     * Where in a block the session is. A conditioning block has three parts: the warm-up, the
+     * rounds and the cool-down. Every other block has one.
+     */
+    enum class Phase { Warmup, Work, Cooldown }
+
     class BlockRun(val block: PlannedBlock) {
         var completedSets: Int = 0
         var skipped: Boolean = false
-        val done: Boolean get() = skipped || completedSets >= block.sets
+        var warmupDone: Boolean = false
+        var cooldownDone: Boolean = false
+        val done: Boolean
+            get() = skipped ||
+                (completedSets >= block.sets && (block.cooldownSeconds == 0 || cooldownDone))
     }
 
     private val runs: MutableList<BlockRun> = session.blocks.map { BlockRun(it) }.toMutableList()
@@ -33,22 +43,69 @@ class SessionRun(val session: Session) {
 
     val finished: Boolean get() = index >= runs.size
 
+    /**
+     * The parts of a block that can be finished: a conditioning block's warm-up and cool-down
+     * are parts of the session as much as its rounds are, and a progress bar that ignored them
+     * reached the end while a minute of cool-down was still to come. The set counts stay sets of
+     * work, because that is what "sets" means everywhere else in the app and in the log.
+     */
+    private fun parts(block: PlannedBlock): Int =
+        (if (block.warmupSeconds > 0) 1 else 0) + block.sets + (if (block.cooldownSeconds > 0) 1 else 0)
+
+    val totalParts: Int get() = session.blocks.sumOf { parts(it) }
+
+    val doneParts: Int
+        get() = runs.sumOf { run ->
+            (if (run.block.warmupSeconds > 0 && run.warmupDone) 1 else 0) + run.completedSets +
+                (if (run.block.cooldownSeconds > 0 && run.cooldownDone) 1 else 0)
+        }
+
     val totalSets: Int get() = session.blocks.sumOf { it.sets }
 
     val doneSets: Int get() = runs.sumOf { it.completedSets }
 
+    /** Which part of the current block is being done now. */
+    val phase: Phase
+        get() {
+            val run = current ?: return Phase.Work
+            return when {
+                run.block.warmupSeconds > 0 && !run.warmupDone -> Phase.Warmup
+                run.completedSets < run.block.sets -> Phase.Work
+                run.block.cooldownSeconds > 0 && !run.cooldownDone -> Phase.Cooldown
+                else -> Phase.Work
+            }
+        }
+
+    /** How long the part in progress lasts, which is what the runner counts down. */
+    val phaseSeconds: Int
+        get() {
+            val run = current ?: return 0
+            return when (phase) {
+                Phase.Warmup -> run.block.warmupSeconds
+                Phase.Cooldown -> run.block.cooldownSeconds
+                Phase.Work -> run.block.seconds
+            }
+        }
+
     val progress: Float
-        get() = if (totalSets == 0) 0f else (doneSets.toFloat() / totalSets).coerceIn(0f, 1f)
+        get() = if (totalParts == 0) 0f else (doneParts.toFloat() / totalParts).coerceIn(0f, 1f)
 
     /** Mark the set just finished. Moves on when the block is complete. */
     fun completeSet() {
         val block = current ?: return
         if (block.skipped) { advance(); return }
-        block.completedSets = (block.completedSets + 1).coerceAtMost(block.block.sets)
-        if (block.completedSets >= block.block.sets) {
-            advance()
-        } else {
-            setIndex = block.completedSets + 1
+        when (phase) {
+            Phase.Warmup -> block.warmupDone = true
+            Phase.Cooldown -> { block.cooldownDone = true; advance() }
+            Phase.Work -> {
+                block.completedSets = (block.completedSets + 1).coerceAtMost(block.block.sets)
+                if (block.completedSets >= block.block.sets) {
+                    // The cool-down is the rest of this block, not the next one.
+                    if (block.block.cooldownSeconds == 0) advance()
+                } else {
+                    setIndex = block.completedSets + 1
+                }
+            }
         }
     }
 
@@ -80,7 +137,11 @@ class SessionRun(val session: Session) {
     /** Seconds of rest to run after the set just finished, 0 when the block is done. */
     fun restAfterSet(): Int {
         val block = current ?: return 0
-        return if (block.completedSets in 1 until block.block.sets) block.block.restSeconds else 0
+        return when (phase) {
+            // No rest into the first round, and none out of the cool-down.
+            Phase.Warmup, Phase.Cooldown -> 0
+            Phase.Work -> if (block.completedSets in 1 until block.block.sets) block.block.restSeconds else 0
+        }
     }
 
     private fun advance() {
@@ -93,8 +154,10 @@ class SessionRun(val session: Session) {
         val blocks = runs.map { run ->
             val block = run.block
             val sets = if (run.skipped) 0 else run.completedSets
-            val work = if (sets == 0) 0 else when {
-                block.timed -> sets * block.seconds + block.warmupSeconds + block.cooldownSeconds
+            val work = if (sets == 0 && !run.warmupDone && !run.cooldownDone) 0 else when {
+                block.timed -> sets * block.seconds +
+                    (if (run.warmupDone) block.warmupSeconds else 0) +
+                    (if (run.cooldownDone) block.cooldownSeconds else 0)
                 else -> (sets * block.reps * block.sides * block.tempo).toInt()
             }
             val rest = if (sets <= 1) 0 else (sets - 1) * block.restSeconds
