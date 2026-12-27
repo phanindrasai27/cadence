@@ -291,14 +291,28 @@ class PlannerTest {
 
     @Test
     fun `a steady walk and an interval session are not the same prescription`() {
-        val room = 540
+        val room = 810
         val steady = ConditioningPrescriptions.forMode(ConditioningMode.Steady, room)!!
         val hiit = ConditioningPrescriptions.forMode(ConditioningMode.Hiit, room)!!
-        assertEquals(1, steady.rounds, "a walk is one continuous effort")
         assertEquals(0, steady.recoverySeconds, "a walk has no recovery interval")
         assertTrue(hiit.rounds >= 4, "a burst session is many rounds, got ${hiit.rounds}")
         assertTrue(hiit.workSeconds < steady.workSeconds, "a burst is shorter than a walk's effort")
         assertTrue(hiit.clockSeconds >= 300, "a burst session still has to be a session, got ${hiit.clockSeconds}")
+    }
+
+    @Test
+    fun `a steady mode is one effort however much room it has`() {
+        // 810 seconds is the room a thirty-minute session gives conditioning, 45% of 1800. The
+        // arithmetic gave Steady two rounds of five minutes with nothing between them, which the
+        // app printed as "2 x 5 min": one ten-minute walk with a line break in it.
+        val room = 810
+        val steady = ConditioningPrescriptions.forMode(ConditioningMode.Steady, room)!!
+        assertEquals(1, steady.rounds, "a walk is one effort whatever the room: $steady")
+        assertTrue(
+            steady.workSeconds > 300,
+            "the room goes into the effort, not into more rounds: $steady"
+        )
+        assertTrue(steady.clockSeconds <= room, "and it stays inside the room: $steady")
     }
 
     @Test

@@ -133,6 +133,21 @@ object ConditioningPrescriptions {
             shape.warmupSeconds + rounds * shape.workSeconds +
                 (rounds - 1) * shape.recoverySeconds + shape.cooldownSeconds
         if (clock(shape.minRounds) > availableSeconds) return null
+        // A shape with no recovery between its rounds has one round. Two rounds with nothing
+        // between them is one longer effort with a line break in it, and the app printed it as
+        // "2 x 5 min" on a thirty-minute day, which is a walk in sets of five minutes that nobody
+        // would do. The room goes into the effort instead, which is what steady means.
+        if (shape.recoverySeconds == 0) {
+            val effort = (availableSeconds - shape.warmupSeconds - shape.cooldownSeconds)
+                .coerceAtLeast(shape.workSeconds)
+            return Conditioning(
+                warmupSeconds = shape.warmupSeconds,
+                rounds = 1,
+                workSeconds = effort,
+                recoverySeconds = 0,
+                cooldownSeconds = shape.cooldownSeconds
+            )
+        }
         var rounds = shape.maxRounds
         while (rounds > shape.minRounds && clock(rounds) > availableSeconds) rounds--
         return Conditioning(

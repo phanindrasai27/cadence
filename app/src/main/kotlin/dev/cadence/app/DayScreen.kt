@@ -767,6 +767,4 @@ private fun time(slot: DaySlot): String = slot.start.format(DateTimeFormatter.of
  * not whole minutes. The prescription itself says "2 × 240s", which is the unit the runner
  * counts in, not the one a caption should use.
  */
-private fun dose(block: PlannedBlock): String =
-    if (block.seconds >= 60 && block.seconds % 60 == 0) "${block.sets} × ${block.seconds / 60} min"
-    else "${block.sets} × ${block.seconds}s"
+private fun dose(block: PlannedBlock): String = block.prescription
