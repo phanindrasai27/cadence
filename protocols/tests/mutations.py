@@ -585,13 +585,45 @@ def m38_schema_unimplemented_keyword(f):
     f["schema"]["definitions"]["protocol"]["properties"]["one_liner"]["not"] = {"type": "integer"}
 
 
+# The paper both controls are about. Hard-coded on purpose: if it ever leaves the library the
+# controls must fail loudly rather than quietly test something else. The entry is chosen at
+# runtime, because naming one by hand is what made a legitimate re-cite break the suite (#144).
+CONTROL_PAPER = "brown-2022-plos-biology"
+
+
+def citing_papers(lib, paper_id):
+    """Every (entry, paper) pair whose paper is this id, by `key` or by `id`."""
+    out = []
+    for p in lib["protocols"]:  # lib is the library document, so its protocols list is here
+        for pap in (p.get("evidence") or {}).get("papers") or []:
+            if isinstance(pap, dict) and (pap.get("key") == paper_id or pap.get("id") == paper_id):
+                out.append((p, pap))
+    return out
+
+
+def reword_everywhere(f, paper_id, new):
+    """Set the citation on every entry that cites this paper, and on the lock entry (#142).
+
+    `validate.py` compares every citing entry against the lock, which is right. A control that
+    rewrites one entry is therefore only correct while exactly one entry cites the paper, and
+    the next reuse of a vetted paper turns a correct data change into a red suite.
+    """
+    citing = citing_papers(f["protocols"], paper_id)
+    if not citing:
+        raise FixtureError(
+            f"no entry cites {paper_id!r} on this data, so there is no citation to reword; the "
+            f"control expects at least one entry to cite it")
+    for _entry, pap in citing:
+        pap["citation"] = new
+    for entry in f["papers"]["papers"]:
+        if entry.get("id") == paper_id:
+            entry["citation"] = new
+    return citing
+
+
 def c01_reworded_citation_everywhere(f):
     """Control: reword the citation in the record and in the lock, keep the disclosure. Must pass."""
-    new = "Brown, T. M., et al. (2022)"
-    paper(f["protocols"], "light.morning", "brown-2022-plos-biology")["citation"] = new
-    for entry in f["papers"]["papers"]:
-        if entry.get("id") == "brown-2022-plos-biology":
-            entry["citation"] = new
+    reword_everywhere(f, CONTROL_PAPER, "Brown, T. M., et al. (2022)")
 
 
 def dose_counts(lib):
@@ -676,6 +708,32 @@ PHRASES = {
 }
 
 
+def c03_one_paper_two_entries(f):
+    """Control: a paper cited by two entries, reworded in both and in the lock. Must pass.
+
+    This is the shape #142 names and the suite could not express: the C01 control rewrote one
+    entry, so the day a second entry cited the same paper the validator refused the *other*
+    entry and the control was judged to have behaved wrongly. The library already has such a
+    paper - a vetted paper reused as evidence is the intended way to add it - so this control
+    rewords whichever paper is cited more than once, and fails rather than skips if none is.
+    """
+    counts = {}
+    for p in f["protocols"]["protocols"]:
+        for pap in (p.get("evidence") or {}).get("papers") or []:
+            if not isinstance(pap, dict):
+                continue
+            key = pap.get("key") or pap.get("id")
+            counts[key] = counts.get(key, 0) + 1
+    reused = sorted(key for key, n in counts.items() if n and n >= 2)
+    if not reused:
+        raise FixtureError(
+            "no paper is cited by two entries on this data, so the shape this control is about "
+            "is not here; a vetted paper reused as evidence is the intended way to add it")
+    target = reused[0]
+    reword_everywhere(f, target, "Reworded for the control, T. M., et al. (2022)")
+    return target
+
+
 def c02_reworded_disclosure(f):
     """Control: reword a disclosure so it still names every topic it covers. Must pass.
 
@@ -683,12 +741,17 @@ def c02_reworded_disclosure(f):
     one topic stops passing the moment the disclosure covers two, which is the
     direction the data moves.
     """
-    disclosures = protocol(f["protocols"], "light.morning")["evidence"]["disclosures"]
-    d = next((x for x in disclosures if x.get("key") == "brown-2022-plos-biology"), None)
-    if d is None:
+    holders = [
+        (p, d)
+        for p in f["protocols"]["protocols"]
+        for d in ((p.get("evidence") or {}).get("disclosures") or [])
+        if isinstance(d, dict) and d.get("key") == CONTROL_PAPER
+    ]
+    if not holders:
         raise Precondition(
-            "light.morning carries no disclosure keyed 'brown-2022-plos-biology' on this data, "
-            "so there is no citation here to reword")
+            f"no entry carries a disclosure keyed {CONTROL_PAPER!r} on this data, so there is no "
+            f"disclosure to reword; the control expected at least one entry to carry it")
+    _entry, d = holders[0]
     topics = [t for t in (d.get("covers") or []) if t in PHRASES]
     need(topics, "brown-2022's disclosure covers no topic this control can word")
     d["text"] = "Read with care: " + ", and ".join(PHRASES[t] for t in topics) + "."
@@ -787,6 +850,7 @@ CASES = [
     # controls
     ("C01 control: reworded citation in record and lock", c01_reworded_citation_everywhere, None),
     ("C02 control: reworded disclosure that still names its topic", c02_reworded_disclosure, None),
+    ("C03 control: one paper cited by two entries, reworded in both", c03_one_paper_two_entries, None),
 ]
 
 
@@ -952,6 +1016,11 @@ def main():
             mutate(files)
         except Precondition as exc:
             skips += 1
+            # A control that skipped did not pass. This counter is the only thing the exit code
+            # reads for controls, and it was incremented for the precondition-function branch
+            # above and not for this one, so a control's own Precondition read as a plain skip
+            # and the run stayed green (#144).
+            control_skips += 1 if expected is None else 0
             print(f"{name:52s} {'skipped':9s} {str(exc)[:58]}")
             continue
         except KeyError as exc:
@@ -959,6 +1028,7 @@ def main():
             # field it wanted is the reason. That is a skip, not a case error, and it is
             # counted so a run full of them cannot read as a passing suite.
             skips += 1
+            control_skips += 1 if expected is None else 0
             print(f"{name:52s} {'skipped':9s} this data has no {exc}")
             continue
         except Exception as exc:
@@ -1000,8 +1070,20 @@ def main():
     # A control that skipped did not pass. Counting it as accepted is how two controls
     # read as green on every run while testing nothing.
     accepted_controls = controls - control_skips
-    if failures:
-        print(f"{failures} case(s) behaved wrongly, {skips} skipped for a named reason")
+    if failures or control_skips:
+        print(
+            f"{failures} case(s) behaved wrongly, {control_skips} control(s) skipped, "
+            f"{skips} skipped for a named reason"
+        )
+        if control_skips:
+            # A control that skipped did not pass, and the exit code is what CI reads. Counting
+            # it in the summary was not enough: the run stayed green while the control tested
+            # nothing (#144). The skip's own message names what it expected and what it found.
+            print(
+                "FAIL: a control skipped, so it proved nothing this run. A control that cannot "
+                "find the shape it is about is either a fixture that no longer matches the tree "
+                "or a case that needs re-pointing; both are decisions, and neither is a pass."
+            )
         return 1
     print(
         f"ok: {len(CASES) - controls - skips} mutations rejected on their own rule, "

@@ -1,7 +1,7 @@
 {
  "note": "Every mutation case, with the rule it must fire. A case that disappears from mutations.py fails here, because a suite that shrinks silently is how a rule stops being tested.",
- "case_count": 74,
- "control_count": 2,
+ "case_count": 75,
+ "control_count": 3,
  "cases": [
   {
    "id": "L01",
@@ -371,6 +371,11 @@
   {
    "id": "C02",
    "name": "C02 control: reworded disclosure that still names its topic",
+   "expected": null
+  },
+  {
+   "id": "C03",
+   "name": "C03 control: one paper cited by two entries, reworded in both",
    "expected": null
   }
  ]
