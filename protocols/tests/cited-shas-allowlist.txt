@@ -1,0 +1,16 @@
+# Tokens that look like commit shas and are not. One per line: the token, two spaces, the reason.
+# A reason is required: a token without one is a waiver, and a waiver is how a list like this rots.
+# A commit sha that no longer resolves does not belong here - fix the citation instead (#176).
+
+# Schema digests, not commits: SCHEMA-LOCK.md names the two documents that both called
+# themselves protocols-2.4.0.json, and a schema's identity is its digest.
+24b34cdd  sha256 prefix of a schema document's digest, not a commit
+1665a774  sha256 prefix of a schema document's digest, not a commit
+
+# Article numbers, trial registrations and PMIDs: SOURCES.md cites sources, and these are
+# identifiers from the sources rather than from this repository's history.
+e2113290119  PNAS article number for Mason 2022, not a commit
+05304000  part of the ClinicalTrials.gov registration NCT05304000, not a commit
+e3001571  PLOS Biology article number for Brown 2022, not a commit
+3001571  the same PLOS article number as it appears inside the DOI, not a commit
+22738673  a PubMed ID for Okamoto-Mizuno 2012, not a commit
