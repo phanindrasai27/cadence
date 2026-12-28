@@ -50,7 +50,7 @@ this change. It is the follow-up, not a reason to hold.
 | `dose-basis-is-but-carries-no-verified-value` | validate.py | 761 | no | mutation: L14 tested without verified |
 | `dose-basis-needs-a-verified-note-saying-who-opened-what` | validate.py | 763 | no | mutation: L15 tested without verified note |
 | `dose-summary-by-basis-is-expected-run-build-py` | validate.py | 952 | no | mutation: L22 stale dose summary |
-| `dose-summary-groups-misses-or-misplaces` | validate.py | 1014 | no | mutation: L22 stale dose summary |
+| `dose-summary-groups-misses-or-misplaces-run-build-py` | validate.py | 1014 | no | mutation: L22 stale dose summary |
 | `dose-summary-sentence-does-not-state-in-its-own-clause-run-build-py` | validate.py | 1001 | no | mutation: L22 stale dose summary |
 | `duplicate-protocol-ids` | validate.py | 653 | yes | mutation: L01 duplicate id |
 | `established-paper-needs-a-url-or-a-doi-a-citation-alone-cannot-be-chec` | validate.py | 187 | yes | mutation: M06 citation: 'some blog post' |
