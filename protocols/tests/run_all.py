@@ -83,8 +83,9 @@ TABLE = {
     "unreachable.py": ("bare", "every rule the schema also enforces must still fire, or be named dead"),
     "grade-lock-check.py": ("bare", "the grades the data carries must match grades.lock.json in both directions"),
     "make-grades-lock.py": ("not a check",
-                            "a generator: it writes grades.lock.json from the data and a verified_against "
-                            "block, so its green means it produced a file rather than that the tree is right"),
+                            "a generator: it writes grades.lock.json from the data it is given, so its "
+                            "green means it produced a file rather than that the tree is right; the "
+                            "provenance it writes is what grade-lock-check.py recomputes"),
     "levels.py": ("fixture", "every schema refusal must still be refused by name"),
     "inventory.py": ("fixture", "every rule must be accounted for against main's validator"),
     "materialise.py": ("not a check",
