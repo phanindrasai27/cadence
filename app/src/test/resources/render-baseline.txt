@@ -1,0 +1,24 @@
+# Content height per render, in px, as last measured (#79).
+# A render that falls below its number fails the suite with the pixels it lost.
+# `declared` marks a viewport render, whose bottom is not measured: 03-run,
+# 06-library and 19-run-summary-no-weight. protocols/DEFECTS.md says why.
+01-today-program 2229
+02-today-weight 2871
+03-run declared
+04-plans 2247
+05-program 5371
+06-library declared
+07-exercise 1794
+08-progress 2562
+09-setup 3835
+10-builder 3910
+11-day 3012
+12-protocol 5407
+12b-protocol-parts 4840
+13-minimal 1696
+14-done 1790
+15-ticked 2085
+16-conflict 2717
+17-defaults 2907
+18-progress-no-weight 2368
+19-run-summary-no-weight declared

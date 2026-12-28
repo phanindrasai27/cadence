@@ -79,6 +79,97 @@ class ScreenshotTest {
 
     private val profile = Profile(weightKg = 72.0, minutes = 30, equipment = setOf("Bodyweight", "Dumbbell", "Band"))
 
+    /**
+     * The content height of every render, recorded so a screen that shrinks fails the suite.
+     *
+     * The harness has always printed `content NNNpx` per screen and asserted none of it, so a
+     * screen that lost a section still passed: the crop is compared against itself, three colours
+     * are satisfied by a header, and a 1080x200 PNG of a header is well over 2000 bytes (#79).
+     *
+     * The file is the record, one line per render, `name px`. A render whose content height falls
+     * below its line fails with the pixels it lost; a render with no line fails and says how to
+     * record one, so a new screen is a decision rather than an omission. The viewport renders
+     * (`03-run`, `06-library`, `19-run-summary-no-weight`) have no measured bottom - Compose refuses
+     * an unbounded height for a scrollable root, which `protocols/DEFECTS.md` records - so their
+     * line is the word `declared`, and a measured number arriving for one of them is itself a
+     * failure.
+     *
+     * To record after a deliberate layout change:
+     *
+     *     CADENCE_RENDER_BASELINE_WRITE=1 ./gradlew :app:testDebugUnitTest --tests '*ScreenshotTest'
+     *
+     * and commit the file it writes.
+     */
+    private companion object {
+        val baselineFile = File("src/test/resources/render-baseline.txt")
+        val writing = System.getenv("CADENCE_RENDER_BASELINE_WRITE") == "1"
+
+        fun readBaseline(): MutableMap<String, String> {
+            val lines = linkedMapOf<String, String>()
+            if (!baselineFile.exists()) return lines
+            baselineFile.forEachLine { line ->
+                val trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) return@forEachLine
+                val parts = trimmed.split(Regex("\\s+"), 2)
+                if (parts.size == 2) lines[parts[0]] = parts[1]
+            }
+            return lines
+        }
+
+        fun writeBaseline(lines: Map<String, String>) {
+            baselineFile.parentFile.mkdirs()
+            baselineFile.writeText(
+                buildString {
+                    appendLine("# Content height per render, in px, as last measured (#79).")
+                    appendLine("# A render that falls below its number fails the suite with the pixels it lost.")
+                    appendLine("# `declared` marks a viewport render, whose bottom is not measured: 03-run,")
+                    appendLine("# 06-library and 19-run-summary-no-weight. protocols/DEFECTS.md says why.")
+                    lines.toSortedMap().forEach { (name, value) -> appendLine("$name $value") }
+                }
+            )
+        }
+
+        /**
+         * Compare one render against its line, or record it when the environment says so.
+         *
+         * [contentHeight] is null for a viewport render, which has no measured bottom.
+         */
+        fun check(name: String, contentHeight: Int?) {
+            val now = contentHeight?.toString() ?: "declared"
+            val lines = readBaseline()
+            if (writing) {
+                lines[name] = now
+                writeBaseline(lines)
+                println("render baseline: $name $now")
+                return
+            }
+            val recorded = lines[name]
+                ?: throw AssertionError(
+                    "no baseline line for $name: the render measured $now. Record it with " +
+                        "CADENCE_RENDER_BASELINE_WRITE=1 and commit the file, so the screen's size " +
+                        "is a decision rather than an omission"
+                )
+            if (recorded == "declared" || contentHeight == null) {
+                if (recorded != now) {
+                    throw AssertionError(
+                        "$name is recorded as $recorded and this run measured $now: a screen that " +
+                            "gained or lost a measured bottom is a change of kind, not of size"
+                    )
+                }
+                return
+            }
+            val floor = recorded.toInt()
+            if (contentHeight < floor) {
+                throw AssertionError(
+                    "$name drew ${contentHeight}px of content against a baseline of ${floor}px: it " +
+                        "lost ${floor - contentHeight}px, which is a section that stopped drawing"
+                )
+            }
+        }
+    }
+
+
+
     private val today = LocalDate.of(2026, 12, 23)
 
 
@@ -181,6 +272,7 @@ class ScreenshotTest {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         println("$name [viewport, declared]: frame ${height}px, bottom not measured, no fit claim")
+        check(name, null)
 
         val out = File("/tmp/shots").apply { mkdirs() }
         val file = File(out, "$name.png")
@@ -259,6 +351,8 @@ class ScreenshotTest {
             "$name: content ${contentHeight}px, cropped to ${cropped.height}px, " +
                 "phone viewport ${height}px, overflow ${contentHeight - height}px, cap ${capNow}px"
         )
+
+        check(name, contentHeight)
 
         val out = File("/tmp/shots").apply { mkdirs() }
         val file = File(out, "$name.png")
