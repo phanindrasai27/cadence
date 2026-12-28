@@ -89,6 +89,35 @@ class TheGateItself(unittest.TestCase):
         self.assertIn("ADDED and not in the lock", proc.stdout)
         self.assertIn(dropped[:40], proc.stdout)
 
+    def test_the_refusal_states_the_record_shape_it_wants(self):
+        """#112: the message said "record it" without saying what a record is.
+
+        The gate's refusal is the only documentation a reader sees at the moment they need it,
+        and since #105 the shape is specific: the whole normalised fragment in the first cell of
+        a markdown table row that has a non-empty second cell. A reader who writes a sentence, or
+        a row without a reason, is refused again with the same message.
+        """
+        with open(LOCK, encoding="utf-8") as f:
+            locked = json.load(f)
+        locked["rules"].append(
+            {"fragment": "a rule that no longer fires anywhere", "file": "validate.py", "case": "L99 nothing"}
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+            json.dump(locked, f)
+            path = f.name
+        try:
+            proc = subprocess.run(
+                [sys.executable, os.path.join(HERE, "rule-deletion-gate.py"), "--lock", path],
+                capture_output=True, text=True,
+            )
+        finally:
+            os.unlink(path)
+        message = proc.stdout + proc.stderr
+        self.assertEqual(1, proc.returncode, message)
+        self.assertIn("first cell", message, message)
+        self.assertIn("second cell", message, message)
+        self.assertIn("| a rule that no longer fires anywhere |", message, message)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

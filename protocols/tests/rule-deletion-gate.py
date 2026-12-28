@@ -164,7 +164,15 @@ def main():
             "\n%d rule(s) that a named case used to fire no longer fire anywhere, and "
             "protocols/DEAD-RULES.md does not name them. Deleting a rule is allowed; doing it "
             "without a line here is how a file keeps looking like protection after it stopped "
-            "being any. Restore the rule, or record it and why it is gone." % len(unrecorded)
+            "being any. Restore the rule, or record it in protocols/DEAD-RULES.md: a table row "
+            "whose first cell is the rule's whole message, word for word, and whose second cell says "
+            "why it is gone. The first cell is what the gate matches, so a paraphrase does not count "
+            "and neither does a row with an empty reason:\n"
+            "\n"
+            "    | %s | now owned by \\`protocols.schema.json\\` \\`papers[].type: object\\` |\n" % (
+                len(unrecorded),
+                unrecorded[0],
+            )
         )
         return 1
     if added:
