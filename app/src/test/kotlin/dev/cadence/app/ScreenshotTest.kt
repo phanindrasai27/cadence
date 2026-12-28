@@ -44,6 +44,19 @@ import java.time.LocalDate
  * rasterised to a bitmap, so the pictures are what a person would get. They are
  * a check on the layout, not a deliverable: no device is needed to look at the
  * pixels, which is the point.
+ *
+ * This suite is load-sensitive (#174). It failed once in three runs on a clean clone,
+ * after writing 15 of the 20 PNGs, and the passing re-run overwrote the report, so the
+ * cause was never captured. What is known: a quiet box runs the whole class in about
+ * fifty seconds and writes all 20; the same class on a box with four to eight competing
+ * CPU loops had written 19 of them when it was killed at 105 seconds, so the time it
+ * takes moves with the machine rather than with the code. The waits in the harness are
+ * fixed pumps - twelve 100 ms idles before a draw - which is the shape #111 was about,
+ * and the frames a row shows are decoded off the main thread, which is the warm-up
+ * `render` does at its own call sites and the Library render does not (#168). If this
+ * class fails, keep the report before re-running: the CI step now copies the first
+ * attempt's XML and PNGs to /tmp/first-attempt and uploads them under their own names,
+ * so the failing run is not lost.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

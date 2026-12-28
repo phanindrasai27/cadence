@@ -96,8 +96,42 @@ jobs:
           exit 1
       # --offline: the warm step above has already resolved everything this task needs, so a
       # cold cache surfaces there by name instead of in the middle of the suite.
+      #
+      # One retry, and the first attempt's evidence is kept rather than overwritten (#174).
+      # ScreenshotTest failed once in three runs on a clean clone, after writing 15 of the 20
+      # PNGs, and the passing re-run overwrote the report, so the cause was never captured. A
+      # retry is only worth having if the failing attempt leaves its own copy behind: the XML
+      # report and the PNGs are moved to /tmp/first-attempt before the second run, and both
+      # attempts are uploaded. A real red still fails the job, because the second attempt runs
+      # the same work and is not allowed to pass by being a different test.
       - name: Run every app test, and render every screen
-        run: ./gradlew :app:testDebugUnitTest --offline --stacktrace
+        run: |
+          set -euo pipefail
+          run_the_suite() { ./gradlew :app:testDebugUnitTest --offline --stacktrace; }
+          if run_the_suite; then
+            exit 0
+          fi
+          echo "the first attempt failed; keeping its report and renders before retrying" >&2
+          mkdir -p /tmp/first-attempt/results /tmp/first-attempt/shots
+          cp -a app/build/test-results/testDebugUnitTest/. /tmp/first-attempt/results/ 2>/dev/null || true
+          cp -a /tmp/shots/. /tmp/first-attempt/shots/ 2>/dev/null || true
+          echo "first attempt kept: $(find /tmp/first-attempt -type f | wc -l) files, " \
+               "$(find /tmp/first-attempt/shots -name '*.png' | wc -l) PNGs" >&2
+          run_the_suite
+      # The first attempt's evidence, when there was one. Uploaded under its own name so the
+      # retry cannot replace it, and `ignore` because on a green run there is nothing here.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cadence-renders-first-attempt
+          path: /tmp/first-attempt/shots/*.png
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-test-results-first-attempt
+          path: /tmp/first-attempt/results/*.xml
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: always()
         with:
