@@ -15,7 +15,10 @@
   "grades": {
     "light.morning": {
       "duration_min": "his_heuristic",
-      "window_min": "his_heuristic"
+      "window_min": "his_heuristic",
+      "duration_by_condition[clear or mostly clear sky]": "his_heuristic",
+      "duration_by_condition[cloud cover]": "his_heuristic",
+      "duration_by_condition[heavy overcast or rain]": "his_heuristic"
     },
     "light.afternoon": {
       "duration_min": "app_default"
@@ -41,7 +44,8 @@
     },
     "food.post-meal-walk": {
       "duration_min": "his_heuristic",
-      "window_min": "within_tested_range"
+      "window_min": "within_tested_range",
+      "duration_by_condition[after a meal]": "his_heuristic"
     },
     "move.morning": {
       "duration_min": "app_default",

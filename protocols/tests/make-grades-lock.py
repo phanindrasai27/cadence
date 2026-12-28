@@ -11,7 +11,13 @@ the check cannot be satisfied by a grade that was silently dropped.
 """
 import hashlib
 import json
+import os
 import sys
+
+# Same derivation as grade-lock-check.py and validate.py: one enumeration of the graded
+# numbers, condition rows included.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import dose  # noqa: E402
 
 NOTE = (
     "The grades this library is expected to carry. The lock is the record: changing it is a "
@@ -26,7 +32,12 @@ def digest(path):
 
 
 def grades_of(protocol):
-    return dict((protocol.get("practice") or {}).get("dose_basis") or {})
+    """Every graded number in a protocol, condition rows included, keyed the way dose.py keys them."""
+    return {
+        field: grade
+        for field, grade in dose.dose_entries(protocol.get("practice") or {})
+        if isinstance(grade, dict)
+    }
 
 
 def main(library_path, tree_path, out_path):
