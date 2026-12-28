@@ -63,6 +63,9 @@ TABLE = {
                                         "a practice may contain"),
     "test_unreachable_exit.py": ("bare", "the unreachable check's exit code must be witnessed: run_all "
                                          "only exercises the pass path against a clean tree"),
+    "test_dose_summary_messages.py": ("bare", "every dose_summary error must name a command that "
+                                               "actually fixes it: a message naming a remedy is not the "
+                                               "same as a remedy that works"),
     "make-rule-firing-lock.py": ("not a check",
                                  "a generator, not a check: it rewrites rule-firing.lock.json, which is "
                                  "what rule-deletion-gate.py compares against, and running it on every "

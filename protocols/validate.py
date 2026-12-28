@@ -1011,7 +1011,7 @@ def main():
     for basis, items in grouped.items():
         for pid, field in items:
             if seen_groups.get((pid, field)) != basis:
-                err(f"dose_summary.groups misses or misplaces {pid}.{field}")
+                err(f"dose_summary.groups misses or misplaces {pid}.{field}; run build.py")
                 break
     # A row can be graded and never grouped, which leaves the groups block totalling
     # an older library than the counts. The total catches that without depending on
