@@ -1,0 +1,11 @@
+> Task :app:compileDebugUnitTestKotlin FAILED
+e: file:///home/runner/work/cadence/cadence/app/src/test/kotlin/dev/cadence/app/ConditioningVisibleTest.kt:3:33 Unresolved reference: assertDoesNotExist
+e: file:///home/runner/work/cadence/cadence/app/src/test/kotlin/dev/cadence/app/ConditioningVisibleTest.kt:9:5 Unresolved reference: assertDoesNotExist
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugUnitTestKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+BUILD FAILED in 41s

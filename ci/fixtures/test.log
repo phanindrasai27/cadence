@@ -1,0 +1,11 @@
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:testDebugUnitTest FAILED
+
+PlainComposeHostTest > the host draws the screen FAILED
+    java.lang.AssertionError: expected:<2> but was:<3>
+        at dev.cadence.app.PlainComposeHostTest.the host draws the screen(PlainComposeHostTest.kt:44)
+
+3 tests completed, 1 failed
+
+BUILD FAILED in 58s
