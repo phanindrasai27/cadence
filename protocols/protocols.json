@@ -1336,6 +1336,16 @@
           "Ten minutes is enough to count.",
           "App guidance, not his: in heat, walk indoors or in shade, or stand for the same time. The glucose effect is smaller and still worth having."
         ],
+        "duration_by_condition": [
+          {
+            "condition": "after a meal",
+            "minutes": 10,
+            "dose_basis": {
+              "basis": "his_heuristic",
+              "note": "Ten minutes is his line, in this entry's own details: \"Ten minutes is enough to count\". The 5-to-30 range is the span he gives, not a tested dose."
+            }
+          }
+        ],
         "dose_basis": {
           "duration_min": {
             "basis": "his_heuristic",
@@ -2667,9 +2677,9 @@
     "A missed protocol produces one short line about what to do next, never a red mark."
   ],
   "dose_summary": {
-    "graded": 25,
+    "graded": 26,
     "by_basis": {
-      "his_heuristic": 18,
+      "his_heuristic": 19,
       "app_default": 3,
       "pooled_range": 2,
       "within_tested_range": 1,
@@ -2679,7 +2689,7 @@
       "abstract_read": 2,
       "methods_read": 2
     },
-    "sentence": "Of 25 numbers, 18 are Huberman's judgement, 2 rest on a study (2 at methods level), 2 are a pooled range nothing tested against another (2 at abstract level), and 3 are ours.",
+    "sentence": "Of 26 numbers, 19 are Huberman's judgement, 2 rest on a study (2 at methods level), 2 are a pooled range nothing tested against another (2 at abstract level), and 3 are ours.",
     "groups": {
       "his_heuristic": [
         {
@@ -2725,6 +2735,10 @@
         {
           "protocol_id": "food.post-meal-walk",
           "field": "duration_min"
+        },
+        {
+          "protocol_id": "food.post-meal-walk",
+          "field": "duration_by_condition[after a meal]"
         },
         {
           "protocol_id": "move.morning",
