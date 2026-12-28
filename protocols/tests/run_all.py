@@ -69,6 +69,8 @@ TABLE = {
     "test_control_skips.py": ("bare", "a control that skips must fail the run and a case that "
                                       "skips must not: the exit code is what CI reads, and a "
                                       "control that proved nothing is not a pass"),
+    "cited_shas.py": ("bare", "every commit sha cited in a tracked file must resolve, or be "
+                              "allowed with a reason: a squash kills a citation silently (#176)"),
     "make-rule-firing-lock.py": ("not a check",
                                  "a generator, not a check: it rewrites rule-firing.lock.json, which is "
                                  "what rule-deletion-gate.py compares against, and running it on every "
