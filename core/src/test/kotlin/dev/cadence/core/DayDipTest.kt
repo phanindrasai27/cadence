@@ -83,6 +83,37 @@ class DayDipTest {
     }
 
     @Test
+    fun aNumberPerConditionIsNotADefaultLength() {
+        // Two rows is a number per condition, and this app has no sky input, so the length
+        // must not become whichever row happened to be written first. The entry's shortest
+        // declared duration is the rule everywhere else in the planner.
+        val twoRows = protocolsText.replace(
+            Regex("(\\\"condition\\\": \\\"after a meal\\\",\\s*\\\"minutes\\\": )10")
+        ) { it.groupValues[1] + "25" }
+        assertTrue(twoRows != protocolsText, "the walk's condition row could not be found to duplicate")
+        val second = twoRows.replace(
+            Regex("(\\\"condition\\\": \\\"after a meal\\\",\\s*\\\"minutes\\\": 25)"),
+            """$1 },
+          {
+            "condition": "in heat",
+            "minutes": 5"""
+        )
+        val library2 = Protocols.parse(second)
+        val entry = library2.byId("food.post-meal-walk")!!
+        assertEquals(
+            2, entry.practice!!.durationByCondition.size,
+            "the fixture did not produce two condition rows, so this test proves nothing"
+        )
+        val walk = DayPlanner.assemble(library2, officeDay).slots
+            .firstOrNull { it.protocolId == "food.post-meal-walk" }
+        assertTrue(walk != null, "the walk was not placed with two condition rows")
+        assertEquals(
+            entry.practice!!.durationMin!!.first, walk!!.minutes,
+            "the walk took a per-condition row as its length: ${walk.minutes} minutes"
+        )
+    }
+
+    @Test
     fun theWalkKeepsItsOwnWindowBesideTheDip() {
         val walk = slot("food.post-meal-walk")
         assertTrue(walk != null, "the walk is missing")
