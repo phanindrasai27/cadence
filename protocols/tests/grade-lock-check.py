@@ -17,6 +17,13 @@ import json
 import os
 import sys
 
+# The graded numbers come from the one enumeration in dose.py, the same one validate.py and
+# build.py use. A second copy here is how the lock and the summary come to disagree about
+# which numbers a library has, and condition rows are exactly where a copy drifts: they are
+# graded in the data and were invisible to this check until #193's walk row exposed it.
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import dose  # noqa: E402
+
 
 def main(lock_path, data_path):
     lock = json.load(open(lock_path, encoding="utf-8"))
@@ -42,7 +49,11 @@ def main(lock_path, data_path):
 
     for protocol in data["protocols"]:
         pid = protocol["id"]
-        graded = (protocol.get("practice") or {}).get("dose_basis") or {}
+        graded = {
+            field: grade
+            for field, grade in dose.dose_entries(protocol.get("practice") or {})
+            if isinstance(grade, dict)
+        }
         for field, basis in (grades.get(pid) or {}).items():
             if field not in graded:
                 problems.append(
