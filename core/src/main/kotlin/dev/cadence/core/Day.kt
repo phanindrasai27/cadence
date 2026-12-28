@@ -278,10 +278,15 @@ object DayPlanner {
         // wakes at 18:00 does not have lunch at one in the afternoon.
         val lunch = inputs.lastMeal?.let { absolute(it) } ?: (wake + 360)
         val walkStart = lunch + windowStart(library, "food.post-meal-walk", 15)
+        // The walk's length comes from the entry, not from this file. The entry declares a
+        // 5-to-30-minute range and says in its own details that "Ten minutes is enough to
+        // count", so the number it means is declared as a condition row and read here: a
+        // literal here was a number the data declared and the code ignored (#193).
+        val walkMinutes = declaredMinutes(library, "food.post-meal-walk", 10)
         add(
             "food.post-meal-walk",
             walkStart,
-            walkStart + 10,
+            walkStart + walkMinutes,
             if (inputs.heat) SlotRole.Optional else SlotRole.Core
         )
         // The dip is a duration inside a window, not the window itself. The entry declares a
@@ -629,6 +634,22 @@ object DayPlanner {
      */
     private fun windowStart(library: ProtocolLibrary, id: String, fallback: Int): Int =
         library.byId(id)?.practice?.windowMin?.first ?: fallback
+
+    /**
+     * The length of a slot, from the entry that declares it: the minutes on its first condition
+     * row when it has one, else its shortest declared duration, else the caller's fallback.
+     *
+     * A condition row is the entry's way of saying which number it means when a range is wide
+     * enough that the app has to pick inside it. Falling back to `durationMin.first` is the
+     * rule the rest of this file follows; the fallback is only for an entry that declares
+     * neither.
+     */
+    private fun declaredMinutes(library: ProtocolLibrary, id: String, fallback: Int): Int {
+        val practice = library.byId(id)?.practice ?: return fallback
+        return practice.durationByCondition.firstOrNull()?.second
+            ?: practice.durationMin?.first
+            ?: fallback
+    }
 
     private fun lightMinutes(library: ProtocolLibrary, inputs: DayInputs): Int {
         val durations = library.byId("light.morning")?.practice?.durationMin

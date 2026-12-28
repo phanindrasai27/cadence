@@ -16,7 +16,8 @@ import java.time.LocalTime
  */
 class DayDipTest {
 
-    private val library = Protocols.parse(java.io.File("../protocols/protocols.json").readText())
+    private val protocolsText = java.io.File("../protocols/protocols.json").readText()
+    private val library = Protocols.parse(protocolsText)
     private val officeDay = DayInputs(
         wake = LocalTime.of(7, 0),
         bed = LocalTime.of(23, 0),
@@ -51,6 +52,33 @@ class DayDipTest {
             dip.startMinute >= wake + window.first && dip.endMinute <= wake + window.last,
             "the dip runs ${dip.startMinute} to ${dip.endMinute}, outside its own window " +
                 "${wake + window.first} to ${wake + window.last}"
+        )
+    }
+
+    @Test
+    fun theWalkLastsWhatItsEntryDeclares() {
+        val entry = library.byId("food.post-meal-walk")!!
+        val declared = entry.practice!!.durationByCondition.first().second
+        val walk = slot("food.post-meal-walk")!!
+        assertEquals(
+            declared, walk.minutes,
+            "the walk lasts ${walk.minutes} minutes and its entry declares $declared"
+        )
+
+        // Move the declared number and the slot follows it. A literal in the planner would
+        // keep saying ten whatever the entry said, which is the defect this test is for: the
+        // entry's range is 5 to 30, so the number the app places has to come from the data.
+        val moved = protocolsText.replace(
+            Regex("(\"condition\": \"after a meal\",\\s*\"minutes\": )10")
+        ) { it.groupValues[1] + "25" }
+        assertTrue(moved != protocolsText, "the walk's condition row could not be found to move")
+        val movedWalk = DayPlanner.assemble(Protocols.parse(moved), officeDay).slots
+            .firstOrNull { it.protocolId == "food.post-meal-walk" }
+        assertTrue(movedWalk != null, "the walk was not placed when the entry said 25 minutes")
+        assertEquals(
+            25, movedWalk!!.minutes,
+            "the entry said 25 minutes and the walk lasted ${movedWalk.minutes}: " +
+                "the length is not coming from the data"
         )
     }
 
