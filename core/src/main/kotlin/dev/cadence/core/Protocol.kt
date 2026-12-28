@@ -87,7 +87,14 @@ data class IfMissed(val action: String, val message: String, val sourceNote: Str
 enum class MissedOutcome { Nothing, Guidance, Substitute }
 
 /** A second claim in the same line that is weaker than the first, kept apart on purpose. */
-data class ClaimTier(val claim: String, val tier: String)
+/**
+ * One part of a claim and the grade it carries, with the note that says why.
+ *
+ * The note is the caveat: the reason a part is graded the way it is. The library carries five of
+ * them, and until this field existed the parser dropped every one, so the app showed the grade and
+ * not the reason for it.
+ */
+data class ClaimTier(val claim: String, val tier: String, val note: String? = null)
 
 /** The short form the day screen shows, in the library's own words. */
 data class AppCard(val title: String, val line: String, val why: String, val done: String)
@@ -363,7 +370,7 @@ object Protocols {
         ((o["claim_tiers"] ?: (o["evidence"] as? JsonObject)?.get("claim_tiers")) as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
             val claim = string(obj, "claim") ?: return@mapNotNull null
-            ClaimTier(claim, string(obj, "tier") ?: "opinion")
+            ClaimTier(claim, string(obj, "tier") ?: "opinion", string(obj, "note"))
         } ?: emptyList()
 
     /** The source line: the episode or newsletter it came from, and where in it. */

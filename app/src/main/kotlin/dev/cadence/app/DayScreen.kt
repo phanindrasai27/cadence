@@ -639,6 +639,13 @@ fun ProtocolSheet(
                         Text(basisLabel(tier.tier), style = Type.micro, color = Ink.accent)
                         Spacer(Modifier.height(2.dp))
                         Text("“${tier.claim}”", style = Type.label, color = Ink.dim)
+                        // The note is why this part is graded the way it is, and it is the thing
+                        // that makes the grade honest rather than assertive. It was in the data
+                        // and dropped by the parser until this line had something to draw.
+                        tier.note?.let { note ->
+                            Spacer(Modifier.height(2.dp))
+                            Text(note, style = Type.micro, color = Ink.muted)
+                        }
                     }
                 }
             }
