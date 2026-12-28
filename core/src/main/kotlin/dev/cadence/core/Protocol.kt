@@ -96,6 +96,16 @@ enum class MissedOutcome { Nothing, Guidance, Substitute }
  */
 data class ClaimTier(val claim: String, val tier: String, val note: String? = null)
 
+/**
+ * One graded number: the field that carries it, what the grade says it rests on, and the note
+ * the library wrote for it.
+ *
+ * The field is the library's own key, `duration_min` or `duration_by_condition[cloud cover]`,
+ * so a row on the screen can be traced back to the JSON without a translation table that can
+ * drift from the data.
+ */
+data class DoseGrade(val field: String, val basis: String, val note: String? = null)
+
 /** The short form the day screen shows, in the library's own words. */
 data class AppCard(val title: String, val line: String, val why: String, val done: String)
 
@@ -132,7 +142,12 @@ data class Practice(
     val windowKind: BoundaryKind = BoundaryKind.Required,
     val durationByCondition: List<Pair<String, Int>>,
     val frequency: String?,
-    val details: List<String>
+    val details: List<String>,
+    /**
+     * Every graded number in this entry, condition rows included, in the library's own field
+     * keys. Empty when the entry grades nothing, which is not the same as grading it untested.
+     */
+    val doseGrades: List<DoseGrade> = emptyList()
 ) {
     /** True when the scheduler can place this one on a clock at all. */
     val schedulable: Boolean get() = anchor != null && windowMin != null
@@ -167,6 +182,12 @@ data class ProtocolLibrary(
     val schemaVersion: String,
     val protocols: List<Protocol>,
     val evidenceScale: List<String>,
+    /**
+     * The library's own count of how its graded numbers were arrived at, as build.py writes it:
+     * "Of 26 numbers, 19 are Huberman's judgement...". Null when the data does not carry it,
+     * which the screen shows by saying nothing rather than by inventing a count.
+     */
+    val doseSummary: String? = null,
     /**
      * Unknown keys, missing required fields and the like. The schema closes every
      * object, so an unknown key is a load failure rather than something to ignore:
@@ -239,7 +260,9 @@ object Protocols {
     fun parse(text: String): ProtocolLibrary {
         val errors = mutableListOf<String>()
         val root = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject
-            ?: return ProtocolLibrary("", "", emptyList(), emptyList(), listOf("the library is not a JSON object"))
+            ?: return ProtocolLibrary(
+                "", "", emptyList(), emptyList(), errors = listOf("the library is not a JSON object")
+            )
         checkKeys(root, ROOT_KEYS, "library", errors)
         val protocols = (root["protocols"] as? JsonArray)
             ?.mapNotNull { element ->
@@ -296,6 +319,7 @@ object Protocols {
             schemaVersion = string(root, "schema_version") ?: "",
             protocols = protocols,
             evidenceScale = scale,
+            doseSummary = ((root["dose_summary"] as? JsonObject)?.let { string(it, "sentence") }),
             errors = errors
         )
     }
@@ -430,6 +454,24 @@ object Protocols {
         } ?: emptyList()
         val details = (o["details"] as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
+        // The graded numbers, through the same two shapes the data uses: a field-keyed map and
+        // a condition row that carries its own grade. A grade with no basis is not a grade the
+        // screen can say anything about, so it is dropped rather than shown blank.
+        val grades = buildList {
+            (o["dose_basis"] as? JsonObject)?.forEach { (field, value) ->
+                (value as? JsonObject)?.let { grade ->
+                    val basis = string(grade, "basis") ?: return@let
+                    add(DoseGrade(field, basis, string(grade, "note")))
+                }
+            }
+            (o["duration_by_condition"] as? JsonArray)?.forEach { element ->
+                val row = element as? JsonObject ?: return@forEach
+                val condition = string(row, "condition") ?: return@forEach
+                val grade = row["dose_basis"] as? JsonObject ?: return@forEach
+                val basis = string(grade, "basis") ?: return@forEach
+                add(DoseGrade("duration_by_condition[$condition]", basis, string(grade, "note")))
+            }
+        }
         return Practice(
             anchor = anchor,
             windowMin = window,
@@ -439,7 +481,8 @@ object Protocols {
             details = details,
             windowStartKind = startKind,
             windowEndKind = endKind,
-            windowKind = kind
+            windowKind = kind,
+            doseGrades = grades
         )
     }
 
