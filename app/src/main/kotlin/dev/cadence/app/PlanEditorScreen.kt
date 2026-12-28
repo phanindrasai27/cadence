@@ -30,6 +30,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.cadence.core.ConditioningMode
+import dev.cadence.core.ConditioningPrescriptions
 import dev.cadence.core.CustomItem
 import dev.cadence.core.CustomPlan
 import dev.cadence.core.CustomPlans
@@ -56,6 +58,13 @@ fun PlanEditorScreen(
     var plan by remember(planId) { mutableStateOf(store.plans().firstOrNull { it.id == planId }) }
     var pickingForDay by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    // Which day's conditioning panel is open, and what it is set to. The mode and the room are
+    // the two facts a conditioning item stores; the dose itself is resolved by the app, so a
+    // change to the prescription reaches this plan instead of leaving old numbers frozen in it.
+    var conditioningForDay by remember { mutableStateOf<Int?>(null) }
+    var conditioningMode by remember { mutableStateOf(ConditioningMode.RunWalk) }
+    var conditioningRoom by remember { mutableStateOf(20 * 60) }
+    var pickingIsConditioning by remember { mutableStateOf(false) }
 
     val current = plan
     if (current == null) {
@@ -78,8 +87,18 @@ fun PlanEditorScreen(
             index = index,
             profile = profile,
             onPick = { exercise ->
-                save(CustomPlans.addItem(current, picking, itemFor(exercise)))
+                val item = if (pickingIsConditioning) {
+                    itemFor(exercise).copy(
+                        mode = conditioningMode.name,
+                        roomSeconds = conditioningRoom
+                    )
+                } else {
+                    itemFor(exercise)
+                }
+                save(CustomPlans.addItem(current, picking, item))
                 pickingForDay = null
+                pickingIsConditioning = false
+                conditioningForDay = null
             },
             onCancel = { pickingForDay = null }
         )
@@ -183,6 +202,26 @@ fun PlanEditorScreen(
 
                 Spacer(Modifier.height(6.dp))
                 SecondaryButton("Add exercise") { pickingForDay = dayIndex }
+                Spacer(Modifier.height(6.dp))
+                // The generator's own idea, available to the person planning: pick the shape and
+                // how much time there is, and the app prescribes the rounds, the warm-up and the
+                // cool-down exactly as it does for a generated session.
+                SecondaryButton("Add conditioning") {
+                    conditioningForDay = if (conditioningForDay == dayIndex) null else dayIndex
+                }
+                if (conditioningForDay == dayIndex) {
+                    Spacer(Modifier.height(6.dp))
+                    ConditioningPanel(
+                        mode = conditioningMode,
+                        roomSeconds = conditioningRoom,
+                        onMode = { conditioningMode = it },
+                        onRoom = { conditioningRoom = it },
+                        onPickMovement = {
+                            pickingIsConditioning = true
+                            pickingForDay = dayIndex
+                        }
+                    )
+                }
             }
             Spacer(Modifier.height(10.dp))
         }
@@ -311,6 +350,54 @@ internal fun PlanItemControls(
         }
         TextButton(onClick = onRemove) {
             Text("Remove exercise", color = Ink.warn, style = Type.caption)
+        }
+    }
+}
+
+/**
+ * The app's own prescription, as a thing a person can choose.
+ *
+ * Two controls because there are two facts: which shape, and how much time there is. The dose is
+ * not shown here as numbers to edit, because the numbers are the app's job; the panel says what
+ * the choice means and the day screen shows what it resolved to.
+ */
+@Composable
+internal fun ConditioningPanel(
+    mode: ConditioningMode,
+    roomSeconds: Int,
+    onMode: (ConditioningMode) -> Unit,
+    onRoom: (Int) -> Unit,
+    onPickMovement: () -> Unit
+) {
+    Card {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text("Conditioning", color = Ink.text, style = Type.bodyStrong)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "The app prescribes the rounds, the warm-up and the cool-down for the shape you pick.",
+                color = Ink.muted,
+                style = Type.micro
+            )
+            Spacer(Modifier.height(8.dp))
+            WrappingChoices(
+                labels = ConditioningPrescriptions.modes().map { it.label },
+                selected = { label -> ConditioningPrescriptions.modes().firstOrNull { it.label == label } == mode },
+                onClick = { label ->
+                    ConditioningPrescriptions.modes().firstOrNull { it.label == label }?.let(onMode)
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    // Five-minute steps: a conditioning session is chosen in blocks of time, not
+                    // in seconds, and the prescription rounds the shape to whatever room it gets.
+                    NumberStepper("minutes", roomSeconds / 60, step = 5) { value ->
+                        onRoom(value.coerceIn(10, 60) * 60)
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            SecondaryButton("Choose the movement", onClick = onPickMovement)
         }
     }
 }

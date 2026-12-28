@@ -49,27 +49,34 @@ data class Conditioning(
  * for all thirty-five records, and that is exactly the field that cannot tell a walk from a
  * rower. This is the distinction the prescription needs and the dataset does not carry.
  */
-enum class ConditioningMode {
+enum class ConditioningMode(
+    /**
+     * What the mode is called where a person reads it. The constant's name is an identifier and
+     * "ShortIntervals" is not a word anyone says, so the label is written once here rather than
+     * derived by splitting capitals, which would turn Hiit into "Hiit".
+     */
+    val label: String
+) {
     /** One continuous effort: a walk, a hike. */
-    Steady,
+    Steady("Steady"),
 
     /** Effort and a walking recovery: running, the treadmill. */
-    RunWalk,
+    RunWalk("Run/walk"),
 
     /** Long efforts with short easy spells: a bike, an elliptical. */
-    LongIntervals,
+    LongIntervals("Long intervals"),
 
     /** Short hard efforts: a rower, a stair climb. */
-    ShortIntervals,
+    ShortIntervals("Short intervals"),
 
     /** Repeats with rest between them: a pool. */
-    Sets,
+    Sets("Sets"),
 
     /** Very short efforts, many rounds: a rope, burpees, jacks. */
-    Hiit,
+    Hiit("HIIT"),
 
     /** A cardio record that is none of the above. */
-    Mixed;
+    Mixed("Mixed");
 
     companion object {
         /**

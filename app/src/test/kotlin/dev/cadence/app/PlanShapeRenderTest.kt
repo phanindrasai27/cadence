@@ -115,6 +115,60 @@ class PlanShapeRenderTest {
         println("$name.png ${file.length()} bytes")
     }
 
+    /** The panel a person opens to say "twenty minutes of short intervals". */
+    @Test
+    fun theConditioningPanelAt360dp() {
+        capture("plan-4-conditioning-panel") {
+            androidx.compose.foundation.layout.Column(modifier = Modifier.padding(16.dp)) {
+                ConditioningPanel(
+                    mode = dev.cadence.core.ConditioningMode.ShortIntervals,
+                    roomSeconds = 20 * 60,
+                    onMode = {},
+                    onRoom = {},
+                    onPickMovement = {}
+                )
+            }
+        }
+    }
+
+    /** The same choice, resolved: what the day screen shows him for a conditioning item. */
+    @Test
+    fun todayShowsAConditioningItemAsThePrescriptionItIs() {
+        val rower = library.first { it.name.contains("Row", ignoreCase = true) }
+        val plan = CustomPlan(
+            id = "plan-c",
+            name = "Mine",
+            days = listOf(
+                CustomDay(
+                    label = "Day 1",
+                    items = listOf(
+                        CustomItem(
+                            slug = rower.slug, name = rower.name,
+                            mode = "ShortIntervals", roomSeconds = 20 * 60
+                        )
+                    )
+                )
+            )
+        )
+        val resolved = CustomPlans.resolve(plan, plan.days.first(), library, profile, LocalDate.of(2026, 12, 23))
+        capture("plan-5-today-conditioning") {
+            TodayScreen(
+                session = resolved.session,
+                loggedToday = null,
+                profile = profile,
+                activeProgram = null,
+                active = null,
+                librarySize = library.size,
+                needsWeight = false,
+                onSetWeight = {},
+                onStart = {},
+                onSetup = {},
+                onPlans = {},
+                onLibrary = {}
+            )
+        }
+    }
+
     @Test
     fun theEditorSetsTheTwoEnds() {
         val store = Store(RuntimeEnvironment.getApplication())
