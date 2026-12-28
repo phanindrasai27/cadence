@@ -106,6 +106,27 @@ data class ClaimTier(val claim: String, val tier: String, val note: String? = nu
  */
 data class DoseGrade(val field: String, val basis: String, val note: String? = null)
 
+/**
+ * The words for a dose basis, in the app.
+ *
+ * There is one other copy of this map, in `protocols/build.py`, because the sheet is generated
+ * in Python and the screen is Kotlin. Nothing in either language can hold the pair together, so
+ * `protocols/tests/dose-labels.py` reads both and fails when they disagree about a key or a
+ * word (#218). A basis that is not here is a load error rather than a raw token on a screen:
+ * `his_heuristic` is the schema's word, not a person's.
+ */
+object DoseBasis {
+    val labels: Map<String, String> = mapOf(
+        "his_heuristic" to "his judgement",
+        "app_default" to "ours, not his",
+        "pooled_range" to "a pooled range nothing tested against another",
+        "within_tested_range" to "inside the range the trials tested",
+        "tested" to "a tested dose"
+    )
+
+    fun label(basis: String): String? = labels[basis]
+}
+
 /** The short form the day screen shows, in the library's own words. */
 data class AppCard(val title: String, val line: String, val why: String, val done: String)
 
@@ -285,7 +306,22 @@ object Protocols {
                         basis.forEach { (name, value) ->
                             (value as? JsonObject)?.let {
                                 checkKeys(it, DOSE_KEYS, "$id.practice.dose_basis.$name", errors)
+                                val grade = string(it, "basis")
+                                if (grade != null && DoseBasis.label(grade) == null) {
+                                    errors += "$id.practice.dose_basis.$name: \"$grade\" has no label " +
+                                        "in DoseBasis.labels, so the screen could only print the schema's " +
+                                        "token at a person"
+                                }
                             }
+                        }
+                    }
+                    // A condition row carries its own grade, and the same rule applies to it.
+                    (practice["duration_by_condition"] as? JsonArray)?.forEach { row ->
+                        val grade = (row as? JsonObject)?.get("dose_basis") as? JsonObject ?: return@forEach
+                        val name = string(grade, "basis") ?: return@forEach
+                        if (DoseBasis.label(name) == null) {
+                            errors += "$id.practice.duration_by_condition: \"$name\" has no label in " +
+                                "DoseBasis.labels, so the screen could only print the schema's token at a person"
                         }
                     }
                 }
