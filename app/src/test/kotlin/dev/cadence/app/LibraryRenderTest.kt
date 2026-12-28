@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.Composable
@@ -77,6 +78,25 @@ class LibraryRenderTest {
     private fun thumbPx(): Int =
         (56 * RuntimeEnvironment.getApplication().resources.displayMetrics.density).toInt()
 
+    /**
+     * The text of the row a hole sits in.
+     *
+     * The tag is on the box, and the box carries no text of its own, so the hole's own node has
+     * nothing to name it. Asking the unmerged tree for a hole therefore gives a node whose text is
+     * null, and a failure that reads "0 of them could be matched to an exercise" sends the next
+     * person to the matching code when the real answer is "ask the row". So: walk up to the
+     * nearest ancestor that has text.
+     */
+    private fun rowTextOf(node: SemanticsNode): String? {
+        var current: SemanticsNode? = node
+        while (current != null) {
+            val texts = current.config.getOrNull(SemanticsProperties.Text)
+            if (texts != null) return texts.joinToString(" ") { it.text }
+            current = current.parent
+        }
+        return null
+    }
+
     /** The rows the screen actually drew: a merged node whose first text names an exercise. */
     private fun rowsDrawn(): Int {
         val matcher = SemanticsMatcher("a library row") { node ->
@@ -112,10 +132,12 @@ class LibraryRenderTest {
             }
         }
         compose.waitForIdle()
-        val holes = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
-        val names = holes.mapNotNull { node ->
-            node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
-        }
+        // useUnmergedTree: the tag sits on a Box inside the row, and the row is clickable, so
+        // the row merges its descendants and a merged-tree query returns nothing however many
+        // holes there are. This test reported "0 holes of 0 tagged rows" for that reason, which
+        // read as a clean screen and was in fact a query that could not see one.
+        val holes = compose.onAllNodesWithTag(placeholder, useUnmergedTree = true).fetchSemanticsNodes()
+        val names = holes.mapNotNull { node -> rowTextOf(node) }
         val rowExercises = names.mapNotNull { text ->
             library.firstOrNull { text.startsWith(it.name) }
         }.distinct()
@@ -203,7 +225,7 @@ class LibraryRenderTest {
 
         pass.value = 1
         compose.waitForIdle()
-        val after = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
+        val after = compose.onAllNodesWithTag(placeholder, useUnmergedTree = true).fetchSemanticsNodes()
         println("library render, pass 2: ${after.size} holes after warming ${paths.size} drawings " +
             "for ${rowExercises.size} rows; thumbnails ${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB, " +
             "frames ${Art.sizeKb()} of ${Art.CAP_KB} KB")
@@ -211,6 +233,44 @@ class LibraryRenderTest {
             "${after.size} rows still carry the empty box after their drawings were decoded, " +
                 "so the pictures on this screen are not the pictures the data holds",
             after.isEmpty()
+        )
+    }
+
+    /**
+     * The detector itself, on a screen where every row is a hole.
+     *
+     * The test above asserts that there are no empty boxes. This one asserts that the query can
+     * find one, because a tag that stops being emitted - or a query that stops seeing it, which is
+     * what was happening: the tag sits inside a clickable row, the row merges its descendants, and
+     * a merged-tree query returns nothing however many holes there are - turns the other test
+     * green by finding nothing at all. It reported "0 holes of 0 tagged rows" and read as a clean
+     * screen.
+     *
+     * Every exercise here carries a drawing path that does not exist, so every row is a hole by
+     * construction and the only thing being measured is whether the test can see it.
+     */
+    @Test
+    fun `a row with no drawing is a hole this test can see`() {
+        val broken = library.take(12).map {
+            it.copy(images = listOf("exercises/this-file-does-not-exist.webp"))
+        }
+        val index = LibraryIndex(broken)
+        compose.setContent {
+            CadenceTheme {
+                Box(Modifier.size(400.dp, 2400.dp)) {
+                    LibraryScreen(index = index, profile = profile, onOpen = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        val rows = rowsDrawn()
+        val holes = compose.onAllNodesWithTag(placeholder, useUnmergedTree = true).fetchSemanticsNodes()
+        println("hole detector: ${holes.size} holes among $rows drawn rows, none of whose drawings exist")
+        assertTrue("no row was drawn, so this test would prove nothing about holes", rows > 0)
+        assertTrue(
+            "the screen drew $rows rows whose drawings do not exist and the test saw ${holes.size} " +
+                "holes, so the hole query is blind and the other test's zero means nothing",
+            holes.size >= rows
         )
     }
 
@@ -250,6 +310,10 @@ class LibraryRenderTest {
             CadenceTheme { Box(Modifier.size(400.dp, 2400.dp)) { key(pass.value) { StubRow(row) } } }
         }
         compose.waitForIdle()
+        // Merged tree here, unlike the screen's own queries: the stand-in puts the tag on the node
+        // that merges its descendants, so the tag and the row's text arrive together. On the real
+        // screen the tag is on a Box inside the row, which is why that test has to ask the
+        // unmerged tree for it.
         val holes = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
         assertTrue(
             "the stand-in row with a cold cache did not tag its empty box; if ${row.slug}'s " +
