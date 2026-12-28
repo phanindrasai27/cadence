@@ -23,11 +23,41 @@ data class CustomItem(
      * written before this change decodes unchanged and is walked exactly as it was.
      */
     val warmupSeconds: Int = 0,
-    val cooldownSeconds: Int = 0
+    val cooldownSeconds: Int = 0,
+    /**
+     * A conditioning item is the app's own prescription for a cardio movement, not a set of numbers
+     * he typed: [mode] says which shape and [roomSeconds] says how much time the session has for
+     * it. Two fields, not one flag, because they are two facts: "short intervals" is what he wants
+     * to do and twenty minutes is how much room there is, and one of them can change without the
+     * other. The dose itself is not stored, so a change to the prescription reaches every plan
+     * rather than leaving the old numbers frozen in his.
+     *
+     * Both are absent on a plain item, so a plan written before this existed decodes unchanged.
+     */
+    val mode: String? = null,
+    val roomSeconds: Int = 0
 ) {
     val timed: Boolean get() = seconds > 0
+    /**
+     * What a conditioning item asks for, in the words the app uses for the mode.
+     *
+     * This is the editor's line, not the day's. The editor's job is choosing, so it says the
+     * choice: "Short intervals · 20 min". The day screen's job is doing, so it shows the resolved
+     * prescription, "12 x 60s" with its two ends, because a person mid-session wants the rounds and
+     * the interval rather than a description of a decision they already made. Two screens that
+     * said the same thing in the same words would make one of them redundant. Do not "fix" the
+     * day row to say the mode.
+     */
+    val conditioning: String?
+        get() {
+            val shape = ConditioningMode.parse(mode) ?: return null
+            if (roomSeconds <= 0) return null
+            return "${shape.label} · ${roomSeconds / 60} min"
+        }
+
     val prescription: String
         get() {
+            conditioning?.let { return it }
             val work = if (timed) "$sets × ${seconds}s" else "$sets × $reps"
             val ends = listOf(
                 if (warmupSeconds > 0) "warm-up ${warmupSeconds} s" else "",
@@ -130,12 +160,18 @@ object CustomPlans {
         val bySlug = library.associateBy { it.slug }
         val blocks = day.items.mapNotNull { item ->
             bySlug[item.slug]?.let { exercise ->
+                // A conditioning item is resolved through the same prescription the generator
+                // uses, so the two cannot drift: the mode decides the shape, the room decides the
+                // rounds, and the item's own numbers are what a plain item falls back to.
+                val dose = item.mode
+                    ?.let { ConditioningMode.parse(it) }
+                    ?.let { ConditioningPrescriptions.forMode(it, item.roomSeconds) }
                 PlannedBlock(
                     exercise = exercise,
-                    sets = item.sets,
-                    reps = item.reps,
-                    restSeconds = item.restSeconds,
-                    seconds = item.seconds,
+                    sets = dose?.rounds ?: item.sets,
+                    reps = if (dose != null) 0 else item.reps,
+                    restSeconds = dose?.recoverySeconds ?: item.restSeconds,
+                    seconds = dose?.workSeconds ?: item.seconds,
                     // The two ends he set are the block's two ends, so the runner walks them
                     // rather than printing them on a card it does not follow. The role stays
                     // empty: CONDITIONING_ROLE is what the day caption keys on to say "this
@@ -143,9 +179,9 @@ object CustomPlans {
                     // generator adds, not to a set of push-ups that happens to have a warm-up.
                     // A role invented from the two ends would label a strength block Conditioning
                     // on the day screen and describe a shape that block does not have.
-                    warmupSeconds = item.warmupSeconds,
-                    cooldownSeconds = item.cooldownSeconds,
-                    structure = listOf(
+                    warmupSeconds = dose?.warmupSeconds ?: item.warmupSeconds,
+                    cooldownSeconds = dose?.cooldownSeconds ?: item.cooldownSeconds,
+                    structure = dose?.structure ?: listOf(
                         if (item.warmupSeconds > 0) "warm-up ${item.warmupSeconds} s" else "",
                         if (item.cooldownSeconds > 0) "cool-down ${item.cooldownSeconds} s" else ""
                     ).filter { it.isNotBlank() }.joinToString(", ")
