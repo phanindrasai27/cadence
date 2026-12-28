@@ -18,6 +18,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import dose  # noqa: E402
 from dose import summarise  # noqa: E402  (the one enumerator, shared with validate.py)
 
 LIB = os.path.join(HERE, "protocols.json")
@@ -42,6 +43,21 @@ def when(p):
         return anchor
     start, end = p["practice"]["window_min"]
     return f"{anchor} {offset(start)} to {offset(end)}"
+
+
+def basis_label(basis):
+    """What a number rests on, in the same words the app uses.
+
+    The two surfaces must not drift: a basis that reads "his judgement" on the phone and
+    "his_heuristic" in the sheet is the schema leaking through one of them.
+    """
+    return {
+        "his_heuristic": "his judgement",
+        "app_default": "ours, not his",
+        "pooled_range": "a pooled range nothing tested against another",
+        "within_tested_range": "inside the range the trials tested",
+        "tested": "a tested dose",
+    }.get(basis, basis)
 
 
 def tier_cell(p, labels, order):
@@ -83,6 +99,26 @@ def render(lib):
             f"| {i} | {p['name']} (`{p['id']}`) | {tier_cell(p, labels, order)} "
             f"| {when(p)} | {p['one_liner']} |"
         )
+    out.append("")
+
+    out.append("## What the numbers rest on")
+    out.append("")
+    out.append(
+        "A tier says how strong a claim is. A basis says how a number was arrived at, which is a "
+        "different question, and it is the one a person asks before acting on a dose."
+    )
+    out.append("")
+    summary = (lib.get("dose_summary") or {}).get("sentence")
+    if summary:
+        out.append(summary)
+        out.append("")
+    out.append("| Protocol | Number | Basis |")
+    out.append("| --- | --- | --- |")
+    for p in protocols:
+        for field, grade in dose.dose_entries(p.get("practice") or {}):
+            if not isinstance(grade, dict) or not grade.get("basis"):
+                continue
+            out.append(f"| {p['name']} (`{p['id']}`) | `{field}` | {basis_label(grade['basis'])} |")
     out.append("")
 
     day = lib["day"]

@@ -67,6 +67,14 @@ class ScreenshotTest {
     /** A phone viewport, used only to report how far a screen runs past it. */
     private val height = 2340
     /** Tall enough for the longest sheet in the app; a render that reaches it fails. */
+    /**
+     * The first frame height a render is measured in. A screen taller than this is grown in
+     * steps, but a screen taller than the first cap can also be *clipped* at it, and when the
+     * cut lands in a gap the harness reads the clipped bottom as the content's end and reports
+     * a height that is too small rather than an error. The protocol sheet did exactly that once
+     * its dose rows were added (#106): 6681px of content measured as 4736, which the baseline
+     * then reported as a section that stopped drawing. A render that is known to be tall says so.
+     */
     private val cap = 4800
     /** A little air under the last row so a crop does not look like a cut. */
     private val margin = 48
@@ -290,7 +298,7 @@ class ScreenshotTest {
         assertEquals("$name.png is not $height px tall", height, decoded.height)
     }
 
-    private fun render(name: String, content: @Composable () -> Unit) {
+    private fun render(name: String, cap: Int = this.cap, content: @Composable () -> Unit) {
         val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
         val activity = controller.get()
         val view = ComposeView(activity).apply {
@@ -781,7 +789,7 @@ class ScreenshotTest {
         val protocol = protocols.byId("light.morning") ?: protocols.protocols.first()
         // Taller frame: the sheet is longer than a screen, and a card below the fold is
         // not evidence of anything.
-        render("12-protocol") { ProtocolSheet(protocol, protocols.version, onClose = {}) }
+        render("12-protocol", cap = 7200) { ProtocolSheet(protocol, protocols.version, onClose = {}) }
     }
 
     @Test
@@ -790,7 +798,7 @@ class ScreenshotTest {
         val protocol = protocols.byId("light.evening-dim") ?: protocols.protocols.first()
         // The harness rendered light.morning only, so the one sheet whose parts this change
         // adds had no picture. Same taller frame as the render above, for the same reason.
-        render("12b-protocol-parts") { ProtocolSheet(protocol, protocols.version, onClose = {}) }
+        render("12b-protocol-parts", cap = 7200) { ProtocolSheet(protocol, protocols.version, onClose = {}) }
     }
 
     @Test
