@@ -24,10 +24,17 @@ import kotlin.test.assertTrue
  * worse than no gate.
  *
  * What is asserted instead is the thing the budget was protecting: that the parse
- * costs about the same per record at two sizes, so a change that makes it quadratic
- * goes red whatever the machine is doing. The two measurements are taken in the same
- * process, moments apart, so load lands on both and cancels. The per-step table is
- * still printed, because the numbers are worth reading; nothing is asserted on them.
+ * costs about the same per record at ten times the size, so a change that makes it
+ * quadratic goes red whatever the machine is doing. The two measurements are taken in
+ * the same process, moments apart, so load lands on both and cancels. The per-step
+ * table is still printed, because the numbers are worth reading; nothing is asserted
+ * on them.
+ *
+ * The comparison used to be the full library against a hundred-record slice, and that
+ * failed on a clean tree two runs in three (#209): a hundred records parse in a fraction
+ * of a millisecond, so the ratio measured the clock rather than the parse, and it swung
+ * from 0.6 to 4.5 on correct code. Ten times the records is a contrast a quadratic parse
+ * cannot survive and a clock cannot fake, because both sides are tens of milliseconds.
  */
 class StartPathBudgetTest {
 
@@ -51,62 +58,51 @@ class StartPathBudgetTest {
     }
 
     /**
-     * The first [n] records of the shipped library, as JSON of the same shape.
+     * The shipped library repeated [times] times, as one JSON array of the same shape.
      *
-     * The library file is one array of objects, so the slice is the text up to the
-     * close of the nth top-level object, with the array closed after it. Written by
-     * hand rather than through a JSON library so the test adds no dependency and the
-     * slice carries exactly the fields the full file carries.
+     * Written by hand rather than through a JSON library so the test adds no dependency: the
+     * file is one array of objects, so the body between the outer brackets is the text to
+     * repeat.
      */
-    private fun firstRecords(text: String, n: Int): String {
-        var depth = 0
-        var inString = false
-        var escape = false
-        var seen = 0
-        for (i in text.indices) {
-            val c = text[i]
-            if (inString) {
-                when {
-                    escape -> escape = false
-                    c == '\\' -> escape = true
-                    c == '"' -> inString = false
-                }
-                continue
-            }
-            when (c) {
-                '"' -> inString = true
-                '[', '{' -> depth++
-                '}' -> {
-                    depth--
-                    if (depth == 1) {
-                        seen++
-                        if (seen == n) return text.substring(0, i + 1) + "]"
-                    }
-                }
-                ']' -> depth--
-            }
-        }
-        error("the shipped library has fewer than $n records")
+    private fun repeated(text: String, times: Int): String {
+        val open = text.indexOf('[')
+        val close = text.lastIndexOf(']')
+        require(open >= 0 && close > open) { "the shipped library is not one JSON array" }
+        val body = text.substring(open + 1, close).trim().removeSuffix(",").trim()
+        return "[" + (1..times).joinToString(",") { body } + "]"
     }
 
     private val profile = Profile(weightKg = 72.0, minutes = 30, equipment = setOf("Bodyweight"))
 
     @Test
-    fun `the exercise parse costs the same per record at two sizes`() {
+    fun `the exercise parse costs the same per record at ten times the size`() {
         val records = Catalog.parse(libraryText)
         assertEquals(897, records.size, "the shipped library is no longer 897 records")
 
-        val small = firstRecords(libraryText, 100)
-        assertEquals(100, Catalog.parse(small).size, "the 100-record slice does not parse to 100 records")
+        val tenTimes = repeated(libraryText, 10)
+        assertEquals(
+            8970, Catalog.parse(tenTimes).size,
+            "the ten-times library does not parse to ten times the records"
+        )
 
-        val perRecordFull = median { Catalog.parse(libraryText) } / records.size
-        val perRecordSmall = median { Catalog.parse(small) } / 100
+        // Ten times the records: a parse that stays linear keeps its per-record cost, and one
+        // that has gone quadratic multiplies it by ten. Both sides are tens of milliseconds,
+        // which is the point. The old test compared a hundred-record slice, which parses in a
+        // fraction of a millisecond, against the full library, and on correct code that ratio
+        // came out anywhere between 0.6 and 4.5 (#209): it was measuring the clock.
+        val fullMs = median(runs = 10, warmUps = 3) { Catalog.parse(libraryText) }
+        val tenMs = median(runs = 10, warmUps = 3) { Catalog.parse(tenTimes) }
+        val perRecordFull = fullMs / 897
+        val perRecordTen = tenMs / 8970
 
-        println("exercise parse: %.4f ms per record at 897, %.4f at 100".format(perRecordFull, perRecordSmall))
+        println(
+            "exercise parse: %.4f ms per record at 897 (%.2f ms), %.4f at ten times the size (%.2f ms)"
+                .format(perRecordFull, fullMs, perRecordTen, tenMs)
+        )
         assertTrue(
-            perRecordFull < perRecordSmall * 3.0,
-            ("the parse costs %.4f ms per record at 897 and %.4f at 100: it has stopped scaling "
-                + "linearly, which is what this test is for").format(perRecordFull, perRecordSmall)
+            perRecordTen < perRecordFull * 2.0,
+            ("the parse costs %.4f ms per record at 897 and %.4f at ten times the size: it has "
+                + "stopped scaling linearly, which is what this test is for").format(perRecordFull, perRecordTen)
         )
     }
 
