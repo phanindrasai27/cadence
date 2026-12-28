@@ -13,6 +13,7 @@ The lock is the record. Changing it is a deliberate line in the same commit.
     python3 grade-lock-check.py grades.lock.json protocols.json
     python3 grade-lock-check.py          # the two files in protocols/, the way run_all.py calls it
 """
+import hashlib
 import json
 import os
 import sys
@@ -77,6 +78,38 @@ def main(lock_path, data_path):
                 problems.append(
                     f"{pid}.{field}: graded, but the lock has never heard of it; add it deliberately"
                 )
+
+    # The provenance block is checked, not trusted (#213). Every field of it is recomputed:
+    # a digest over the pinned grades, so a grade edited in this file without the generator
+    # running fails here; and a path that has to name a file inside the repo, so a lock that
+    # points at a file on somebody's disk cannot pass as if it had been derived.
+    provenance = (lock.get("generated_from") or {}).get("tree") or {}
+    recorded = provenance.get("grades_sha256")
+    if not recorded:
+        problems.append(
+            "generated_from.tree.grades_sha256: the lock has no provenance digest, so nothing "
+            "can tell whether its grades were generated or edited by hand; regenerate it"
+        )
+    else:
+        canonical = json.dumps(grades, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        recomputed = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if recomputed != recorded:
+            problems.append(
+                f"generated_from.tree.grades_sha256: the grades hash to {recomputed[:12]} and the "
+                f"provenance says {recorded[:12]}; the lock was edited without being regenerated"
+            )
+    path = provenance.get("path")
+    if not path:
+        problems.append("generated_from.tree.path: the lock does not say which tree it came from")
+    elif os.path.isabs(path) or not os.path.exists(
+        os.path.join(
+            os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), path
+        )
+    ):
+        problems.append(
+            f"generated_from.tree.path: {path!r} is not a repo-relative path that exists; a lock "
+            f"whose provenance cannot be found is a snapshot of nothing"
+        )
 
     for line in problems:
         print("FAIL:", line)
