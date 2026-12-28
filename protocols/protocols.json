@@ -1987,8 +1987,8 @@
         }
       },
       "evidence": {
-        "tier": "plausible",
-        "summary": "The physiology of the extended exhale is well understood: a longer exhale slows heart rate through vagal tone, and the double inhale reopens air sacs that collapse under stress. No trial has tested one-off physiological sighs as an acute intervention, so the 'fastest way to calm down' framing is his, not a measured result. The daily five-minute practice has its own trial and its own entry.",
+        "tier": "thin",
+        "summary": "The physiology of the extended exhale is well understood: a longer exhale slows heart rate through vagal tone, and the double inhale reopens air sacs that collapse under stress. No trial has tested one-off physiological sighs as an acute intervention, so the 'fastest way to calm down' framing is his, not a measured result. The daily five-minute practice has its own trial and its own entry. The grade is thin rather than plausible for that reason: plausible means human studies exist and point the same way, and for the sigh itself none do. What would change it: a trial of one-off physiological sighs against a control, measuring arousal in the minutes after.",
         "papers": []
       },
       "sources": [
@@ -2020,7 +2020,7 @@
       "app": {
         "title": "One sigh",
         "line": "Double inhale, long exhale, three times.",
-        "why": "The fastest way down from stress.",
+        "why": "Your fastest way down from stress.",
         "done": "Sighed"
       },
       "tags": [
