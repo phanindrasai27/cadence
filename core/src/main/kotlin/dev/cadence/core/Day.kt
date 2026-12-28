@@ -283,7 +283,20 @@ object DayPlanner {
             lunch + 20,
             if (inputs.heat) SlotRole.Optional else SlotRole.Core
         )
-        add("rest.nsdr", wake + 360, wake + 450)
+        // The dip is a duration inside a window, not the window itself. The entry declares a
+        // 360-to-540-minute window and a 10-to-30-minute duration; blocking the window as one
+        // appointment made a ninety-minute rest that began on the same minute as the meal and
+        // pushed the walk ninety minutes after eating, outside its own 0-to-30-minute window.
+        // It follows the walk, so the walk keeps its window, and it lasts the entry's own short
+        // duration rather than the app's window.
+        val dipLength = library.byId("rest.nsdr")?.practice?.durationMin?.first ?: 10
+        val dipWindowStart = wake + windowStart(library, "rest.nsdr", 360)
+        val dipWindowEnd = wake + (library.byId("rest.nsdr")?.practice?.windowMin?.last ?: 540)
+        // After the walk when the window allows it, and never outside the window the entry
+        // declares: a late meal would otherwise carry the dip past its own end.
+        val dipStart = (lunch + 30)
+            .coerceIn(dipWindowStart, maxOf(dipWindowStart, dipWindowEnd - dipLength))
+        add("rest.nsdr", dipStart, dipStart + dipLength)
 
         // 5. Afternoon light, clamped to before sunset, and dropped in heat. With no
         // sunset it is anchored to the wake time instead of being left out: the first run
