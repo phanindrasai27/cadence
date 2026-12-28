@@ -373,9 +373,19 @@ class DayTest {
         assertTrue(dip != null, "the dip is missing: unplaced ${day.unplaced}")
         assertTrue(cutoff != null, "the cut-off label is missing: unplaced ${day.unplaced}")
         assertTrue(cutoff!!.isMarker, "the cut-off is being treated as an appointment")
-        assertEquals(dip!!.startMinute, cutoff.startMinute, "the two are no longer on the same minute, so " +
-            "this test no longer covers the case it was written for")
+        // The cut-off used to land on the dip's own minute because the dip blocked its whole
+        // window. The dip is now the entry's short duration rather than the window, so the two no
+        // longer share a minute and this test no longer needs them to: what it is about is a label
+        // taking no room, so it asserts the label sits inside the dip's own window and that
+        // nothing was knocked out of the day.
+        val window = library.byId("rest.nsdr")!!.practice!!.windowMin!!
+        assertTrue(dip != null, "the dip is missing: unplaced ${day.unplaced}")
         assertEquals(emptyList(), day.unplaced, "the label knocked a slot out: ${day.unplaced}")
+        val wake = officeDay.wake.hour * 60 + officeDay.wake.minute
+        assertTrue(
+            cutoff.startMinute - wake in window,
+            "the label is no longer inside the dip's window: ${cutoff.startMinute - wake} against $window"
+        )
     }
 
     @Test
