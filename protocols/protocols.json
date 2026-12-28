@@ -1643,7 +1643,8 @@
           "Fasted or fed is personal; he trains fasted before noon, but says the session matters more than the state.",
           "If late training wrecks your sleep, move it earlier rather than fighting it."
         ],
-        "window_note": "The window is the app's construction, not a tested dose: 0 to 660 minutes from the wake anchor, which is this entry's own window_min."
+        "window_note": "The window is the app's construction, not a tested dose: 0 to 660 minutes from the wake anchor, which is this entry's own window_min.",
+        "window_kind": "preferred"
       },
       "evidence": {
         "tier": "thin",

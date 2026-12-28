@@ -547,6 +547,14 @@
        ],
        "description": "What the end of the window may do. Required is a deadline and may only move earlier. Not yet enforced by any placement rule, for the same reason as window_start_kind."
       },
+      "window_kind": {
+       "type": "string",
+       "enum": [
+        "preferred",
+        "required"
+       ],
+       "description": "What the window as a whole is. Required, the default when absent, means a slot outside it violates the entry. Preferred means the window is the app's construction and a placement outside it violates nothing the source claims; an entry that says preferred must also carry a window_note saying why."
+      },
       "scheduled": {
        "type": "boolean"
       },
