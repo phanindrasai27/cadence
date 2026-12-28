@@ -9,6 +9,8 @@ Everything runs on the phone. No account, no sync, no server, and no network per
 manifest. Every screen is rendered in CI on each change, so a screen that stops drawing fails the
 build rather than a review.
 
+Cadence is one of eight repositories here. Most of the others are tools for checking whether a change made a system worse; [Where to start](https://github.com/phanindrasai27/evidence) says what each one answers and which to open first.
+
 ## The day
 
 The day is built from the hour you wake and the hour you go to bed, not from the clock. Ten past
