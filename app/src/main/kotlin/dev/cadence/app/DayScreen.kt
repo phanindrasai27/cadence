@@ -535,19 +535,22 @@ private fun clock(minute: Int): String {
  * shown with the paper, not buried at the end; and the library's own one-line count is
  * shown as written and never recomputed in the client.
  *
- * Two blocks are missing because the model cannot carry them yet, not because the screen
- * declined to draw them: `safety` (the data has it, core/Protocol.kt does not read it) and
- * the per-number dose basis with the contract's labels (the data has neither yet). Both
- * land here as blocks over fields, in this order: safety above the first control, dose
- * rows under the evidence.
+ * One block is still missing because the model cannot carry it, not because the screen
+ * declined to draw it: `safety` (the data has it, core/Protocol.kt does not read it). It
+ * lands here above the first control when it does.
+ *
+ * The per-number dose basis used to be listed here as missing too, on the grounds that the
+ * data had none. It had both the per-number bases and the aggregate sentence, and the
+ * parser dropped them; that was corrected in #106, and the rows below the evidence are now
+ * drawn from `Practice.doseGrades`. The aggregate sentence does not appear here: it counts
+ * the whole library, and this sheet is about one entry, so it belongs on the sheet in
+ * `AT-A-GLANCE.md` where the library is the subject.
  */
 @Composable
 fun ProtocolSheet(
     protocol: Protocol,
     version: String,
     onClose: () -> Unit,
-    /** The library's generated count. Null until the data carries it; never invented here. */
-    doseSummary: String? = null,
     /**
      * The library's plain-words meaning for this entry's tier, from `evidence_scale`'s
      * `what_it_means`. Passed in rather than paraphrased here, so a tier renamed in the
@@ -683,6 +686,28 @@ fun ProtocolSheet(
             }
         }
 
+        // Every number this entry puts on the screen, with what it rests on, under the evidence
+        // and above where the entry came from. The basis is the fact that answers "was this
+        // measured": a range a study tested, a range a review pooled, or his judgement.
+        val grades = protocol.practice?.doseGrades.orEmpty()
+        if (grades.isNotEmpty()) {
+            Spacer(Modifier.height(Space.xxl))
+            SectionLabel("What each number rests on")
+            Spacer(Modifier.height(Space.s))
+            grades.forEach { grade ->
+                Text(
+                    "${doseFieldLabel(grade.field)}: ${doseBasisLabel(grade.basis)}",
+                    style = Type.label,
+                    color = Ink.text
+                )
+                grade.note?.let {
+                    Spacer(Modifier.height(Space.xs))
+                    Text(it, style = Type.caption, color = Ink.dim)
+                }
+                Spacer(Modifier.height(Space.m))
+            }
+        }
+
         val source = protocol.evidence.source
         if (source != null) {
             Spacer(Modifier.height(Space.xxl))
@@ -730,12 +755,6 @@ fun ProtocolSheet(
         Spacer(Modifier.height(Space.xxl))
         Hairline()
         Spacer(Modifier.height(Space.m))
-        // The library's honest headline, as build.py generates it. Not recomputed here and
-        // not behind a tap; absent until the data carries it.
-        if (doseSummary != null) {
-            Text(doseSummary, style = Type.caption, color = Ink.dim)
-            Spacer(Modifier.height(Space.m))
-        }
         Text(
             "Not medical advice. Protocol library $version.",
             style = Type.micro,
@@ -775,3 +794,33 @@ private fun time(slot: DaySlot): String = slot.start.format(DateTimeFormatter.of
  * counts in, not the one a caption should use.
  */
 private fun dose(block: PlannedBlock): String = block.prescription
+
+/**
+ * What a graded number is, in the entry's own terms.
+ *
+ * The field keys are the library's, so the screen and the JSON cannot disagree about which
+ * number a row describes; a key with no translation is shown as it stands rather than hidden.
+ */
+private fun doseFieldLabel(field: String): String = when {
+    field == "duration_min" -> "How long"
+    field == "window_min" -> "When"
+    field == "per_week_minutes" -> "Per week"
+    field.startsWith("duration_by_condition[") ->
+        "How long, " + field.removePrefix("duration_by_condition[").removeSuffix("]")
+    else -> field
+}
+
+/**
+ * What a number rests on, in the library's own vocabulary.
+ *
+ * These are not tiers and must not read like them: a basis says how a number was arrived at,
+ * which is a different question from how strong the claim around it is.
+ */
+private fun doseBasisLabel(basis: String): String = when (basis) {
+    "his_heuristic" -> "his judgement"
+    "app_default" -> "ours, not his"
+    "pooled_range" -> "a pooled range nothing tested against another"
+    "within_tested_range" -> "inside the range the trials tested"
+    "tested" -> "a tested dose"
+    else -> basis
+}

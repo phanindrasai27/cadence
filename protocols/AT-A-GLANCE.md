@@ -30,6 +30,41 @@ Library version 2026.12.24.2, generated from `protocols.json` on 2026-12-23. Do 
 | 22 | Widen your gaze (`stress.panoramic`) | Thin | free | Stop looking at the problem and let your eyes go wide and far for a minute. |
 | 23 | Sleep supplements (his practice) (`supplements.sleep`) | His practice, not evidence | never scheduled | What he takes before bed. Not a recommendation, and the app never prompts it. |
 
+## What the numbers rest on
+
+A tier says how strong a claim is. A basis says how a number was arrived at, which is a different question, and it is the one a person asks before acting on a dose.
+
+Of 26 numbers, 19 are Huberman's judgement, 2 rest on a study (2 at methods level), 2 are a pooled range nothing tested against another (2 at abstract level), and 3 are ours.
+
+| Protocol | Number | Basis |
+| --- | --- | --- |
+| Morning sunlight (`light.morning`) | `duration_min` | his judgement |
+| Morning sunlight (`light.morning`) | `window_min` | his judgement |
+| Morning sunlight (`light.morning`) | `duration_by_condition[clear or mostly clear sky]` | his judgement |
+| Morning sunlight (`light.morning`) | `duration_by_condition[cloud cover]` | his judgement |
+| Morning sunlight (`light.morning`) | `duration_by_condition[heavy overcast or rain]` | his judgement |
+| Late-afternoon light (`light.afternoon`) | `duration_min` | ours, not his |
+| Warm shower or bath before bed (`sleep.winddown`) | `duration_min` | a pooled range nothing tested against another |
+| Warm shower or bath before bed (`sleep.winddown`) | `window_min` | a pooled range nothing tested against another |
+| Non-sleep deep rest (`rest.nsdr`) | `duration_min` | his judgement |
+| Delay caffeine after waking (`caffeine.delay`) | `window_min` | his judgement |
+| Last caffeine before the cutoff (`caffeine.cutoff`) | `window_min` | his judgement |
+| Alcohol away from bedtime (`sleep.alcohol`) | `window_min` | his judgement |
+| Stop eating a few hours before bed (`food.window`) | `window_min` | his judgement |
+| Walk after eating (`food.post-meal-walk`) | `duration_min` | his judgement |
+| Walk after eating (`food.post-meal-walk`) | `window_min` | inside the range the trials tested |
+| Walk after eating (`food.post-meal-walk`) | `duration_by_condition[after a meal]` | his judgement |
+| Move in the morning (`move.morning`) | `duration_min` | ours, not his |
+| Move in the morning (`move.morning`) | `window_min` | his judgement |
+| Deliberate cold exposure (`cold.exposure`) | `duration_min` | his judgement |
+| Deliberate cold exposure (`cold.exposure`) | `per_week_minutes` | his judgement |
+| One ninety-minute focus block (`focus.block`) | `duration_min` | his judgement |
+| One ninety-minute focus block (`focus.block`) | `window_min` | his judgement |
+| Physiological sigh (`breath.sigh`) | `duration_min` | his judgement |
+| Five minutes of cyclic sighing (`breath.cyclic-sighing`) | `duration_min` | a tested dose |
+| Box breathing for CO2 tolerance (`breath.box`) | `duration_min` | his judgement |
+| Widen your gaze (`stress.panoramic`) | `duration_min` | ours, not his |
+
 ## The minimal day
 
 When nothing else happens: `light.morning`, `caffeine.cutoff`, `light.evening-dim`.
