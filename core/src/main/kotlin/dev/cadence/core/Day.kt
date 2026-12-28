@@ -277,10 +277,11 @@ object DayPlanner {
         // The meal default is six hours after waking, not 13:00 on a clock: someone who
         // wakes at 18:00 does not have lunch at one in the afternoon.
         val lunch = inputs.lastMeal?.let { absolute(it) } ?: (wake + 360)
+        val walkStart = lunch + windowStart(library, "food.post-meal-walk", 15)
         add(
             "food.post-meal-walk",
-            lunch + 10,
-            lunch + 20,
+            walkStart,
+            walkStart + 10,
             if (inputs.heat) SlotRole.Optional else SlotRole.Core
         )
         // The dip is a duration inside a window, not the window itself. The entry declares a

@@ -61,12 +61,6 @@ class PlacedInsideItsWindowTest {
     /**
      * Known violations, by protocol id.
      *
-     *  - `food.post-meal-walk`: the walk's window is fifteen to forty-five minutes after the meal,
-     *    and the midday dip starts at the same minute as the default meal. Collision placement
-     *    prefers the fixed slot and the earlier start, so the dip wins and the walk moves about
-     *    ninety minutes out, where its own text says the effect shrinks. The window was the first
-     *    thirty minutes until the entry's own note was read against it: the trials started bouts
-     *    fifteen to twenty minutes after dinner and one started at forty-five.
      *  - `train.timing` used to be pinned here for a missing field rather than a bad placement: its
      *    details call the 0-to-660 window "preferred windows", so an evening session was outside a
      *    window the data does not mean as a rule, and the app had no way to say so. The entry now
@@ -76,17 +70,7 @@ class PlacedInsideItsWindowTest {
      * Each pin names the condition that removes it, so a pin cannot outlive its reason. A pin
      * without a removal condition is a waiver, and a waiver is how a list like this rots.
      */
-    private val pinned = setOf(
-        "food.post-meal-walk",
-        // Found by the honest sweep, on the first run after the clock loop came out: with an
-        // evening session the cold exposure is placed next to the session, which is fourteen hours
-        // after waking against a window of thirty minutes to five hours. The placement rule reads
-        // the session and the entry reads the wake, so one of them is wrong. Remove this line when
-        // the rule and the entry agree.
-        // cold.exposure is gone: the placement now refuses a day where the wait and the window
-        // cannot both be met, so the case that used to be pinned here is a case the day reports as
-        // unplaced. Remove a line only when its own removal condition is met, and say so here.
-    )
+    private val pinned = emptySet<String>()
 
     /** Meal times the planner reads: none, a normal lunch, and a late one. */
     private val meals = listOf(null, LocalTime.of(12, 30), LocalTime.of(15, 0))
