@@ -48,6 +48,28 @@ A challenge is not a preference. "I don't like the ten minutes" is not a challen
 3. CI runs the referee, which is `validate.py`, the mutation suite in `protocols/tests/mutations.py` and `build.py --check` in `ci.yml`. A pull request that changes the data must also name the rule it tests, and the gate in `challenge.yml` fails it otherwise. That is the line between an argument and a change.
 4. It merges when the data validates, the mutation suite still rejects every case it is meant to reject, the sheet is rebuilt, and a person has read the tier you propose. CI checks the arithmetic of a tier. Only a reader can check whether the tier is honest, and that is the part worth arguing about.
 
+## Fixing the body after the gate has read it
+
+The gate reads `github.event.pull_request.body`: the description as it stood when that
+run started. Editing the description afterwards does not change what the run judged, and
+pressing "Re-run failed jobs" does not help, because a re-run re-uses the stored event and
+therefore the old text. The failure repeats word for word and it looks as though the gate
+is ignoring the section you just added.
+
+Two things produce a fresh read: a new commit on the branch (a `synchronize` event carries
+the body as it is now), or closing and reopening the pull request. Push a commit and let
+the whole run start again.
+
+Before you push at all, run the gate yourself. It is a pure function of the body and the
+list of changed files, so it answers locally in a second:
+
+    python3 protocols/challenge_gate.py --body-file /tmp/body.md --changed-files /tmp/changed.txt
+
+That also catches the section that is present but not yet usable: the evidence section has
+to carry a DOI or a URL, not only a named source, and the change section has to name the
+field and its new value. #192 was refused twice for exactly these two reasons, and both were
+visible locally before the first push.
+
 ## Opening the pull request when you cannot push
 
 A challenge that carries a change needs a branch, and the route in `CONTRIBUTING.md` assumes you can clone and push. If you cannot, a fork and an ordinary fork pull request work the same way.
