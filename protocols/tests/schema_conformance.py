@@ -11,6 +11,14 @@ one thing that matters: a checker that is confidently wrong.
 Each case is (name, schema, data, verdict) where verdict is "valid", "invalid"
 or "schema". "schema" means the schema itself is broken and must be reported
 before any data is judged. Exit code 1 on any disagreement.
+
+The floor is the other half of that. #122 was closed as already fixed because
+these cases now agree with the specification, and the close rests on the set, not
+on any one case: a later edit that deletes a case it finds inconvenient leaves a
+green run and less coverage than the close was about. So the count has a floor.
+Raising it is free - add the case and raise the number - and lowering it is a
+deliberate edit with a reason, which is the whole difference between a decision
+and an erosion.
 """
 import os
 import sys
@@ -22,6 +30,10 @@ sys.path.insert(0, paths.ROOT)
 import schema_check
 
 VALID, INVALID, SCHEMA = "valid", "invalid", "schema"
+
+# The number of cases the close of #122 rests on. A case may be replaced by a better
+# one, and the floor is what makes that a swap rather than a deletion.
+FLOOR = 43
 
 CASES = [
     # types
@@ -112,7 +124,14 @@ def main():
     if bad:
         print(f"{bad} of {len(CASES)} cases disagree with the specification")
         return 1
-    print(f"ok: {len(CASES)} hand-written cases agree with the specification")
+    if len(CASES) < FLOOR:
+        print(
+            f"FAIL: {len(CASES)} cases, and the floor is {FLOOR}. A case may be replaced by a "
+            "better one; deleting one lowers the coverage this suite is the record of. If a case "
+            "is genuinely wrong, replace it and say so in the same commit."
+        )
+        return 1
+    print(f"ok: {len(CASES)} hand-written cases agree with the specification (floor {FLOOR})")
     return 0
 
 
