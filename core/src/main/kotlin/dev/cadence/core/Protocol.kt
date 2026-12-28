@@ -119,6 +119,17 @@ data class Practice(
     val windowStartKind: BoundaryKind = BoundaryKind.Preferred,
     /** What the end of the window may do. Required means earlier only. */
     val windowEndKind: BoundaryKind = BoundaryKind.Preferred,
+    /**
+     * What the window as a whole is: a rule or a preference.
+     *
+     * The boundary kinds above say what a boundary may do when something covers it. This says
+     * whether the window is a rule at all. `train.timing` is the case that produced it: its own
+     * text calls the 0-to-660 window "the app's construction, not a tested dose" and lists
+     * preferred windows inside it, so an evening session outside it violates nothing the source
+     * claims. Absent reads as [BoundaryKind.Required], because a window nobody classified should
+     * not become advisory by omission: an entry opts out in writing or not at all.
+     */
+    val windowKind: BoundaryKind = BoundaryKind.Required,
     val durationByCondition: List<Pair<String, Int>>,
     val frequency: String?,
     val details: List<String>
@@ -206,7 +217,7 @@ object Protocols {
         "anchor", "window_min", "duration_min", "duration_by_condition", "frequency",
         "per_week_minutes", "details",
         "scheduled", "sunset_clamped", "window_note", "window_is_dose", "dose_basis",
-        "window_start_kind", "window_end_kind"
+        "window_start_kind", "window_end_kind", "window_kind"
     )
     // 2.4.0 grades the dose instead of asserting it. The grade is closed like everything
     // else, so a basis the schema does not name is a load error rather than a field to skip.
@@ -238,6 +249,14 @@ object Protocols {
                 (obj["app"] as? JsonObject)?.let { checkKeys(it, APP_KEYS, "$id.app", errors) }
                 (obj["practice"] as? JsonObject)?.let { practice ->
                     checkKeys(practice, PRACTICE_KEYS, "$id.practice", errors)
+                    val stated = string(practice, "window_kind")
+                    if (stated != null && stated != "required" && stated != "preferred") {
+                        errors += "$id.practice.window_kind: \"$stated\" is neither required nor preferred"
+                    }
+                    if (stated == "preferred" && string(practice, "window_note").isNullOrBlank()) {
+                        errors += "$id.practice.window_kind is preferred and the entry does not say why " +
+                            "in window_note: a window cannot become advisory by omission"
+                    }
                     (practice["dose_basis"] as? JsonObject)?.let { basis ->
                         checkKeys(basis, DOSE_BASIS_KEYS, "$id.practice.dose_basis", errors)
                         basis.forEach { (name, value) ->
@@ -390,6 +409,10 @@ object Protocols {
         else -> BoundaryKind.Preferred
     }
 
+    /** The window as a whole: a rule unless the entry says in writing that it is a preference. */
+    private fun windowKind(value: String?): BoundaryKind =
+        if (value == "preferred") BoundaryKind.Preferred else BoundaryKind.Required
+
     private fun practice(o: JsonObject): Practice {
         val anchor = string(o, "anchor")
         val window = range(o, "window_min")
@@ -398,6 +421,7 @@ object Protocols {
         // may move rather than being frozen into a deadline by omission.
         val startKind = boundaryKind(string(o, "window_start_kind"))
         val endKind = boundaryKind(string(o, "window_end_kind"))
+        val kind = windowKind(string(o, "window_kind"))
         val conditions = (o["duration_by_condition"] as? JsonArray)?.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
             val condition = string(obj, "condition") ?: return@mapNotNull null
@@ -414,7 +438,8 @@ object Protocols {
             frequency = string(o, "frequency"),
             details = details,
             windowStartKind = startKind,
-            windowEndKind = endKind
+            windowEndKind = endKind,
+            windowKind = kind
         )
     }
 

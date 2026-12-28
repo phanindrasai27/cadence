@@ -67,7 +67,7 @@ SCHEMA = os.path.join(HERE, "protocols.schema.json")
 # A schema's identity is its digest, not the $id inside it: two documents in
 # circulation both call themselves 2.4.0. Changing the schema means changing this
 # line in the same commit.
-SCHEMA_SHA = "11683db3f0777955aa1a5a1282555e3c56b8977eb2db628560e2f7a553290837"
+SCHEMA_SHA = "c5165089954aa408dadad87d6b0a4b801247e3db9e7ebe59435d2d398a502d36"
 
 REQUIRED = [
     "id", "name", "category", "optionality", "one_liner", "what_it_is",

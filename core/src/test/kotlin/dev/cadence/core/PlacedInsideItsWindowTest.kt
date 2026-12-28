@@ -67,17 +67,17 @@ class PlacedInsideItsWindowTest {
      *    ninety minutes out, where its own text says the effect shrinks. The window was the first
      *    thirty minutes until the entry's own note was read against it: the trials started bouts
      *    fifteen to twenty minutes after dinner and one started at forty-five.
-     *  - `train.timing`: the entry's window is 0 to 660 minutes after waking, and its details call
-     *    those "preferred windows", so an evening session is outside a window the data does not
-     *    mean as a rule. Filed with the library lane as a missing preferred-or-required field; the
-     *    app cannot tell which it is, so nothing can warn him when late training costs him sleep.
+     *  - `train.timing` used to be pinned here for a missing field rather than a bad placement: its
+     *    details call the 0-to-660 window "preferred windows", so an evening session was outside a
+     *    window the data does not mean as a rule, and the app had no way to say so. The entry now
+     *    carries `window_kind: "preferred"` and the pin is gone: a preferred window is skipped by
+     *    the sweep rather than excused in a list.
      *
      * Each pin names the condition that removes it, so a pin cannot outlive its reason. A pin
      * without a removal condition is a waiver, and a waiver is how a list like this rots.
      */
     private val pinned = setOf(
         "food.post-meal-walk",
-        "train.timing",
         // Found by the honest sweep, on the first run after the clock loop came out: with an
         // evening session the cold exposure is placed next to the session, which is fourteen hours
         // after waking against a window of thirty minutes to five hours. The placement rule reads
@@ -105,6 +105,7 @@ class PlacedInsideItsWindowTest {
         val distinct = mutableSetOf<String>()
         var checked = 0
         var skipped = 0
+        var advisory = 0
         var days = 0
 
         // The clock is deliberately not a dimension. `now` decides which slot is current and
@@ -134,6 +135,13 @@ class PlacedInsideItsWindowTest {
                 for (slot in day.slots) {
                     val practice = library.byId(slot.protocolId)?.practice ?: continue
                     val window = practice.windowMin ?: continue
+                    // A window the entry calls a preference is not a rule, so a slot outside it is
+                    // not a violation. Skipped and counted, not excused: if no preferred window
+                    // appears in the sweep the skip is untested, which the assertion below says.
+                    if (practice.windowKind == BoundaryKind.Preferred) {
+                        advisory++
+                        continue
+                    }
                     val anchor = when (practice.anchor) {
                         "wake" -> day.wakeMinute
                         "sleep" -> bedAbs
@@ -188,10 +196,15 @@ class PlacedInsideItsWindowTest {
         println(
             "sweep: $days days from ${schedules.size} schedules x ${flagStates.size} flags x " +
                 "${meals.size} meals x ${sessions.size} sessions, ${distinct.size} distinct, " +
-                "$checked placements checked ($skipped skipped), ${outside.size} protocols outside " +
+                "$checked placements checked ($skipped skipped, $advisory advisory), " +
+                "${outside.size} protocols outside " +
                 "the window their entry declares"
         )
 
+        assertTrue(
+            advisory > 0,
+            "no preferred window appeared in the sweep, so skipping them proves nothing"
+        )
         assertEquals(
             pinned, outside.keys,
             buildString {
