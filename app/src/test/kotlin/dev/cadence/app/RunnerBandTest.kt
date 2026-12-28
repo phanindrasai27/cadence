@@ -2,13 +2,16 @@ package dev.cadence.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.cadence.core.Builtin
 import dev.cadence.core.Catalog
@@ -50,6 +53,7 @@ class RunnerBandTest {
     private val profile = Profile(weightKg = 72.0, minutes = 30, equipment = setOf("Bodyweight", "Dumbbell", "Band"))
     private val today = LocalDate.of(2026, 12, 23)
 
+    @OptIn(ExperimentalTestApi::class)
     @Test
     fun `the action band does not move when the swap list opens and scrolls`() {
         val session = ProgramResolver.resolve(Programs.firstPullUp, 1, 0, library, profile, today).session
@@ -73,6 +77,14 @@ class RunnerBandTest {
             )
         }
 
+        // Wait for the screen rather than for the clock. Read immediately after setContent,
+        // the node can still be missing on a busy machine, and the matcher then throws
+        // "could not find any node" - an IllegalArgumentException that says nothing about the
+        // action band. That is how this test went red on the first CI run of ac4ef4c and green
+        // on the re-run of the same commit (#111).
+        compose.waitUntilAtLeastOneExists(hasText("Set done"), 10_000)
+        compose.waitForIdle()
+
         val root = compose.onRoot().getBoundsInRoot()
         val before = compose.onNodeWithText("Set done").getBoundsInRoot()
         println("BAND root=${root} setDone=${before}")
@@ -83,13 +95,18 @@ class RunnerBandTest {
 
         compose.onNodeWithText("Swap").performClick()
         // The button's own label flips when the list is open, which is proof the state changed
-        // without depending on where the section label happens to sit in the scroll.
-        compose.onNodeWithText("Hide swaps").fetchSemanticsNode()
+        // without depending on where the section label happens to sit in the scroll. Waited for
+        // as a condition, so the assertion below is about the band once the list is open rather
+        // than about how fast the composition got there.
+        compose.waitUntilAtLeastOneExists(hasText("Hide swaps"), 10_000)
+        compose.waitForIdle()
         val opened = compose.onNodeWithText("Set done").getBoundsInRoot()
         assertEquals("opening the swap list moved the action band", before, opened)
 
         compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        compose.waitForIdle()
         compose.onNode(hasScrollAction()).performTouchInput { swipeUp() }
+        compose.waitForIdle()
         val scrolled = compose.onNodeWithText("Set done").getBoundsInRoot()
         assertEquals("scrolling the swap list moved the action band", before, scrolled)
         assertTrue("the band is at the top of the screen, which is not a band", before.top.value > 0f)
