@@ -8,6 +8,8 @@ phone: no account, no server, and no network permission.
 Bug reports, tests, documentation fixes and small features are welcome. If you are picking your first
 issue, look for `good first issue`.
 
+**Where to start.** The open asks across this family, each with the command that decides it is done, are in [contributing.md](https://github.com/phanindrasai27/evidence/blob/main/contributing.md). This repository's own open asks are the issues labelled [`good first issue`](https://github.com/phanindrasai27/cadence/labels/good%20first%20issue), and `kind:` and `size:` on each one say what it is and how long it should take.
+
 ## Set up
 
 JDK 17. The `core` module is plain Kotlin and needs nothing else; the `app` module also needs the
