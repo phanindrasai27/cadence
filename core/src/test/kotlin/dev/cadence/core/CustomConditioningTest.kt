@@ -78,17 +78,26 @@ class CustomConditioningTest {
 
     @Test
     fun theRoomChangesTheRoundsAndTheModeChangesTheShape() {
-        val shortRoom = ConditioningPrescriptions.forMode(ConditioningMode.ShortIntervals, 20 * 60)!!
-        val longRoom = ConditioningPrescriptions.forMode(ConditioningMode.ShortIntervals, 40 * 60)!!
+        // The two rooms used to be twenty and forty minutes, and both saturate at the mode's
+        // twelve rounds, so replacing the room with a constant left this test green: it could not
+        // see the thing it was named for. Nine minutes is short enough to produce fewer rounds
+        // than the ceiling, so the count below is the room speaking.
+        val tight = ConditioningPrescriptions.forMode(ConditioningMode.ShortIntervals, 9 * 60)!!
+        val roomy = ConditioningPrescriptions.forMode(ConditioningMode.ShortIntervals, 40 * 60)!!
         val short = resolve(
-            CustomItem(slug = slug, name = "Rower", mode = "ShortIntervals", roomSeconds = 20 * 60)
+            CustomItem(slug = slug, name = "Rower", mode = "ShortIntervals", roomSeconds = 9 * 60)
         ).blocks.single()
         val long = resolve(
             CustomItem(slug = slug, name = "Rower", mode = "ShortIntervals", roomSeconds = 40 * 60)
         ).blocks.single()
-        assertEquals(shortRoom.rounds, short.sets)
-        assertEquals(longRoom.rounds, long.sets)
-        assertTrue(long.sets >= short.sets, "a longer room did not buy more rounds")
+        assertTrue(
+            tight.rounds < roomy.rounds,
+            "the two rooms produce ${tight.rounds} and ${roomy.rounds} rounds, so the tighter one " +
+                "is not actually tighter and this test cannot see the room"
+        )
+        assertEquals(tight.rounds, short.sets)
+        assertEquals(roomy.rounds, long.sets)
+        assertTrue(long.sets > short.sets, "a longer room did not buy more rounds")
 
         val steady = resolve(
             CustomItem(slug = slug, name = "Walk", mode = "Steady", roomSeconds = 20 * 60)
