@@ -66,6 +66,9 @@ TABLE = {
     "test_dose_summary_messages.py": ("bare", "every dose_summary error must name a command that "
                                                "actually fixes it: a message naming a remedy is not the "
                                                "same as a remedy that works"),
+    "test_control_skips.py": ("bare", "a control that skips must fail the run and a case that "
+                                      "skips must not: the exit code is what CI reads, and a "
+                                      "control that proved nothing is not a pass"),
     "make-rule-firing-lock.py": ("not a check",
                                  "a generator, not a check: it rewrites rule-firing.lock.json, which is "
                                  "what rule-deletion-gate.py compares against, and running it on every "
