@@ -1,0 +1,4 @@
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:testDebugUnitTest
+Gradle build daemon disappeared unexpectedly (it may have been killed or may have crashed)
+BUILD FAILED in 3m 12s

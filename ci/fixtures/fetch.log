@@ -1,0 +1,11 @@
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:processDebugUnitTestJavaRes
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Could not resolve all files for configuration ':app:debugUnitTestRuntimeClasspath'.
+> Could not download robolectric-4.13.jar (org.robolectric:robolectric:4.13)
+   > Could not get resource 'https://repo.maven.apache.org/maven2/org/robolectric/robolectric/4.13/robolectric-4.13.jar'.
+      > Connection reset
+
+BUILD FAILED in 12s

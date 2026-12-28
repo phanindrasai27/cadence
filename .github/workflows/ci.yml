@@ -69,26 +69,34 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.13-${{ hashFiles('app/build.gradle.kts') }}
+      # The classifier's own tests, because a message that names the wrong cause is the defect
+      # #170 records and the fixtures are cheap.
+      - name: The warm step can name what failed
+        run: python3 ci/test_warm_failure.py
       - name: Warm the Robolectric jars
         run: |
           set -euo pipefail
           log="$(mktemp)"
-          # The retry is for a network fetch, so it may only fire for a network fetch. A retry
-          # that fires on any non-zero exit reports a failing assertion three times as a
-          # download and then says "this is the download, not a test", which is the one message
-          # a reader would act on and the opposite of the truth (#154).
-          fetch='Failed to fetch|Could not resolve|Could not download|Connection reset'
+          # The retry is for a network fetch, so it may only fire for a network fetch, and the
+          # message has to name what actually failed. This task compiles every test source in the
+          # module before it runs a single test, so a Kotlin compile error arrives here looking
+          # like a failed run; the step used to answer anything that was not a fetch with "this is
+          # a test failure, not a download", which named the test step that had not run at all
+          # (#170). ci/warm_failure.py reads the log and returns a classification as its exit
+          # code: 0 a fetch, 2 a compile error, 3 a failing test, 4 something it will not name.
           for attempt in 1 2 3; do
             if ./gradlew :app:testDebugUnitTest --tests 'dev.cadence.app.PlainComposeHostTest' --stacktrace > "$log" 2>&1; then
               cat "$log"
               exit 0
             fi
-            if ! grep -Eq "$fetch" "$log"; then
-              echo "the warm step failed for a reason that is not a fetch: this is a test failure, not a download" >&2
+            rc=0
+            verdict="$(python3 ci/warm_failure.py --log "$log")" || rc=$?
+            if [ "$rc" != "0" ]; then
+              echo "$verdict" >&2
               tail -n 60 "$log" >&2
               exit 1
             fi
-            echo "attempt ${attempt}: the jars could not be fetched; retrying in 10s" >&2
+            echo "attempt ${attempt}: ${verdict}; retrying in 10s" >&2
             tail -n 20 "$log" >&2
             sleep 10
           done
