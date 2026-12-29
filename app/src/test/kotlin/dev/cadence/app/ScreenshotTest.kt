@@ -4,11 +4,19 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.ComposeView
 import dev.cadence.core.ActiveProgram
 import dev.cadence.core.Builtin
@@ -33,6 +41,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
@@ -219,6 +228,48 @@ class ScreenshotTest {
     }
 
 
+    /**
+     * A screen taller than the cap is measured, not clipped (#217).
+     *
+     * Two 100dp bands with a 500dp gap between them: at xxhdpi that is 2100px of content rendered
+     * at a 1100px cap, which cuts inside the gap. The old scan read that cut as the content's end
+     * and reported 300px for a 2100px screen; the harness now draws a second, taller frame and
+     * only accepts a bottom that did not move.
+     */
+    @Test
+    fun aScreenTallerThanTheCapIsMeasuredRatherThanClipped() {
+        val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
+        val activity = controller.get()
+        val view = ComposeView(activity).apply {
+            setContent {
+                CadenceTheme {
+                    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Column(Modifier.fillMaxWidth()) {
+                            Box(Modifier.fillMaxWidth().height(100.dp).background(Color.Red))
+                            Spacer(Modifier.height(500.dp))
+                            Box(Modifier.fillMaxWidth().height(100.dp).background(Color.Blue))
+                        }
+                    }
+                }
+            }
+        }
+        activity.setContentView(view)
+        val looper = shadowOf(Looper.getMainLooper())
+        looper.idle()
+        val measured = measureContent(view, "fixture-taller-than-the-cap", 1100, looper)
+        measured.bitmap.recycle()
+        controller.pause().stop().destroy()
+        assertTrue(
+            "the fixture is 700dp of content, which is 2100px at xxhdpi, and the harness measured " +
+                "${measured.contentHeight}px in a ${measured.cap}px frame",
+            kotlin.math.abs(measured.contentHeight - 2100) <= 4
+        )
+        assertTrue(
+            "the clipped reading was 300px; a number below 1200 is the cut and not the screen",
+            measured.contentHeight > 1200
+        )
+    }
+
     @Test
     fun artDecodesFromTheBundledLibrary() {
         val app = RuntimeEnvironment.getApplication()
@@ -298,6 +349,90 @@ class ScreenshotTest {
         assertEquals("$name.png is not $height px tall", height, decoded.height)
     }
 
+    /**
+     * A screen measured by rendering it, and the frame it was measured in.
+     *
+     * A bottom above the frame is not proof the content ended there: when the cut lands in a gap,
+     * the clipped bottom sits above the frame too and reads as the end. That is what #217 found:
+     * a protocol sheet of 6681px measured as 4736 at a 4800px cap, and the baseline then reported
+     * the difference as "a section that stopped drawing" when the screen had gained 1274px.
+     *
+     * So a bottom is only taken as the screen's height when a frame twice as tall reports the same
+     * bottom. If the bottom moves with the frame, the smaller frame measured the clip, the cap is
+     * doubled, and a screen whose bottom keeps moving says so rather than printing a number.
+     */
+    private class Measured(val contentHeight: Int, val cap: Int, val bitmap: Bitmap)
+
+    private fun measureContent(view: View, name: String, cap: Int, looper: ShadowLooper): Measured {
+        var capNow = cap
+        var attempts = 0
+        while (true) {
+            val frame = drawAt(view, capNow, looper, pumps = 12)
+            val lastContentRow = frame.lastPaintedRow
+            val reachesCap = lastContentRow >= capNow - 1
+            // A lazy list composes only what fits, and a root that fills the frame paints to its
+            // edge, so both report a bottom that is the frame's rather than the content's. The
+            // signature is a bottom sitting on the frame's own margin line at every cap.
+            val tracksTheFrame = lastContentRow >= capNow - margin - 2
+            if (!reachesCap && !tracksTheFrame) {
+                // The frame is twice as tall now: if the bottom did not move, it is the screen's.
+                val taller = drawAt(view, capNow * 2, looper, pumps = 4)
+                val tallerBottom = taller.lastPaintedRow
+                taller.bitmap.recycle()
+                if (tallerBottom <= lastContentRow + margin) {
+                    return Measured(lastContentRow + 1, capNow, frame.bitmap)
+                }
+                // It moved: what the smaller frame measured was the clip, not the screen.
+                frame.bitmap.recycle()
+                attempts++
+                if (attempts >= 3) {
+                    throw AssertionError(
+                        "$name cannot be measured at cap ${cap}px: its bottom was " +
+                            "${lastContentRow + 1}px in a ${capNow}px frame and " +
+                            "${tallerBottom + 1}px in a ${capNow * 2}px frame, so the bottom " +
+                            "follows the frame rather than the screen. A number here would be the " +
+                            "cap, not the content. Use renderViewport, which declares what it saw, " +
+                            "and do not raise the cap to make this pass."
+                    )
+                }
+                capNow *= 2
+                continue
+            }
+            frame.bitmap.recycle()
+            attempts++
+            if (attempts >= 3) {
+                throw AssertionError(
+                    "$name cannot be measured by rendering it: at caps ${cap}, ${cap * 2} and " +
+                        "${cap * 4} px its bottom tracked the frame every time, which means either " +
+                        "a lazy list that never composes its tail or a root that fills the frame. " +
+                        "A number here would be the cap, not the screen. Use a viewport render, " +
+                        "which this harness does not have yet, and do not raise the cap."
+                )
+            }
+            capNow *= 2
+        }
+    }
+
+    private class Frame(val bitmap: Bitmap, val lastPaintedRow: Int)
+
+    /** Lay the view out in a [cap]-tall frame, pump so decoded images land, and draw it. */
+    private fun drawAt(view: View, cap: Int, looper: ShadowLooper, pumps: Int): Frame {
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(cap, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, width, cap)
+        // Image decoding runs off the main thread; pump a little so the frames land before the
+        // bitmap is drawn.
+        repeat(pumps) {
+            looper.idleFor(java.time.Duration.ofMillis(100))
+            view.invalidate()
+        }
+        val bitmap = Bitmap.createBitmap(width, cap, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        return Frame(bitmap, lastPaintedRow(bitmap))
+    }
+
     private fun render(name: String, cap: Int = this.cap, content: @Composable () -> Unit) {
         val controller = Robolectric.buildActivity(ScreenshotActivity::class.java).setup()
         val activity = controller.get()
@@ -313,45 +448,10 @@ class ScreenshotTest {
         activity.setContentView(view)
         val looper = shadowOf(Looper.getMainLooper())
         looper.idle()
-        var capNow = cap
-        var tall: Bitmap
-        var lastContentRow: Int
-        var attempts = 0
-        while (true) {
-            view.measure(
-                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(capNow, View.MeasureSpec.EXACTLY)
-            )
-            view.layout(0, 0, width, capNow)
-            // Image decoding runs off the main thread; pump a little so the frames land
-            // before the bitmap is drawn.
-            repeat(12) {
-                looper.idleFor(java.time.Duration.ofMillis(100))
-                view.invalidate()
-            }
-            tall = Bitmap.createBitmap(width, capNow, Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(tall))
-            lastContentRow = lastPaintedRow(tall)
-            val reachesCap = lastContentRow >= capNow - 1
-            // A lazy list composes only what fits, and a root that fills the frame paints to its
-            // edge, so both report a bottom that is the frame's rather than the content's. The
-            // signature is a bottom sitting on the frame's own margin line at every cap.
-            val tracksTheFrame = lastContentRow >= capNow - margin - 2
-            if (!reachesCap && !tracksTheFrame) break
-            tall.recycle()
-            attempts++
-            if (attempts >= 3) {
-                throw AssertionError(
-                    "$name cannot be measured by rendering it: at caps ${cap}, ${cap * 2} and " +
-                        "${cap * 4} px its bottom tracked the frame every time, which means either " +
-                        "a lazy list that never composes its tail or a root that fills the frame. " +
-                        "A number here would be the cap, not the screen. Use a viewport render, " +
-                        "which this harness does not have yet, and do not raise the cap."
-                )
-            }
-            capNow *= 2
-        }
-        val contentHeight = lastContentRow + 1
+        val measured = measureContent(view, name, cap, looper)
+        val contentHeight = measured.contentHeight
+        val capNow = measured.cap
+        val tall = measured.bitmap
         val cropped = Bitmap.createBitmap(width, minOf(capNow, contentHeight + margin), Bitmap.Config.ARGB_8888)
         Canvas(cropped).drawBitmap(tall, 0f, 0f, null)
         tall.recycle()
