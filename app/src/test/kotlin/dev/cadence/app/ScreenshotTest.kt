@@ -210,7 +210,10 @@ class ScreenshotTest {
         return counts.maxByOrNull { it.value }?.key ?: bitmap.getPixel(2, 2)
     }
 
-    /** The last row that is not background, which is where the content actually ends. */
+    /**
+     * The last row that is not background, which is where the content actually ends, or -1 when
+     * every row is background. Row 0 is a real answer, so "nothing here" cannot be 0.
+     */
     private fun lastPaintedRow(bitmap: Bitmap): Int {
         val background = backgroundColour(bitmap)
         var row = bitmap.height - 1
@@ -224,7 +227,7 @@ class ScreenshotTest {
             if (painted) return row
             row--
         }
-        return 0
+        return -1
     }
 
 
@@ -365,6 +368,13 @@ class ScreenshotTest {
 
     private fun measureContent(view: View, name: String, cap: Int, looper: ShadowLooper): Measured {
         var capNow = cap
+        // Two frames, not four. The tallest screen this app renders is the protocol sheet at
+        // 6681px, and the smallest cap anyone asks for is the 4800px default, so a single doubling
+        // already reaches 9600px - 43% above the tallest screen that exists. A second doubling
+        // would only be reachable by a screen 2.9x taller than that one, and it would draw a
+        // 19200px frame to find out. If a screen ever needs it, the number below is what to raise,
+        // and the failure says so.
+        val maxFrames = 2
         var attempts = 0
         while (true) {
             val frame = drawAt(view, capNow, looper, pumps = 12)
@@ -376,7 +386,11 @@ class ScreenshotTest {
             val tracksTheFrame = lastContentRow >= capNow - margin - 2
             if (!reachesCap && !tracksTheFrame) {
                 // The frame is twice as tall now: if the bottom did not move, it is the screen's.
-                val taller = drawAt(view, capNow * 2, looper, pumps = 4)
+                // Only the slice below the first cap is drawn, with the canvas translated up by
+                // the same amount, so the verification costs a bitmap of the same height as the
+                // frame rather than one twice as tall. The screen's own bottom cannot be in the
+                // part both frames share: if it were, the first frame would have found it.
+                val taller = drawSliceAt(view, capNow * 2, looper, pumps = 4, fromRow = capNow - margin)
                 val tallerBottom = taller.lastPaintedRow
                 taller.bitmap.recycle()
                 if (tallerBottom <= lastContentRow + margin) {
@@ -385,7 +399,7 @@ class ScreenshotTest {
                 // It moved: what the smaller frame measured was the clip, not the screen.
                 frame.bitmap.recycle()
                 attempts++
-                if (attempts >= 3) {
+                if (attempts >= maxFrames) {
                     throw AssertionError(
                         "$name cannot be measured at cap ${cap}px: its bottom was " +
                             "${lastContentRow + 1}px in a ${capNow}px frame and " +
@@ -400,13 +414,13 @@ class ScreenshotTest {
             }
             frame.bitmap.recycle()
             attempts++
-            if (attempts >= 3) {
+            if (attempts >= maxFrames) {
                 throw AssertionError(
-                    "$name cannot be measured by rendering it: at caps ${cap}, ${cap * 2} and " +
-                        "${cap * 4} px its bottom tracked the frame every time, which means either " +
-                        "a lazy list that never composes its tail or a root that fills the frame. " +
-                        "A number here would be the cap, not the screen. Use a viewport render, " +
-                        "which this harness does not have yet, and do not raise the cap."
+                    "$name cannot be measured by rendering it: at caps ${cap} and ${cap * 2} px " +
+                        "its bottom tracked the frame every time, which means either a lazy list " +
+                        "that never composes its tail or a root that fills the frame. A number " +
+                        "here would be the cap, not the screen. Use a viewport render, which this " +
+                        "harness does not have yet, and do not raise the cap."
                 )
             }
             capNow *= 2
@@ -430,7 +444,38 @@ class ScreenshotTest {
         }
         val bitmap = Bitmap.createBitmap(width, cap, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        return Frame(bitmap, lastPaintedRow(bitmap))
+        return Frame(bitmap, maxOf(0, lastPaintedRow(bitmap)))
+    }
+
+    /**
+     * Lay the view out in a [cap]-tall frame and draw only the rows from [fromRow] down.
+     *
+     * The bitmap is `cap - fromRow` tall instead of `cap`, which is what keeps the verification
+     * frame cheap: at a 7200px cap a full second frame is 1080x14400 ARGB, about 62MB in one
+     * allocation, inside a class that already runs out of heap on a small box. [Frame.lastPaintedRow]
+     * is reported in the frame's own coordinates, so callers see the same number a full frame
+     * would have given them.
+     */
+    private fun drawSliceAt(view: View, cap: Int, looper: ShadowLooper, pumps: Int, fromRow: Int): Frame {
+        view.measure(
+            View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(cap, View.MeasureSpec.EXACTLY)
+        )
+        view.layout(0, 0, width, cap)
+        repeat(pumps) {
+            looper.idleFor(java.time.Duration.ofMillis(100))
+            view.invalidate()
+        }
+        val rows = cap - fromRow
+        val bitmap = Bitmap.createBitmap(width, rows, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.translate(0f, -fromRow.toFloat())
+        view.draw(canvas)
+        val painted = lastPaintedRow(bitmap)
+        // An empty slice reports -1: nothing was painted below the first cap, so the bottom did
+        // not move and the first frame's reading stands. Row 0 of a slice is a real row of the
+        // frame, which is why the offset is added rather than replacing the sentinel.
+        return Frame(bitmap, if (painted < 0) -1 else painted + fromRow)
     }
 
     private fun render(name: String, cap: Int = this.cap, content: @Composable () -> Unit) {
