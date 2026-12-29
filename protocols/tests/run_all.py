@@ -82,6 +82,8 @@ TABLE = {
     "conformance_review.py": ("bare", "the reviewed entries must still differ where the review said"),
     "unreachable.py": ("bare", "every rule the schema also enforces must still fire, or be named dead"),
     "grade-lock-check.py": ("bare", "the grades the data carries must match grades.lock.json in both directions"),
+    "dose-labels.py": ("bare", "the sheet and the app must use the same words for a dose basis, and "
+                               "every basis the data grades must have a label on both surfaces (#218)"),
     "make-grades-lock.py": ("not a check",
                             "a generator: it writes grades.lock.json from the data it is given, so its "
                             "green means it produced a file rather than that the tree is right; the "

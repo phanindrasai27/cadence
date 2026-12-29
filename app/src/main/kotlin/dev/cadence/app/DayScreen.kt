@@ -34,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import dev.cadence.core.Day
+import dev.cadence.core.DoseBasis
 import dev.cadence.core.DaySlot
 import dev.cadence.core.MissedOutcome
 import dev.cadence.core.Protocol
@@ -816,11 +817,8 @@ private fun doseFieldLabel(field: String): String = when {
  * These are not tiers and must not read like them: a basis says how a number was arrived at,
  * which is a different question from how strong the claim around it is.
  */
-private fun doseBasisLabel(basis: String): String = when (basis) {
-    "his_heuristic" -> "his judgement"
-    "app_default" -> "ours, not his"
-    "pooled_range" -> "a pooled range nothing tested against another"
-    "within_tested_range" -> "inside the range the trials tested"
-    "tested" -> "a tested dose"
-    else -> basis
-}
+private fun doseBasisLabel(basis: String): String =
+    // The words live once, in core's DoseBasis, so this screen cannot disagree with the sheet.
+    // The parser refuses a library that grades a number with a basis the map does not name, so
+    // this fallback is for a caller that bypassed the parser, not for a sixth basis arriving.
+    DoseBasis.label(basis) ?: "not described"

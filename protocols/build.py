@@ -45,19 +45,34 @@ def when(p):
     return f"{anchor} {offset(start)} to {offset(end)}"
 
 
+# The words for a dose basis, in one place per surface, with protocols/tests/dose-labels.py
+# holding the two places to each other. The app's copy is DoseBasis.labels in
+# core/src/main/kotlin/dev/cadence/core/Protocol.kt; that check reads both and fails when they
+# disagree about a key or a word, so the two surfaces cannot drift in silence (#218).
+BASIS_LABELS = {
+    "his_heuristic": "his judgement",
+    "app_default": "ours, not his",
+    "pooled_range": "a pooled range nothing tested against another",
+    "within_tested_range": "inside the range the trials tested",
+    "tested": "a tested dose",
+}
+
+
 def basis_label(basis):
     """What a number rests on, in the same words the app uses.
 
-    The two surfaces must not drift: a basis that reads "his judgement" on the phone and
-    "his_heuristic" in the sheet is the schema leaking through one of them.
+    A basis with no label is an error rather than the raw token: printing `his_heuristic` on a
+    sheet or a phone screen is the schema leaking to a person, and the silent fallback is how a
+    sixth basis would arrive (#218).
     """
-    return {
-        "his_heuristic": "his judgement",
-        "app_default": "ours, not his",
-        "pooled_range": "a pooled range nothing tested against another",
-        "within_tested_range": "inside the range the trials tested",
-        "tested": "a tested dose",
-    }.get(basis, basis)
+    try:
+        return BASIS_LABELS[basis]
+    except KeyError:
+        raise SystemExit(
+            f"no label for the dose basis {basis!r}: add it to BASIS_LABELS in build.py and to "
+            f"DoseBasis.labels in Protocol.kt, in the same commit, so both surfaces say the same "
+            f"thing"
+        )
 
 
 def tier_cell(p, labels, order):
