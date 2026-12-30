@@ -127,8 +127,106 @@ def art_map(fedb, ek, ek_root):
         return -(r+(1 if 'exact' in kind else 0)-(0.6 if 'muscle' in kind else 0)-(0.6 if 'eq' in kind else 0))
     best={}
     for c in sorted(cands,key=rank): best.setdefault(c[0],c)
-    return {fid:{'num':e['id_num'],'title':e['title'],'kind':kind} for fid,(fid2,e,r,kind) in best.items()
-            if 'muscle' not in kind and 'eq' not in kind}
+    names={f['id']:f['name'] for f in fedb}
+    out={}
+    for fid,(fid2,e,r,kind) in best.items():
+        if 'muscle' in kind or 'eq' in kind: continue
+        # `kind` here is about the movement, not about the strings: the ranking above used the
+        # name match, and this is the question the screen has to answer.
+        out[fid]={'num':e['id_num'],'title':e['title'],
+                  'kind':'exact' if same_movement(names[fid],e['title']) else 'similar'}
+    return out
+
+# ---------- is the drawing this movement? ----------
+# The name match above says whether a plate's title equals a record's name. That is not the
+# question a reader asks in front of the picture: "Push Ups" is the same movement as "Pushups",
+# and "Decline Chest Press" is not the same movement as "Incline Cable Chest Press". This decides
+# the second question, from the two names, with the rules the dataset's own spelling needs.
+CLASSIFY_STOP=set("""with the a an of on to and using body weight bodyweight dumbbells dumbbell barbells
+barbell cables cable machine smith band bands ez bar version variations variation style position""".split())
+CLASSIFY_KIT={'barbell':'barbell','barbells':'barbell','dumbbell':'dumbbell','dumbbells':'dumbbell',
+ 'db':'dumbbell','cable':'cable','cables':'cable','pulley':'cable','machine':'machine','band':'band',
+ 'bands':'band','kettlebell':'kettlebell','kettlebells':'kettlebell','smith':'smith','ez':'ez',
+ 'ball':'ball','bodyweight':'bodyweight','rope':'rope','plate':'plate','sled':'sled'}
+CLASSIFY_MUSCLE={'ab','abs','abdominal','bicep','biceps','tricep','triceps','delt','delts','deltoid',
+ 'pec','pecs','chest','lat','lats','glute','glutes','hamstring','hamstrings','quad','quads','calf',
+ 'calves','trap','traps','forearm','forearms','adductor','adductors','core','shoulder','shoulders',
+ 'neck','back'}
+CLASSIFY_SYN={'single':'one'}
+# Posture, which the plates state as often as they leave it out. A posture one name states and the
+# other does not is not a disagreement; two postures that share nothing are ("standing" against
+# "seated" is a different position on the same movement).
+CLASSIFY_POS={'seated':'seated','standing':'standing','lying':'lying','prone':'prone',
+              'supine':'supine','kneeling':'kneeling','kneel':'kneeling','half':'half'}
+CLASSIFY_COMPOUND={('push','up'):'pushup',('pull','up'):'pullup',('chin','up'):'chinup',
+                   ('sit','up'):'situp',('step','up'):'stepup',('dead','lift'):'deadlift'}
+
+def classify_words(name):
+    """The words that say which movement a name is about, and the kit it names."""
+    # A parenthetical in this dataset is an alternative name ("Hyperextensions (Back Extensions)",
+    # "(Clean Grip)"), not a different movement, so it does not change the answer.
+    ws=re.sub(r"\([^)]*\)"," ",name.lower())
+    ws=re.sub(r"[^a-z0-9 ]+"," ",ws).split()
+    kit={CLASSIFY_KIT[w] for w in ws if w in CLASSIFY_KIT}
+    pos={CLASSIFY_POS[w] for w in ws if w in CLASSIFY_POS}
+    out=[]
+    for w in ws:
+        if w in CLASSIFY_STOP or w in CLASSIFY_KIT or w in CLASSIFY_MUSCLE: continue
+        if w in CLASSIFY_POS: continue
+        w=CLASSIFY_SYN.get(w,w)
+        if len(w)>=3 and w.endswith('s') and not w.endswith('ss'): w=w[:-1]
+        if len(w)>4 and w.endswith('ing'): w=w[:-3]
+        if len(w)>3 and w.endswith('e'): w=w[:-1]
+        out.append(w)
+    merged=[]; i=0
+    while i<len(out):
+        pair=tuple(out[i:i+2])
+        if pair==('bent','over'): merged.append('bentover'); i+=2
+        elif pair in CLASSIFY_COMPOUND: merged.append(CLASSIFY_COMPOUND[pair]); i+=2
+        else: merged.append(out[i]); i+=1
+    return sorted(merged), kit, pos
+
+def one_edit(x,y):
+    if x==y: return False
+    if len(x)==len(y):
+        d=[i for i in range(len(x)) if x[i]!=y[i]]
+        if len(d)==1: return True
+        if len(d)==2 and d[1]==d[0]+1 and x[d[0]]==y[d[1]] and x[d[1]]==y[d[0]]: return True
+        return False
+    if abs(len(x)-len(y))==1:
+        s,t=(x,y) if len(x)<len(y) else (y,x)
+        for i in range(len(t)):
+            if t[:i]+t[i+1:]==s: return True
+    return False
+
+def spelling_of_one_word(a,b):
+    """One word of a name is misspelt the other way. Short words are not guessed at: 'sit' and
+    'side' are one letter apart and two different movements."""
+    if len(a)!=len(b) or not a: return False
+    diff=[i for i in range(len(a)) if a[i]!=b[i]]
+    if len(diff)!=1: return False
+    x,y=a[diff[0]],b[diff[0]]
+    if not one_edit(x,y): return False
+    if len(x)==len(y) and len(x)>=5: return True          # one letter substituted
+    if len(x)==len(y) and len(x)>=3 and sorted(x)==sorted(y): return True   # two letters swapped
+    if abs(len(x)-len(y))==1 and min(len(x),len(y))>=5: return True         # one letter missing
+    return False
+
+def same_movement(record_name, plate_title):
+    """Would a reader looking at the drawing think it is this movement?
+
+    Kit that both names state and that disagrees is not the same movement (a dumbbell fly is not a
+    bodyweight fly); kit that only one name states is not a disagreement, because plates often
+    leave it out. Everything else is compared on the words that name the movement, with the
+    dataset's plural, spacing, compound and spelling variants folded together."""
+    wa,ka,pa=classify_words(record_name)
+    wb,kb,pb=classify_words(plate_title)
+    # Kit both names state and that shares nothing is a different movement; a plate that adds
+    # "with Barbell" to an EZ-bar record is the same one.
+    if ka and kb and not (ka & kb): return False
+    if pa and pb and not (pa & pb): return False
+    if wa==wb: return True
+    return spelling_of_one_word(wa,wb)
 
 # ---------- pictogram assignment ----------
 RULES=[('jump-rope', r'jump rope|skip rope'),

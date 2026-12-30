@@ -83,12 +83,13 @@ A JSON array, one record per exercise:
   ids). Load `assets/<path>` directly.
 - A shared pictogram shows the movement pattern, not that specific exercise: 48 pictogram ids
   cover 731 exercises, so two different movements inside one pattern can look the same.
-  Everkinetic draws a movement, not a pattern, but 42 of its plates are a close name match rather
-  than this movement's own drawing, which is why `artSource` tells those two apart.
+  Everkinetic draws a movement, not a pattern, and 10 of its plates are matched to a record whose
+  name says a different movement, kit or position, which is why `artSource` tells those two apart.
 - `artSource`: `everkinetic` (Everkinetic's drawing of this movement, CC BY-SA 4.0, credit line
-  required, see NOTICE.md), `everkinetic-similar` (Everkinetic's nearest drawing, found by a close
-  name match rather than an exact title; same licence and credit line, weaker claim: Incline Cable
-  Chest Press is drawn from the plate titled "Decline Chest Press") or `setlist` (ours, no credit
+  required, see NOTICE.md), `everkinetic-similar` (Everkinetic's drawing of a movement like this
+  one, where the plate's name and the record's disagree about the movement, the kit or the
+  position; same licence and credit line, weaker claim: Incline Cable Chest Press is drawn from the
+  plate titled "Decline Chest Press") or `setlist` (ours, no credit
   needed). `setlist` is the app's former name and the identifier
   is unchanged: it is a value in the shipped data, so renaming it means regenerating the library
   and the app's enum together, which is a data change and not a doc one.
@@ -102,8 +103,8 @@ instead. Saved programs can reference `id` and expect it to survive a rebuild.
 ## What the library covers, honestly
 
 - 897 exercises: strength 639, mobility 121, calisthenics 102, cardio 35.
-- Art: 124 exercises have Everkinetic's drawing of that movement, 42 have its nearest drawing
-  found by a close name match, and 731 have a pictogram for their movement pattern. Every exercise has two
+- Art: 156 exercises have Everkinetic's drawing of that movement, 10 are drawn from a plate that
+  names a different movement, kit or position, and 731 have a pictogram for their movement pattern. Every exercise has two
   frames, and `exercises/` holds exactly the 392 those frames need - no orphaned files, no
   missing references.
 

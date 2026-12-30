@@ -197,19 +197,21 @@ enum class MetSource {
 /**
  * Who drew the picture, and whether it is a drawing of this movement.
  *
- * The builder finds Everkinetic's drawings by name. 124 are the movement's own drawing; 42 are a
- * close name match, which means the picture on the screen is of a movement that resembles this
- * one - the plate titled "Decline Chest Press" is what Incline Cable Chest Press shows. Both kinds
- * are Everkinetic's, under the same licence and the same credit line, so the source alone does not
- * say which is which; [EverkineticSimilar] is that difference and nothing else.
+ * The builder matches Everkinetic's plates to records by name and then asks whether the two names
+ * are the same movement. 156 are; 10 are not, and the picture on the screen is of a movement that
+ * resembles this one - the plate titled "Decline Chest Press" is what Incline Cable Chest Press
+ * shows. Both kinds are Everkinetic's, under the same licence and the same credit line, so the
+ * source alone does not say which is which; [EverkineticSimilar] is that difference and nothing
+ * else.
  */
 enum class ArtSource {
     /** An Everkinetic anatomical drawing of this movement, CC BY-SA 4.0. */
     Everkinetic,
 
     /**
-     * Everkinetic's nearest drawing, found by a close name match rather than an exact title, so it
-     * is a movement like this one and not necessarily this one. CC BY-SA 4.0.
+     * Everkinetic's drawing of a movement like this one. The plate's name and the record's name
+     * disagree about the movement, the kit or the position (Incline Cable Chest Press is drawn from
+     * the plate titled "Decline Chest Press"), so the picture is not of this movement. CC BY-SA 4.0.
      */
     EverkineticSimilar,
 
@@ -324,7 +326,7 @@ data class Exercise(
     val artLine: String
         get() = when {
             artSource == ArtSource.EverkineticSimilar ->
-                "${artCredit ?: "Everkinetic"} · a movement like this one, matched by name"
+                "${artCredit ?: "Everkinetic"} · a movement like this one, not this exact movement"
             artCredit != null -> "$artCredit · drawing, not a photo of this exact exercise"
             images.isEmpty() -> "no art for this exercise"
             else -> "Cadence pictogram · the same figure stands in for similar movements"

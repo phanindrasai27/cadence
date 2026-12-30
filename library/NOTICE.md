@@ -40,8 +40,8 @@ the figure does not jump between them, scaled to 512x512 and re-encoded as WebP.
 The result stays CC BY-SA 4.0. Credit: **Exercise illustrations by Everkinetic,
 CC BY-SA 4.0.** The app shows this line next to any drawing with
 `"artSource": "everkinetic"` or `"artSource": "everkinetic-similar"`; the second is Everkinetic's
-nearest drawing, found by a close name match rather than an exact title, and the screen says so
-beside the credit.
+drawing of a movement like that one rather than of that one, and the screen says so beside the
+credit.
 
 148 Everkinetic drawings cover 166 of the 897 exercises. Nothing else from that
 project is redistributed here.
