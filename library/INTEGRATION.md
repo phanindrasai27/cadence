@@ -25,6 +25,7 @@ A JSON array, one record per exercise:
 ```json
 {
   "id": "pushups",
+  "sourceId": "Pushups",
   "name": "Pushups",
   "category": "calisthenics",
   "sourceCategory": "strength",
@@ -45,6 +46,11 @@ A JSON array, one record per exercise:
 ```
 
 `mechanic` and `force` are the only optional fields.
+
+- `sourceId`: Free Exercise DB's own id for the record, which is what its files are named after
+  (`exercises/<sourceId>.json`). `id` is the shipped id and the id lock may rename it, so the two
+  are not interchangeable: the record's source link is built from `sourceId`, and a record the app
+  ships itself (the four built-in movements) has none.
 
 - `category`: `strength` | `calisthenics` | `cardio` | `mobility`. `calisthenics`
   is bodyweight-only strength and plyometrics; `sourceCategory` keeps Free
@@ -68,7 +74,7 @@ A JSON array, one record per exercise:
   primary muscle (the rules are in `tools/build_library.py`).
 - `met`: never absent. `metSource` says whether it is MoveKit's published value
   or a documented default. If the app only wants to show kcal where the number is
-  real, gate on `metSource == "movekit"`; 300 of 897 qualify.
+  real, gate on `metSource == "movekit"`; 298 of 897 qualify.
 - `timed`: true for cardio, stretching, isometric holds, carries and mobility;
   false otherwise. A rule, not a dataset field: those are prescribed in seconds,
   the rest in reps.
@@ -77,9 +83,15 @@ A JSON array, one record per exercise:
   ids). Load `assets/<path>` directly.
 - A shared pictogram shows the movement pattern, not that specific exercise: 48 pictogram ids
   cover 731 exercises, so two different movements inside one pattern can look the same.
-  Everkinetic drawings are per-movement.
-- `artSource`: `everkinetic` (CC BY-SA 4.0, credit line required, see NOTICE.md)
-  or `setlist` (ours, no credit needed). `setlist` is the app's former name and the identifier
+  Everkinetic draws a movement, not a pattern, and 30 of its plates are matched to a record whose
+  name says a different movement, kit or position, or are shared by several variants of which only
+  one could be shown, which is why `artSource` tells those two apart.
+- `artSource`: `everkinetic` (Everkinetic's drawing of this movement, CC BY-SA 4.0, credit line
+  required, see NOTICE.md), `everkinetic-similar` (Everkinetic's drawing of a movement like this
+  one, where the plate's name and the record's disagree about the movement, the kit or the
+  position; same licence and credit line, weaker claim: Incline Cable Chest Press is drawn from the
+  plate titled "Decline Chest Press") or `setlist` (ours, no credit
+  needed). `setlist` is the app's former name and the identifier
   is unchanged: it is a value in the shipped data, so renaming it means regenerating the library
   and the app's enum together, which is a data change and not a doc one.
 
@@ -92,9 +104,11 @@ instead. Saved programs can reference `id` and expect it to survive a rebuild.
 ## What the library covers, honestly
 
 - 897 exercises: strength 639, mobility 121, calisthenics 102, cardio 35.
-- Art: 166 exercises have a real Everkinetic drawing of that movement; 731 have a
-  pictogram for their movement pattern. Every exercise has two frames, and `exercises/`
-  holds exactly the 392 those frames need - no orphaned files, no missing references.
+- Art: 136 exercises have Everkinetic's drawing of that movement, 30 are drawn from a plate that
+  names a different movement, kit or position or is shared by variants of which only one could be
+  shown, and 731 have a pictogram for their movement pattern. Every exercise has two
+  frames, and `exercises/` holds exactly the 392 those frames need - no orphaned files, no
+  missing references.
 
 These counts are from the build at this head, and `tools/build_library.py` prints them itself
 (the record count, then the category and artSource counters), so a reader can check the prose

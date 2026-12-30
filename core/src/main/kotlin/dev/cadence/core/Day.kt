@@ -255,7 +255,7 @@ object DayPlanner {
         add("sleep.consistency", wake, wake, SlotRole.Anchor)
         // Light sits just after the wake marker rather than on top of it: two anchors at
         // the same minute would collide, and the wake time is the marker.
-        add("light.morning", wake + 5, wake + 5 + lightMinutes(library, inputs), SlotRole.Anchor)
+        add("light.morning", wake + 5, wake + 5 + lightMinutes(library), SlotRole.Anchor)
 
         val training = inputs.training
         val trainingStart = training?.let { absolute(it.start) }
@@ -658,9 +658,18 @@ object DayPlanner {
         }
     }
 
-    private fun lightMinutes(library: ProtocolLibrary, inputs: DayInputs): Int {
-        val durations = library.byId("light.morning")?.practice?.durationMin
-        return durations?.first ?: 10
+    private fun lightMinutes(library: ProtocolLibrary): Int {
+        val practice = library.byId("light.morning")?.practice ?: return 10
+        // The clear-sky row by name, not duration_min's first value: that value is the floor of
+        // the declared range, five minutes, and the entry's own card line - which the same card
+        // prints above this window - says ten. The row is the entry stating the number it means
+        // for the ordinary sky. A rename falls back to the shortest declared duration and the
+        // DayTest case fails, which is the reminder to decide again rather than to drift back.
+        return practice.durationByCondition
+            .firstOrNull { it.first.contains("clear", ignoreCase = true) }
+            ?.second
+            ?: practice.durationMin?.first
+            ?: 10
     }
 
     /**

@@ -58,7 +58,16 @@ fun ProgressScreen(
         Progress.adherence(active, program, sessions, today)
     } else null
     val trained = Progress.trainedDays(sessions, today, weeks = 8)
-    val trainedMuscles = sessions.flatMap { it.blocks }.flatMap { block -> block.primary }.toSet()
+    // Only strength work he actually did counts as training a muscle. A conditioning block credits
+    // no volume - a run names quadriceps as its primary muscle, and counting it read a cardio day
+    // as a leg day - and a block with no sets done is not training either. Built from every block's
+    // primary, the list named a muscle, gave it zero sets, and called it short of a band the bands
+    // had just decided not to fill.
+    val trainedMuscles = sessions
+        .flatMap { it.blocks }
+        .filter { !it.cardio && it.creditedSets > 0 }
+        .flatMap { block -> block.primary }
+        .toSet()
     val muscles = Muscle.entries
         .filter { it in trainedMuscles || (weekly[it] ?: 0.0) > 0 }
         .sortedWith(

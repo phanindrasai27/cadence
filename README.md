@@ -48,7 +48,7 @@ latitude and longitude are used once to compute a time and never written to the 
 
 The windows come from `protocols/protocols.json`: 23 protocols, each with a claim, a dose, a
 window, the studies behind it and an evidence tier. The tiers are not decoration. The library
-ships 4 well established, 11 plausible, 7 thin and 1 that is his own practice and not evidence at
+ships 4 well established, 10 plausible, 8 thin and 1 that is his own practice and not evidence at
 all, and the app says which is which on the sheet it shows for every protocol.
 
 A protocol sheet shows what it is, what the person it comes from says in his own words, the claim
@@ -107,9 +107,12 @@ movement pattern. Search is written for a person rather than a query language, s
 "rdl" and "delts" find what you meant. Every row carries the start frame, and the exercise screen
 shows both frames, the instructions and where its MET came from.
 
-Art is 392 files for those 897 exercises: 166 exercises have a drawing of that movement from
-Everkinetic, and the other 731 share a pictogram for their movement pattern. The app says which is
-which on the exercise screen, because a pictogram of a run is not a drawing of that run.
+Art is 392 files for those 897 exercises: 136 exercises have Everkinetic's drawing of that
+movement, 30 are drawn from a plate that names a different movement, kit or position, or that is
+claimed by several variants of which only one could be shown (the plate titled "Decline Chest
+Press" is what Incline Cable Chest Press shows), and the other 731 share a
+pictogram for their movement pattern. The app says which of the three it is on the exercise screen, because a pictogram of a
+run is not a drawing of that run and a decline press is not an incline one.
 
 If `assets/library.json` is missing or empty the app falls back to `core/src/main/resources/catalog.json`,
 351 bodyweight and portable-kit records, so a broken asset degrades the library instead of emptying it.

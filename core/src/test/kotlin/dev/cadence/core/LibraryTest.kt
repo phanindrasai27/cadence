@@ -89,11 +89,15 @@ class LibraryTest {
 
     @Test
     fun `art credit follows the art source`() {
-        val everkinetic = records.filter { it.artSource == ArtSource.Everkinetic }
+        val drawn = records.filter { it.artSource != ArtSource.Setlist }
         val ours = records.filter { it.artSource == ArtSource.Setlist }
-        assertEquals(records.size, everkinetic.size + ours.size)
-        assertTrue(everkinetic.all { it.artCredit != null }, "a drawing with no credit line")
+        assertEquals(records.size, drawn.size + ours.size)
+        assertTrue(drawn.all { it.artCredit != null }, "a drawing with no credit line")
         assertTrue(ours.all { it.artCredit == null })
+        assertTrue(
+            records.any { it.artSource == ArtSource.EverkineticSimilar },
+            "no drawing of a similar movement is marked as one, so the third value is unused"
+        )
     }
 
     @Test

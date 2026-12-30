@@ -79,7 +79,11 @@ object Progress {
             if (cursor.dayOfWeek.value - 1 in scheduled) planned += 1
             cursor = cursor.plusDays(1)
         }
+        // The program keeps offering sessions after its last week, and every one of them is
+        // logged with the program's id, so counting them all printed "25 of 24 planned sessions
+        // done". Sessions past the plan do not make him more than adherent to it.
         val done = sessions.count { it.programId == program.id && !it.day.isBefore(start) }
+            .coerceAtMost(planned)
         return Adherence(planned = planned, done = done)
     }
 

@@ -182,13 +182,10 @@ fun MovementFrames(
             }
         }
         if (showCredit) {
-            val credit = exercise.artCredit
+            // The line itself is the library's, not the screen's: it says whether this is a
+            // drawing of this movement, of a similar one, or a pictogram for the pattern.
             Text(
-                text = when {
-                    credit != null -> "$credit · drawing, not a photo of this exact exercise"
-                    exercise.images.isEmpty() -> "no art for this exercise"
-                    else -> "Cadence pictogram · the same figure stands in for similar movements"
-                },
+                text = exercise.artLine,
                 color = Ink.muted,
                 fontSize = 10.sp,
                 modifier = Modifier.padding(top = 6.dp)

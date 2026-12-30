@@ -4,6 +4,7 @@ import java.time.LocalDate
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -216,6 +217,123 @@ class RunInvariantsTest {
         val once = run.log(72.0)
         val twice = run.log(72.0)
         assertTrue(once.blocks == twice.blocks, "the log changed between two calls")
+    }
+
+    @Test
+    fun `a swap keeps the warm-up that was already done`() {
+        // A conditioning block is the only one with a warm-up, and the runner walks it before the
+        // rounds. Swapping the movement mid-block is about the movement, not about the session's
+        // shape: the warm-up happened, so it must not come back.
+        val conditioning = PlannedBlock(
+            exercise = exercise(timed = true),
+            sets = 3,
+            reps = 0,
+            restSeconds = 30,
+            seconds = 60,
+            role = Planner.CONDITIONING_ROLE,
+            warmupSeconds = 60,
+            cooldownSeconds = 60
+        )
+        val run = run(conditioning)
+        assertEquals(SessionRun.Phase.Warmup, run.phase, "the block does not open with its warm-up")
+        run.completeSet()
+        assertEquals(SessionRun.Phase.Work, run.phase, "the warm-up was not taken")
+        val doneBefore = run.doneParts
+
+        run.swap(conditioning.exercise.copy(slug = "brisk-walk", name = "Brisk Walk"))
+
+        assertEquals(
+            SessionRun.Phase.Work,
+            run.phase,
+            "after the swap the card is back on ${run.phase}: a warm-up already done has to be done again"
+        )
+        assertEquals("brisk-walk", run.current?.block?.exercise?.slug, "the swap did not take")
+        assertEquals(doneBefore, run.doneParts, "the swap dropped a part of the session that was already done")
+    }
+
+    @Test
+    fun `the bar fills when the session is over, even with an exercise skipped`() {
+        val run = run(block(sets = 3), block(sets = 3))
+        run.skipExercise()
+        run.completeSet()
+        assertTrue(run.progress < 1f, "the bar is already full a set into the session")
+        var guard = 0
+        while (!run.finished && guard++ < 50) run.completeSet()
+
+        assertTrue(run.finished, "the session never finished")
+        assertEquals(
+            1f,
+            run.progress,
+            "the session is over and the bar reads ${run.progress}, because a skipped block has parts nothing can fill"
+        )
+    }
+
+    @Test
+    fun `an exercise left after its warm-up is not logged as skipped work`() {
+        // A conditioning block carries its warm-up as part of the block. Walking the warm-up and
+        // then leaving the exercise is not a skip: the minutes happened, the log records them, and
+        // the summary tells the person that skipped exercises are logged as skipped. A block the
+        // log calls skipped while it holds work and energy is two different stories in one row.
+        val conditioning = PlannedBlock(
+            exercise = exercise(timed = true),
+            sets = 3,
+            reps = 0,
+            restSeconds = 30,
+            seconds = 60,
+            role = Planner.CONDITIONING_ROLE,
+            warmupSeconds = 60,
+            cooldownSeconds = 60
+        )
+        val run = run(conditioning)
+        run.completeSet() // the warm-up
+        run.skipExercise()
+
+        val logged = run.log(72.0).blocks.first()
+        assertTrue(logged.workSeconds > 0, "the warm-up was walked and the log holds no work for it")
+        assertFalse(
+            logged.skipped,
+            "the log calls it skipped while it carries ${logged.workSeconds}s of work and ${logged.kcal} kcal"
+        )
+        assertEquals(0, logged.creditedSets, "a block left before its rounds still earns no sets")
+    }
+
+    @Test
+    fun `the bar fills when the session is over, even with an exercise left part-way`() {
+        val run = run(block(sets = 3), block(sets = 3))
+        run.completeSet()
+        run.completeSet()
+        assertTrue(run.progress < 1f, "the bar is already full with a set still to do")
+        run.skipExercise() // the third set of the first block is left undone
+        var guard = 0
+        while (!run.finished && guard++ < 50) run.completeSet()
+
+        assertTrue(run.finished, "the session never finished")
+        assertEquals(
+            1f,
+            run.progress,
+            "the session is over and the bar reads ${run.progress}, because the sets he left are counted as pending"
+        )
+    }
+
+    @Test
+    fun `rest is offered before the next exercise, not only between sets`() {
+        // The rest between sets is the block's, but the app offers it with the label "Next:
+        // <exercise>", which in a session of more than one exercise is the next exercise. The
+        // runner returned 0 at every block boundary, so that label could only ever name the
+        // exercise the person was already on, and a three-exercise session walked from the last
+        // set of one straight into the next.
+        val run = run(block(sets = 2, rest = 45), block(sets = 2, rest = 45))
+        run.completeSet()
+        assertEquals(45, run.restAfterSet(), "no rest after the first set of the first exercise")
+        run.completeSet() // the last set of the first exercise
+        assertEquals(
+            45,
+            run.restAfterSet(),
+            "another exercise follows the set just finished and no rest was offered"
+        )
+        run.completeSet()
+        run.completeSet()
+        assertEquals(0, run.restAfterSet(), "rest was offered after the last set of the session")
     }
 
     @Test

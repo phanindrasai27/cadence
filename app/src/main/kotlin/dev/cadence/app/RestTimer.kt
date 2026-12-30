@@ -118,6 +118,9 @@ class RestService : Service() {
  */
 class RestTimer(private val context: Context) {
 
+    /** The instant this rest is over, on the clock the service counts to as well. */
+    private var endAt: Long = 0
+
     var remaining by mutableStateOf(0)
         private set
 
@@ -134,6 +137,7 @@ class RestTimer(private val context: Context) {
 
     fun start(seconds: Int, label: String) {
         if (seconds <= 0) return
+        endAt = SystemClock.elapsedRealtime() + seconds * 1000L
         remaining = seconds
         running = true
         background = RestService.start(context, seconds, label)
@@ -144,18 +148,27 @@ class RestTimer(private val context: Context) {
     fun skip() {
         running = false
         remaining = 0
+        endAt = 0
         RestService.stop(context)
     }
 
-    /** Called once a second while [running]. */
+    /**
+     * Called once a second while [running]. The number is read off the clock rather than taken
+     * from the last one: the screen can be away for a while - backgrounded, the phone asleep, a
+     * composition paused - and a counter then drifts away from the countdown the notification is
+     * showing for the same rest.
+     */
     fun tick() {
         if (!running) return
-        remaining -= 1
-        if (remaining <= 0) {
+        val left = ((endAt - SystemClock.elapsedRealtime()) / 1000L).toInt()
+        if (left <= 0) {
             remaining = 0
             running = false
-            RestService.stop(context)
+            // The service holds the same deadline and stops itself when it arrives. Stopping it
+            // from here raced it, and could remove the "Rest over" alert before it fired.
+            return
         }
+        remaining = left
     }
 
     val label: String

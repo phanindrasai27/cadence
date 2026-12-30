@@ -96,6 +96,52 @@ class BalanceTest {
     }
 
     @Test
+    fun `one unreadable entry does not take the rest of the log with it`() {
+        // A log is the only thing the app keeps that cannot be rebuilt. A single record it cannot
+        // read - a field from a build that wrote a different shape, a string cut short - used to
+        // turn the whole history into an empty list, and the next session saved over it.
+        val good = SessionLog.encode(listOf(LoggedSession.of(monday, listOf(block()))))
+        // The bad row comes FIRST. With it last, an implementation that stops at the first row it
+        // cannot read passes this test while losing every record after it.
+        val withOneBadRow = "[" +
+            """{"date":"2026-12-20","blocks":"not a list of blocks"}""" + "," + good.removePrefix("[")
+
+        val decoded = SessionLog.decode(withOneBadRow)
+
+        assertEquals(1, decoded.size, "one unreadable entry took the whole log with it")
+        assertEquals(monday, decoded.first().day, "the readable entry did not survive")
+    }
+
+    @Test
+    fun `a muscle at the floor of its band is not reported short of it`() {
+        // The row prints the total rounded to whole sets, because half sets come from the
+        // assisting muscle. The status has to be read off the same number: nine and a half sets
+        // of chest print as "10 sets, band 10-20", and calling that short of the band puts two
+        // different numbers on one line.
+        val floor = Balance.targets.getValue(Muscle.Chest).first
+        assertEquals(BalanceStatus.OnTrack, Balance.status(Muscle.Chest, floor - 0.5))
+        assertEquals(BalanceStatus.Short, Balance.status(Muscle.Chest, floor - 0.6))
+    }
+
+    @Test
+    fun `a record with a date nothing can read does not reach the screens`() {
+        // The Progress screen reads .day on every session it is handed. A record whose date does
+        // not parse survives decode as a string and throws on the first read, so one bad record
+        // took the whole Progress tab down. It is the same class of loss as an unreadable record:
+        // one row the app cannot use must cost that row.
+        val text = """[{"date":"2026-12-21","blocks":[]},{"date":"not-a-date","blocks":[]}]"""
+        val decoded = SessionLog.decode(text)
+
+        assertEquals(1, decoded.size, "a record whose date cannot be parsed was kept")
+        val week = runCatching { Progress.sessionsInWeek(decoded, monday) }
+        assertTrue(
+            week.isSuccess,
+            "reading the week throws on the record that was kept: ${week.exceptionOrNull()}"
+        )
+        assertEquals(1, week.getOrNull())
+    }
+
+    @Test
     fun `broken storage does not crash the app`() {
         assertEquals(emptyList(), SessionLog.decode("not json"))
         assertEquals(emptyList(), SessionLog.decode(""))
