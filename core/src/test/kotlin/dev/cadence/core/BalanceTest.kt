@@ -122,6 +122,24 @@ class BalanceTest {
     }
 
     @Test
+    fun `a record with a date nothing can read does not reach the screens`() {
+        // The Progress screen reads .day on every session it is handed. A record whose date does
+        // not parse survives decode as a string and throws on the first read, so one bad record
+        // took the whole Progress tab down. It is the same class of loss as an unreadable record:
+        // one row the app cannot use must cost that row.
+        val text = """[{"date":"2026-12-21","blocks":[]},{"date":"not-a-date","blocks":[]}]"""
+        val decoded = SessionLog.decode(text)
+
+        assertEquals(1, decoded.size, "a record whose date cannot be parsed was kept")
+        val week = runCatching { Progress.sessionsInWeek(decoded, monday) }
+        assertTrue(
+            week.isSuccess,
+            "reading the week throws on the record that was kept: ${week.exceptionOrNull()}"
+        )
+        assertEquals(1, week.getOrNull())
+    }
+
+    @Test
     fun `broken storage does not crash the app`() {
         assertEquals(emptyList(), SessionLog.decode("not json"))
         assertEquals(emptyList(), SessionLog.decode(""))

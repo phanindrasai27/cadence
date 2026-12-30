@@ -191,6 +191,10 @@ object SessionLog {
             ?: return emptyList()
         return rows.mapNotNull { row ->
             runCatching { json.decodeFromJsonElement(LoggedSession.serializer(), row) }.getOrNull()
+        }.filter { session ->
+            // The screens read .day on every session they are given. A date that does not parse
+            // throws there, so a record the app cannot place in time is not one it can show.
+            runCatching { LocalDate.parse(session.date) }.isSuccess
         }
     }
 
