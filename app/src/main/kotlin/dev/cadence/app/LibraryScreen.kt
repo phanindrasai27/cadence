@@ -43,6 +43,7 @@ import dev.cadence.core.Category
 import dev.cadence.core.Equipment
 import dev.cadence.core.Exercise
 import dev.cadence.core.LibraryIndex
+import dev.cadence.core.Muscle
 import dev.cadence.core.Pattern
 import dev.cadence.core.Profile
 
@@ -60,13 +61,15 @@ fun LibraryScreen(
     var category by remember { mutableStateOf<Category?>(null) }
     var onlyMyKit by remember { mutableStateOf(true) }
     var pattern by remember { mutableStateOf<Pattern?>(null) }
+    var muscles by remember { mutableStateOf(setOf<Muscle>()) }
 
-    val results = remember(query, category, onlyMyKit, pattern, profile) {
+    val results = remember(query, category, onlyMyKit, pattern, muscles, profile) {
         index.search(
             query = query,
             category = category,
             equipment = if (onlyMyKit) profile.equipment else emptySet(),
-            patterns = pattern?.let { setOf(it) } ?: emptySet()
+            patterns = pattern?.let { setOf(it) } ?: emptySet(),
+            muscles = muscles
         )
     }
 
@@ -101,6 +104,20 @@ fun LibraryScreen(
             onClick = { name ->
                 val picked = Pattern.entries.firstOrNull { it.name == name }
                 pattern = if (pattern == picked) null else picked
+            }
+        )
+
+        Spacer(Modifier.height(8.dp))
+        SectionLabel("muscle")
+        // Built from the data, not from Muscle.entries: Tibialis is the one value the shipped
+        // library never uses, and a chip that answers with an empty list reads as "nothing trains
+        // this" (LibraryMuscleTest pins both halves of that).
+        WrappingChoices(
+            labels = index.musclesInUse().map { it.label },
+            selected = { label -> muscles.any { it.label == label } },
+            onClick = { label ->
+                val picked = Muscle.entries.firstOrNull { it.label == label } ?: return@WrappingChoices
+                muscles = if (picked in muscles) muscles - picked else muscles + picked
             }
         )
 

@@ -318,6 +318,17 @@ class LibraryRenderTest {
      * construction and the only thing being measured is whether the test can see it.
      */
     @Test
+    fun `no exercise is named exactly like a muscle, so a row cannot be mistaken for a chip`() {
+        // rowsDrawn() identifies a row by its text being exactly an exercise's name. A muscle chip
+        // prints its label, so the day a muscle label equals an exercise name the matcher stops
+        // being able to tell them apart and the row counts go wrong in the direction that reads as
+        // a real finding. This is the assertion that keeps that from happening silently.
+        val names = library.map { it.name }.toSet()
+        val clash = dev.cadence.core.Muscle.entries.map { it.label }.filter { it in names }
+        assertTrue("these muscle labels are also exercise names: $clash", clash.isEmpty())
+    }
+
+    @Test
     fun `a row with no drawing is a hole this test can see`() {
         val broken = library.take(12).map {
             it.copy(images = listOf("exercises/this-file-does-not-exist.webp"))
