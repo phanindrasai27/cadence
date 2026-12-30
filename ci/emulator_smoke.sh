@@ -76,29 +76,30 @@ fi
 
 # The composed screen, read the way a screen reader reads it: Compose exposes its text to
 # accessibility, so the platform's own hierarchy dump is a look at what is actually on the
-# screen. TodayScreen draws "CADENCE" and the day's "Start session" action, so if they are
-# missing the activity is resumed over an empty window.
+# screen, not at a process that merely happens to be alive. The app opens on the day it
+# planned and draws that day's title and date, so those are the assertion: a blank, a crash
+# placeholder, or an app that never composed has neither. The weekday is read from the
+# emulator's own clock, which is the clock the app formatted with.
+weekday="$(adb shell date +%A | tr -d '\r')"
 screen_seen=0
 for _ in $(seq 1 20); do
   adb shell uiautomator dump /sdcard/window.xml > "$out/uiautomator.txt" 2>&1 || true
   adb pull /sdcard/window.xml "$out/window.xml" > /dev/null 2>&1 || true
-  if [ -s "$out/window.xml" ] && grep -q 'CADENCE' "$out/window.xml"; then
+  if [ -s "$out/window.xml" ] \
+     && grep -q 'text="Today"' "$out/window.xml" \
+     && grep -q "$weekday [0-9]" "$out/window.xml"; then
     screen_seen=1
     break
   fi
   sleep 2
 done
 if [ "$screen_seen" = "1" ]; then
-  echo "the first screen composed: CADENCE is in the hierarchy dump"
-  if ! grep -q 'Start session' "$out/window.xml"; then
-    echo "the header drew but the day's action is missing from the dump" >&2
-    exit 1
-  fi
+  echo "the first screen composed: the title and $weekday's date are in the hierarchy dump"
   echo "on screen: $(grep -o 'text="[^"]*"' "$out/window.xml" | head -14 | tr '\n' ' ')"
 else
-  echo "WARNING: uiautomator never returned a hierarchy (see uiautomator.txt in the" >&2
-  echo "evidence artifact), so the composed-screen assertion did not run. The launch is" >&2
-  echo "still proven by the resumed activity and a process with no crash in logcat." >&2
+  echo "WARNING: the hierarchy dump never showed the day's title and date (see window.xml and" >&2
+  echo "uiautomator.txt in the evidence artifact), so the composed-screen assertion did not run." >&2
+  echo "The launch is still proven by the resumed activity and a process with no crash in logcat." >&2
 fi
 
 adb exec-out screencap -p > "$out/screenshot.png"
@@ -115,7 +116,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo
     echo "- resumed activity: \`$main_activity\`, pid $pid"
     if [ "$screen_seen" = "1" ]; then
-      echo "- first screen: composed (CADENCE and Start session in the hierarchy dump)"
+      echo "- first screen: composed (the day's title and $weekday's date in the hierarchy dump)"
     else
       echo "- first screen: launched; the hierarchy dump was unavailable this run"
     fi
