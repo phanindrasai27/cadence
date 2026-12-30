@@ -128,6 +128,7 @@ def art_map(fedb, ek, ek_root):
     best={}
     for c in sorted(cands,key=rank): best.setdefault(c[0],c)
     names={f['id']:f['name'] for f in fedb}
+    cats={f['id']:f['category'] for f in fedb}
     out={}
     for fid,(fid2,e,r,kind) in best.items():
         if 'muscle' in kind or 'eq' in kind: continue
@@ -145,12 +146,16 @@ def art_map(fedb, ek, ek_root):
     for fid,e in out.items(): by_num.setdefault(e['num'],[]).append(fid)
     for num,fids in by_num.items():
         if len(fids)<2: continue
-        sig={fid:(frozenset(classify_words(names[fid])[1]),frozenset(classify_words(names[fid])[2]))
-             for fid in fids}
+        # Category is part of the signature because the words are not enough: "Iron Cross with
+        # Dumbbells" and "Iron Crosses (stretch)" reduce to the same words once the parenthetical
+        # goes, and a stretch and a lift are not the same movement however they are spelled.
+        sig={fid:(frozenset(classify_words(names[fid])[1]),frozenset(classify_words(names[fid])[2]),
+                  cats[fid]) for fid in fids}
         if len(set(sig.values()))==1: continue
         _,plate_kit,plate_pos=classify_words(out[fids[0]]['title'])
         plate=(frozenset(plate_kit),frozenset(plate_pos))
-        keep=[fid for fid in fids if sig[fid]==plate and out[fid]['kind']=='exact']
+        keep=[fid for fid in fids
+              if (sig[fid][0],sig[fid][1])==plate and out[fid]['kind']=='exact']
         if len(keep)==1:
             for fid in fids:
                 if fid!=keep[0]: out[fid]['kind']='similar'

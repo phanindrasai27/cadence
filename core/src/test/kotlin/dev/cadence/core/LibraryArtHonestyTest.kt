@@ -103,7 +103,7 @@ class LibraryArtHonestyTest {
         }.toMap()
         val bySlug = records.associateBy { it.slug }
 
-        fun signature(name: String): Pair<Set<String>, Set<String>> {
+        fun signature(name: String, category: String): Triple<Set<String>, Set<String>, String> {
             val words = name.lowercase().split(" ", "-", "/", "(", ")").filter { it.isNotBlank() }.toSet()
             val kit = mapOf(
                 "barbell" to "barbell", "barbells" to "barbell", "dumbbell" to "dumbbell",
@@ -116,7 +116,7 @@ class LibraryArtHonestyTest {
             ).filterKeys { it in words }.values.toSet()
             val posture = setOf("seated", "standing", "lying", "prone", "supine", "kneeling", "half")
                 .filter { it in words }.toSet()
-            return kit to posture
+            return Triple(kit, posture, category)
         }
 
         val overclaimed = titleBySlug.entries
@@ -126,7 +126,7 @@ class LibraryArtHonestyTest {
                 val exact = claimants.filterNotNull().filter { it.artSource.name == "Everkinetic" }
                 // Several records that name the same movement in different words are one claim,
                 // not several: the case is records that disagree, not records that share.
-                if (exact.groupBy { signature(it.name) }.size > 1) exact else emptyList()
+                if (exact.groupBy { signature(it.name, it.category.name) }.size > 1) exact else emptyList()
             }
             .filterValues { clashing -> clashing.isNotEmpty() }
 
