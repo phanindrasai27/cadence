@@ -232,7 +232,7 @@ On every push to `main` and every pull request, `.github/workflows/ci.yml` runs 
   `build.py --check`, runs `protocols/tests/run_all.py`, regenerates `INVENTORY.md` and refuses a
   diff, and verifies that a missing `protocols.id-lock.json` fails)
 - **Release size** (`./gradlew :app:assembleRelease -PallowUnsigned=true --stacktrace`, fails if the
-  APK exceeds 15 MB)
+  APK exceeds 20 MB)
 - **Signed release** (builds a signed release APK from repository secrets, verifies the certificate
   is `CN=Cadence` rather than the debug key, and uploads `cadence-release-apk`; skipped on a pull
   request from a fork, which cannot read the repository's secrets)
