@@ -181,22 +181,36 @@ object SessionLog {
         json.encodeToString(ListSerializer(LoggedSession.serializer()), sessions)
 
     /**
+     * The log as this build can read it, and whether anything was left behind.
+     * [dropped] is true when the stored text held a record this build cannot read, or was not a log
+     * at all. The write path reads it before it saves: a log this build could not read in full is
+     * not one it may write over, or one unreadable record takes every session with it.
+     */
+    data class Read(val sessions: List<LoggedSession>, val dropped: Boolean)
+
+    /**
      * One record the app cannot read costs that record, not the log. Decoding the whole string at
      * once returned an empty list for a single bad entry, and the next session saved over the
      * history it had just failed to read.
      */
-    fun decode(text: String): List<LoggedSession> {
-        if (text.isBlank()) return emptyList()
+    fun read(text: String): Read {
+        if (text.isBlank()) return Read(emptyList(), dropped = false)
         val rows = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonArray
-            ?: return emptyList()
-        return rows.mapNotNull { row ->
-            runCatching { json.decodeFromJsonElement(LoggedSession.serializer(), row) }.getOrNull()
-        }.filter { session ->
-            // The screens read .day on every session they are given. A date that does not parse
-            // throws there, so a record the app cannot place in time is not one it can show.
-            runCatching { LocalDate.parse(session.date) }.isSuccess
+            ?: return Read(emptyList(), dropped = true)
+        var dropped = false
+        val sessions = rows.mapNotNull { row ->
+            val session = runCatching { json.decodeFromJsonElement(LoggedSession.serializer(), row) }
+                .getOrNull()
+                // The screens read .day on every session they are given. A date that does not parse
+                // throws there, so a record the app cannot place in time is not one it can show.
+                ?.takeIf { runCatching { LocalDate.parse(it.date) }.isSuccess }
+            if (session == null) dropped = true
+            session
         }
+        return Read(sessions, dropped)
     }
+
+    fun decode(text: String): List<LoggedSession> = read(text).sessions
 
     fun from(session: Session, weightKg: Double): LoggedSession = LoggedSession(
         date = session.day.toString(),
