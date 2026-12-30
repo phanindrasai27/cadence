@@ -82,24 +82,37 @@ fi
 # emulator's own clock, which is the clock the app formatted with.
 weekday="$(adb shell date +%A | tr -d '\r')"
 screen_seen=0
+# Whether the dump was readable at all. The two failures this separates are not the same thing:
+# a dump that shows a screen without the day's title is the app drawing the wrong screen, and a
+# dump that never arrives is this check not running. Both are red (#228); they are red for
+# different reasons and the message has to say which.
+dump_readable=0
 for _ in $(seq 1 20); do
   adb shell uiautomator dump /sdcard/window.xml > "$out/uiautomator.txt" 2>&1 || true
   adb pull /sdcard/window.xml "$out/window.xml" > /dev/null 2>&1 || true
-  if [ -s "$out/window.xml" ] \
-     && grep -q 'text="Today"' "$out/window.xml" \
-     && grep -q "$weekday [0-9]" "$out/window.xml"; then
-    screen_seen=1
-    break
+  if [ -s "$out/window.xml" ]; then
+    dump_readable=1
+    if grep -q 'text="Today"' "$out/window.xml" \
+       && grep -q "$weekday [0-9]" "$out/window.xml"; then
+      screen_seen=1
+      break
+    fi
   fi
   sleep 2
 done
 if [ "$screen_seen" = "1" ]; then
   echo "the first screen composed: the title and $weekday's date are in the hierarchy dump"
   echo "on screen: $(grep -o 'text="[^"]*"' "$out/window.xml" | head -14 | tr '\n' ' ')"
+elif [ "$dump_readable" = "1" ]; then
+  echo "the app did not draw its first screen: the hierarchy dump was readable and it never" >&2
+  echo "showed the day's title and today's date ($weekday) in 20 attempts over 40 seconds." >&2
+  echo "on screen instead: $(grep -o 'text="[^"]*"' "$out/window.xml" | head -14 | tr '\n' ' ')" >&2
+  echo "the launch is still proven by the resumed activity, and that is exactly the case this" >&2
+  echo "assertion exists for: an activity that resumes and draws nothing is not a pass (#228)." >&2
 else
-  echo "WARNING: the hierarchy dump never showed the day's title and date (see window.xml and" >&2
-  echo "uiautomator.txt in the evidence artifact), so the composed-screen assertion did not run." >&2
-  echo "The launch is still proven by the resumed activity and a process with no crash in logcat." >&2
+  echo "the composed-screen check could not run: uiautomator never produced a readable dump in" >&2
+  echo "20 attempts over 40 seconds (see uiautomator.txt in the evidence artifact), so this run" >&2
+  echo "does not prove the app drew its first screen. A check that cannot run is not a pass (#228)." >&2
 fi
 
 adb exec-out screencap -p > "$out/screenshot.png"
@@ -117,9 +130,19 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo "- resumed activity: \`$main_activity\`, pid $pid"
     if [ "$screen_seen" = "1" ]; then
       echo "- first screen: composed (the day's title and $weekday's date in the hierarchy dump)"
+    elif [ "$dump_readable" = "1" ]; then
+      echo "- first screen: **NOT composed** - the dump was readable and the day's title and date"
+      echo "  were not in it. This run is red for that reason."
     else
-      echo "- first screen: launched; the hierarchy dump was unavailable this run"
+      echo "- first screen: **UNVERIFIED** - the hierarchy dump was never readable, so this run"
+      echo "  does not prove the app drew its first screen. This run is red for that reason."
     fi
     echo "- the picture is the \`emulator-screenshot\` artifact on this run"
   } >> "$GITHUB_STEP_SUMMARY"
+fi
+
+# The evidence is captured and the summary written before this: a red run is the one whose
+# artifacts someone needs to look at, so nothing above may exit before they exist.
+if [ "$screen_seen" != "1" ]; then
+  exit 1
 fi
