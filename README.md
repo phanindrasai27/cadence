@@ -11,6 +11,16 @@ build rather than a review.
 
 Cadence is one of eight repositories here. Most of the others are tools for checking whether a change made a system worse; [Where to start](https://github.com/phanindrasai27/evidence) says what each one answers and which to open first.
 
+## Install
+
+Cadence is not on the Play Store. The APK is attached to the [latest release](https://github.com/phanindrasai27/cadence/releases/latest): download it on the phone, open it, and allow installing from that app when Android asks. It needs Android 8.0 or newer and about 15 MB, and nothing else: no account, no network permission, no Play Services. The release notes say what the build does and what it does not do yet.
+
+A tag cuts a release. `.github/workflows/release.yml` builds the signed APK on a tag push, refuses a debug certificate and a tag that is not on `main`, and attaches the APK and its sha256 to that tag's release:
+
+```
+git tag v1.0.0 && git push origin v1.0.0
+```
+
 ## The day
 
 The day is built from the hour you wake and the hour you go to bed, not from the clock. Ten past
@@ -226,6 +236,10 @@ On every push to `main` and every pull request, `.github/workflows/ci.yml` runs 
 - **Signed release** (builds a signed release APK from repository secrets, verifies the certificate
   is `CN=Cadence` rather than the debug key, and uploads `cadence-release-apk`; skipped on a pull
   request from a fork, which cannot read the repository's secrets)
+
+A tag push runs `.github/workflows/release.yml` instead of the five jobs above: the same signed build,
+the same certificate check, and the APK plus its sha256 attached to that tag's release so anyone can
+download it without a GitHub login.
 
 ### Verifying a merge
 
