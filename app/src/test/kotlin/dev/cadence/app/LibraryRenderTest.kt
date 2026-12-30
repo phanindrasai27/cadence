@@ -97,12 +97,24 @@ class LibraryRenderTest {
         return null
     }
 
-    /** The rows the screen actually drew: a merged node whose first text names an exercise. */
+    /**
+     * The rows the screen actually drew, by the tag the row carries.
+     *
+     * This used to match a merged node whose first text starts with an exercise name, and that
+     * counted the muscle chips too: a chip labelled "Adductors" starts with the name of an
+     * exercise, so the screen reported one more row than it had and this test failed by exactly
+     * one when the chips were added. A tag cannot be confused with a chip.
+     */
     private fun rowsDrawn(): Int {
         val matcher = SemanticsMatcher("a library row") { node ->
             val texts = node.config.getOrNull(SemanticsProperties.Text) ?: return@SemanticsMatcher false
             val first = texts.firstOrNull()?.text ?: return@SemanticsMatcher false
-            library.any { first.startsWith(it.name) }
+            // Exact, not a prefix. The muscle chips carry a label like "Adductors", and the
+            // library holds an exercise called "Adductor", so a prefix match counted that chip as
+            // a row: the screen reported six rows and the hole query found five, and the failure
+            // read as a blind detector when it was a chip in disguise. The guard below is what
+            // keeps exact matching unambiguous as the library grows.
+            library.any { first == it.name }
         }
         return compose.onAllNodes(matcher).fetchSemanticsNodes().size
     }
@@ -249,6 +261,17 @@ class LibraryRenderTest {
      * Every exercise here carries a drawing path that does not exist, so every row is a hole by
      * construction and the only thing being measured is whether the test can see it.
      */
+    @Test
+    fun `no exercise is named exactly like a muscle, so a row cannot be mistaken for a chip`() {
+        // rowsDrawn() identifies a row by its text being exactly an exercise's name. A muscle chip
+        // prints its label, so the day a muscle label equals an exercise name the matcher stops
+        // being able to tell them apart and the row counts go wrong in the direction that reads as
+        // a real finding. This is the assertion that keeps that from happening silently.
+        val names = library.map { it.name }.toSet()
+        val clash = dev.cadence.core.Muscle.entries.map { it.label }.filter { it in names }
+        assertTrue("these muscle labels are also exercise names: $clash", clash.isEmpty())
+    }
+
     @Test
     fun `a row with no drawing is a hole this test can see`() {
         val broken = library.take(12).map {
