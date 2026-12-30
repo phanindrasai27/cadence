@@ -25,6 +25,7 @@ A JSON array, one record per exercise:
 ```json
 {
   "id": "pushups",
+  "sourceId": "Pushups",
   "name": "Pushups",
   "category": "calisthenics",
   "sourceCategory": "strength",
@@ -45,6 +46,11 @@ A JSON array, one record per exercise:
 ```
 
 `mechanic` and `force` are the only optional fields.
+
+- `sourceId`: Free Exercise DB's own id for the record, which is what its files are named after
+  (`exercises/<sourceId>.json`). `id` is the shipped id and the id lock may rename it, so the two
+  are not interchangeable: the record's source link is built from `sourceId`, and a record the app
+  ships itself (the four built-in movements) has none.
 
 - `category`: `strength` | `calisthenics` | `cardio` | `mobility`. `calisthenics`
   is bodyweight-only strength and plyometrics; `sourceCategory` keeps Free
@@ -82,7 +88,8 @@ A JSON array, one record per exercise:
 - `artSource`: `everkinetic` (Everkinetic's drawing of this movement, CC BY-SA 4.0, credit line
   required, see NOTICE.md), `everkinetic-similar` (Everkinetic's nearest drawing, found by a close
   name match rather than an exact title; same licence and credit line, weaker claim: Incline Cable
-  Chest Press is drawn from the plate titled "Decline Chest Press") or `setlist` (ours, no credit needed). `setlist` is the app's former name and the identifier
+  Chest Press is drawn from the plate titled "Decline Chest Press") or `setlist` (ours, no credit
+  needed). `setlist` is the app's former name and the identifier
   is unchanged: it is a value in the shipped data, so renaming it means regenerating the library
   and the app's enum together, which is a data change and not a doc one.
 

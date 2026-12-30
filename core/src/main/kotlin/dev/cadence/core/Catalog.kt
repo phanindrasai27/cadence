@@ -72,7 +72,8 @@ object Catalog {
                 "everkinetic-similar", "everkinetic_similar" -> ArtSource.EverkineticSimilar
                 else -> ArtSource.Setlist
             },
-            sourceCategory = string(o, "sourceCategory") ?: ""
+            sourceCategory = string(o, "sourceCategory") ?: "",
+            sourceId = string(o, "sourceId") ?: ""
         )
     }
 

@@ -348,7 +348,7 @@ def main():
              'powerlifting':'strength','olympic weightlifting':'strength','strongman':'strength'}[f['category']]
         met = m['met'] if m else default_met(f,pic)
         stats['movekit_met' if m else 'default_met']+=1
-        rec={'id':rid,'name':f['name'],'category':cat,'sourceCategory':f['category'],
+        rec={'id':rid,'sourceId':f['id'],'name':f['name'],'category':cat,'sourceCategory':f['category'],
              'level':LEVEL[f['level']],
              'equipment':[EQUIP.get(f['equipment'],'Other')],
              'primary':sorted({MUSCLE[x] for x in f['primaryMuscles'] if x in MUSCLE}),

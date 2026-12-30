@@ -290,12 +290,21 @@ data class Exercise(
     val artSource: ArtSource = ArtSource.Setlist,
     val sourceCategory: String = "",
     /** How a cardio record is trained. Data from the library; null for everything else. */
-    val mode: ConditioningMode? = null
+    val mode: ConditioningMode? = null,
+    /**
+     * Free Exercise DB's own id for this record, when it came from there. The shipped id is
+     * derived from it and can be renamed by the id lock, so the dataset's id is the only one that
+     * addresses the dataset's file.
+     */
+    val sourceId: String = ""
 ) {
     /** The shipped id. Stable: the library locks it, so a program reference never drifts. */
     val id: String get() = slug
 
-    val sourceUrl: String get() = "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/$slug.json"
+    /** Where the record came from, or null for the app's own movements, which have no dataset record. */
+    val sourceUrl: String?
+        get() = sourceId.takeIf { it.isNotBlank() }
+            ?.let { "https://github.com/yuhonas/free-exercise-db/blob/main/exercises/$it.json" }
 
     /** True when the kcal figure is a documented estimate rather than a measured MET. */
     val energyEstimated: Boolean get() = metSource == MetSource.Default
