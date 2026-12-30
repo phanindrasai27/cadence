@@ -232,6 +232,10 @@ def default_met(f, pic):
     if cat=='cardio':
         n=f['name'].lower()
         if re.search(r'jump rope|skip',n): return 10.0
+        # A walk is a walk whatever it is walked on. The treadmill rule used to come first,
+        # so "Walking, Treadmill" was billed at the running rate, 8.3, while "Walking, Outdoor"
+        # beside it was billed at 3.8: the same movement at 2.2x the cost indoors.
+        if re.search(r'walk|hik',n) and not re.search(r'run|jog|sprint',n): return 3.8
         if re.search(r'run|jog|sprint|treadmill|assault',n): return 8.3
         if re.search(r'bicycl|cycl|elliptical|stair',n): return 7.0
         if re.search(r'row',n): return 7.0
