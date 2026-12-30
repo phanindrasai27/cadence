@@ -7,6 +7,18 @@ package dev.cadence.core
  * Search has to work for a person, not for a database: nobody types "3/4
  * sit-up", they type "sit up", "abs" or "core". So the query is matched against
  * the name, and a small alias table expands the words people actually use.
+ *
+ * A query of more than one word is a phrase, not a bag of words. Scoring each
+ * word on its own and keeping the best hit made every multi-word query an OR:
+ * "bench press" led with Bench Dips, "push up" with Push Press, and "lower back"
+ * with Back Flyes ahead of all 26 exercises that train the lower back. The
+ * record the query named was in the list every time and never near the top.
+ * So the words are required (each one has to match the record, directly or
+ * through its aliases), a muscle or a pattern named by the whole query pulls
+ * its own exercises to the front, and a name that contains the phrase as typed
+ * beats one that only contains its words. When the required words find nothing
+ * at all the search falls back to the old loose match, because a typo should
+ * still show something rather than an empty screen.
  */
 class LibraryIndex(val all: List<Exercise>) {
 
@@ -33,40 +45,114 @@ class LibraryIndex(val all: List<Exercise>) {
         "arms" to listOf("curl", "triceps", "bicep")
     )
 
+    /** A muscle or a movement pattern the whole query names, which ranks its own records first. */
+    private sealed interface Field {
+        data class MuscleField(val muscle: Muscle) : Field
+        data class PatternField(val pattern: Pattern) : Field
+    }
+
     fun search(
         query: String,
         category: Category? = null,
         equipment: Set<String> = emptySet(),
         patterns: Set<Pattern> = emptySet()
     ): List<Exercise> {
+        val pool = all.filter { exercise ->
+            (category == null || exercise.category == category) &&
+                (equipment.isEmpty() || exercise.equipment.all { it in equipment }) &&
+                (patterns.isEmpty() || exercise.patterns.any { it in patterns })
+        }
+        val words = words(query)
+        if (words.isEmpty()) return pool.sortedBy { it.name }
+
         val terms = expand(query)
-        return all
-            .asSequence()
-            .filter { exercise ->
-                (category == null || exercise.category == category) &&
-                    (equipment.isEmpty() || exercise.equipment.all { it in equipment }) &&
-                    (patterns.isEmpty() || exercise.patterns.any { it in patterns })
+        val field = fieldNamedBy(query)
+        val loose = pool.filter { exercise -> score(exercise, terms) > 0 }
+        val required = pool.filter { exercise -> words.all { matchesWord(exercise, it) } }
+        val candidates = if (required.isNotEmpty()) {
+            // The records that carry every word, plus the ones the query's muscle or pattern
+            // names that the loose match already reached: "lower back" has to reach an
+            // exercise called Hyperextension, and "core" has to stay the list it was.
+            val reached = loose.map { it.slug }.toSet()
+            (required + pool.filter { fieldRank(it, field) > 0 && it.slug in reached })
+                .distinctBy { it.slug }
+        } else {
+            // Nothing carries every word: fall back to the loose match so a typo still answers.
+            loose
+        }
+
+        return candidates
+            .map { exercise ->
+                exercise to (
+                    fieldRank(exercise, field) * 1000 +
+                        phraseRank(exercise, query) +
+                        score(exercise, terms)
+                    )
             }
-            .map { exercise -> exercise to score(exercise, terms) }
-            .filter { (_, score) -> terms.isEmpty() || score > 0 }
             .sortedWith(
                 compareByDescending<Pair<Exercise, Int>> { it.second }
                     .thenBy { it.first.name }
             )
             .map { it.first }
-            .toList()
     }
 
     /** Query words plus the words they usually mean. */
     private fun expand(query: String): List<String> {
-        val words = query.lowercase().trim().split(" ", "/", ",", "-")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+        val words = words(query)
         if (words.isEmpty()) return emptyList()
         val expanded = words.toMutableList()
         words.forEach { word -> aliases[word]?.let { expanded += it } }
         return expanded.distinct()
     }
+
+    /** The words as typed, lowercased, with the separators a person uses between them. */
+    private fun words(query: String): List<String> =
+        query.lowercase().trim().split(" ", "/", ",", "-")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+
+    /** The muscle or pattern the whole query names, when it names one. */
+    private fun fieldNamedBy(query: String): Field? {
+        val whole = query.lowercase().trim()
+            .replace("_", " ").replace("-", " ").replace(Regex("\\s+"), " ")
+        if (whole.isEmpty()) return null
+        Muscle.parse(whole)?.let { return Field.MuscleField(it) }
+        Pattern.parse(whole)?.let { return Field.PatternField(it) }
+        return null
+    }
+
+    /** How strongly a record belongs to the muscle or pattern the query names: 0, 3 or 5. */
+    private fun fieldRank(exercise: Exercise, field: Field?): Int = when (field) {
+        null -> 0
+        is Field.MuscleField -> when {
+            field.muscle in exercise.primary -> 5
+            field.muscle in exercise.secondary -> 3
+            else -> 0
+        }
+        is Field.PatternField -> if (field.pattern in exercise.patterns) 5 else 0
+    }
+
+    /**
+     * A name that contains the phrase as typed, not only its words. The phrase has to end at a
+     * word boundary: "pushup" must not rank Pushups above Push-Up Wide on a prefix alone, because
+     * the two are the same movement and the shorter name is the one the screen has always led with.
+     */
+    private fun phraseRank(exercise: Exercise, query: String): Int {
+        val phrase = query.lowercase().trim()
+        if (phrase.isEmpty()) return 0
+        val name = exercise.name.lowercase()
+        return when {
+            name == phrase -> 200
+            name.startsWith("$phrase ") -> 120
+            name.contains(" $phrase ") -> 60
+            name.endsWith(" $phrase") -> 60
+            else -> 0
+        }
+    }
+
+    /** True when one word of the query reaches the record, by itself or through its aliases. */
+    private fun matchesWord(exercise: Exercise, word: String): Boolean =
+        score(exercise, listOf(word) + aliases[word].orEmpty()) > 0
 
     private fun score(exercise: Exercise, terms: List<String>): Int {
         if (terms.isEmpty()) return 1

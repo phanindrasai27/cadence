@@ -2,22 +2,22 @@
 "Bench_Press_-_With_Bands": {
 "num": "0042",
 "title": "Bench Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Dumbbell_Bench_Press": {
 "num": "0042",
 "title": "Bench Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Machine_Bench_Press": {
 "num": "0042",
 "title": "Bench Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Smith_Machine_Bench_Press": {
 "num": "0042",
 "title": "Bench Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Tate_Press": {
 "num": "0020",
@@ -47,12 +47,12 @@
 "Dumbbell_One-Arm_Upright_Row": {
 "num": "0039",
 "title": "One Arm Upright Row",
-"kind": "exact"
+"kind": "similar"
 },
 "Smith_Machine_One-Arm_Upright_Row": {
 "num": "0039",
 "title": "One Arm Upright Row",
-"kind": "exact"
+"kind": "similar"
 },
 "Smith_Machine_Incline_Bench_Press": {
 "num": "0043",
@@ -62,12 +62,12 @@
 "Bent-Arm_Barbell_Pullover": {
 "num": "0045",
 "title": "Bent Arm Pullover",
-"kind": "exact"
+"kind": "similar"
 },
 "Bent-Arm_Dumbbell_Pullover": {
 "num": "0045",
 "title": "Bent Arm Pullover",
-"kind": "exact"
+"kind": "similar"
 },
 "Close-Grip_Barbell_Bench_Press": {
 "num": "0049",
@@ -162,7 +162,7 @@
 "Bodyweight_Squat": {
 "num": "0122",
 "title": "Barbell Squat",
-"kind": "exact"
+"kind": "similar"
 },
 "Hack_Squat": {
 "num": "0123",
@@ -182,7 +182,7 @@
 "Smith_Machine_Leg_Press": {
 "num": "0127",
 "title": "Leg Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Barbell_Squat_To_A_Bench": {
 "num": "0133",
@@ -212,7 +212,7 @@
 "Front_Squat_Clean_Grip": {
 "num": "0138",
 "title": "Front Squat with Barbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Front_Barbell_Squat_To_A_Bench": {
 "num": "0139",
@@ -307,7 +307,7 @@
 "Decline_EZ_Bar_Triceps_Extension": {
 "num": "0169",
 "title": "Decline Triceps Extension with Dumbbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Dumbbell_One-Arm_Triceps_Extension": {
 "num": "0173",
@@ -407,7 +407,7 @@
 "Preacher_Curl": {
 "num": "0217",
 "title": "Preacher Curl with Cable",
-"kind": "exact"
+"kind": "similar"
 },
 "Close-Grip_EZ_Bar_Curl": {
 "num": "0218",
@@ -432,12 +432,12 @@
 "Barbell_Curl": {
 "num": "0226",
 "title": "EZ Bar Curl with Barbell",
-"kind": "exact"
+"kind": "similar"
 },
 "EZ-Bar_Curl": {
 "num": "0226",
 "title": "EZ Bar Curl with Barbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Flexor_Incline_Dumbbell_Curls": {
 "num": "0228",
@@ -527,7 +527,7 @@
 "Seated_Calf_Raise": {
 "num": "0272",
 "title": "Seated Calf Raise with Barbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Calf_Raises_-_With_Bands": {
 "num": "0274",
@@ -622,211 +622,211 @@
 "Reverse_Grip_Bent-Over_Rows": {
 "num": "0026",
 "title": "Reverse Grips Bent Over Barbell Rows",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Narrow_Stance_Squats": {
 "num": "0146",
 "title": "Narrow Stance Squat with Barbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Romanian_Deadlift": {
 "num": "0118",
 "title": "Romanian Dead Lift",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Machine_Triceps_Extension": {
 "num": "0210",
 "title": "Triceps Extensions using Machine",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Tricep_Dumbbell_Kickback": {
 "num": "0204",
 "title": "Triceps Kickback with Dumbbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Barbell_Walking_Lunge": {
 "num": "0121",
 "title": "Walking Lunges",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Bodyweight_Walking_Lunge": {
 "num": "0121",
 "title": "Walking Lunges",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Zercher_Squats": {
 "num": "0161",
 "title": "Zecher Squats",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Good_Morning": {
 "num": "0101",
 "title": "Barbell Good Mornings",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Seated_Biceps": {
 "num": "0243",
 "title": "Seated Bicep Curl with Dumbbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Dips_-_Triceps_Version": {
 "num": "0171",
 "title": "Tricep Dips using Machine",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Hammer_Grip_Incline_DB_Bench_Press": {
 "num": "0059",
 "title": "Hammer Grip Incline Bench Press",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Dumbbell_Rear_Lunge": {
 "num": "0129",
 "title": "Rear Lunges with Dumbbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Leg_Lift": {
 "num": "0111",
 "title": "Body Leg Lifts",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Sled_Overhead_Triceps_Extension": {
 "num": "0193",
 "title": "Seated Overhead Triceps Extension with Barbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Pushups": {
 "num": "0077",
 "title": "Push Ups",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Pushups_Close_and_Wide_Hand_Positions": {
 "num": "0077",
 "title": "Push Ups",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Pullups": {
 "num": "0087",
 "title": "Pull Ups",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "One_Arm_Supinated_Dumbbell_Triceps_Extension": {
 "num": "0187",
 "title": "Single Arm Supinated Triceps Extension with Dumbbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Seated_Close-Grip_Concentration_Barbell_Curl": {
 "num": "0242",
 "title": "Seated Close Grip Concentration Curls with Barbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "One_Arm_Pronated_Dumbbell_Triceps_Extension": {
 "num": "0191",
 "title": "Seated One Arm Triceps Extension with Dumbbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": {
 "num": "0196",
 "title": "Bent-Over One Arm Triceps Extension with Dumbbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": {
 "num": "0197",
 "title": "Bent-Over Two Arm Triceps Extension with Dumbbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Plie_Dumbbell_Squat": {
 "num": "0152",
 "title": "Pile Squat with Dumbbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Barbell_Rear_Delt_Row": {
 "num": "0028",
 "title": "Rear Deltoid Row Barbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Cable_Seated_Crunch": {
 "num": "0288",
 "title": "Seated Ab Crunch with Cable",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Incline_Cable_Chest_Press": {
 "num": "0085",
 "title": "Decline Chest Press",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Bodyweight_Flyes": {
 "num": "0056",
 "title": "Dumbbell Flys",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Barbell_Deadlift": {
 "num": "0099",
 "title": "Barbell Dead Lifts",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Standing_Low-Pulley_One-Arm_Triceps_Extension": {
 "num": "0199",
 "title": "One Arm Low-Pulley Triceps Extension with Cable",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Alternate_Incline_Dumbbell_Curl": {
 "num": "0214",
 "title": "Alternating Incline Curl with Dumbbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": {
 "num": "0196",
 "title": "Bent-Over One Arm Triceps Extension with Dumbbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": {
 "num": "0197",
 "title": "Bent-Over Two Arm Triceps Extension with Dumbbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Alternate_Hammer_Curl": {
 "num": "0213",
 "title": "Alternating Hammer Curl with Dumbbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Standing_One-Arm_Dumbbell_Triceps_Extension": {
 "num": "0191",
 "title": "Seated One Arm Triceps Extension with Dumbbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Triceps_Overhead_Extension_with_Rope": {
 "num": "0193",
 "title": "Seated Overhead Triceps Extension with Barbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Dumbbell_Alternate_Bicep_Curl": {
 "num": "0223",
 "title": "Alternating Bicep Curl with Dumbbell",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Weighted_Sissy_Squat": {
 "num": "0158",
 "title": "Weighted Sissy Squat with Weight Plate",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Sit_Squats": {
 "num": "0131",
 "title": "Side Squats with Barbell",
-"kind": "fuzzy"
+"kind": "similar"
 },
 "Push-Ups_-_Close_Triceps_Position": {
 "num": "0188",
 "title": "Close Triceps Pushup",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Flat_Bench_Lying_Leg_Raise": {
 "num": "0021",
 "title": "Flat Bench Leg Raises",
-"kind": "fuzzy"
+"kind": "exact"
 },
 "Standing_One-Arm_Cable_Curl": {
 "num": "0247",
 "title": "Standing One Arm Bicep Curl with Cable",
-"kind": "fuzzy"
+"kind": "exact"
 }
 }
