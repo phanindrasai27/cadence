@@ -101,8 +101,10 @@ class BalanceTest {
         // read - a field from a build that wrote a different shape, a string cut short - used to
         // turn the whole history into an empty list, and the next session saved over it.
         val good = SessionLog.encode(listOf(LoggedSession.of(monday, listOf(block()))))
-        val withOneBadRow = good.removeSuffix("]") + "," +
-            """{"date":"2026-12-20","blocks":"not a list of blocks"}""" + "]"
+        // The bad row comes FIRST. With it last, an implementation that stops at the first row it
+        // cannot read passes this test while losing every record after it.
+        val withOneBadRow = "[" +
+            """{"date":"2026-12-20","blocks":"not a list of blocks"}""" + "," + good.removePrefix("[")
 
         val decoded = SessionLog.decode(withOneBadRow)
 

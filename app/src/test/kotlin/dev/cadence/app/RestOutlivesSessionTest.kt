@@ -2,6 +2,9 @@ package dev.cadence.app
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import android.app.NotificationManager
+import android.os.Looper
+import java.time.Duration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +26,8 @@ import dev.cadence.core.SessionRun
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -111,5 +116,17 @@ class RestOutlivesSessionTest {
             stopped
         )
         assertEquals(RestService::class.java.name, stopped.component?.className)
+
+        // Stopping the service is only half of it: the person is not waiting for a buzz after the
+        // session is over. Let the rest's whole length pass, and check that nothing was started
+        // again and nothing was posted to the phone.
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(120))
+        assertNull(
+            "the rest was started again after the session ended",
+            shadowOf(application).nextStartedService
+        )
+        val manager = application.getSystemService(NotificationManager::class.java)
+        val posted = shadowOf(manager).allNotifications
+        assertTrue("a rest notification was posted after the session ended: $posted", posted.isEmpty())
     }
 }

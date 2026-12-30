@@ -247,6 +247,7 @@ class RunInvariantsTest {
             run.phase,
             "after the swap the card is back on ${run.phase}: a warm-up already done has to be done again"
         )
+        assertEquals("brisk-walk", run.current?.block?.exercise?.slug, "the swap did not take")
         assertEquals(doneBefore, run.doneParts, "the swap dropped a part of the session that was already done")
     }
 
@@ -254,6 +255,8 @@ class RunInvariantsTest {
     fun `the bar fills when the session is over, even with an exercise skipped`() {
         val run = run(block(sets = 3), block(sets = 3))
         run.skipExercise()
+        run.completeSet()
+        assertTrue(run.progress < 1f, "the bar is already full a set into the session")
         var guard = 0
         while (!run.finished && guard++ < 50) run.completeSet()
 
@@ -299,6 +302,7 @@ class RunInvariantsTest {
         val run = run(block(sets = 3), block(sets = 3))
         run.completeSet()
         run.completeSet()
+        assertTrue(run.progress < 1f, "the bar is already full with a set still to do")
         run.skipExercise() // the third set of the first block is left undone
         var guard = 0
         while (!run.finished && guard++ < 50) run.completeSet()
