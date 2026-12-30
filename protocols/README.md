@@ -14,7 +14,7 @@ This is the reference behind the daily screen, not the daily screen. The app sho
 | `SOURCES.md` | Every protocol mapped to episode, date and timestamp; the papers and how far each was checked; where his guidance changed |
 | `DAY-DESIGN.md` | How a day is assembled, two worked examples, the missed-protocol rules, the training-engine interface, and the screen shape |
 | `validate.py` | Structural checks, reference checks and the id lock; exits non-zero on failure |
-| `mutations.py` | The falsification suite: 32 ways to break the library, every one of which must be refused, plus a control that must pass |
+| `mutations.py` | The falsification suite: 72 ways to break the library, each refused on the rule it names or skipped with a reason the data moved, plus 3 controls that must pass |
 | `CHALLENGES.md` | What a claim is, what a challenge has to contain, and the twelve rules with what enforces each one |
 | `challenge_gate.py` | Judges a pull request against the data: it has to name the claim, the rule, the evidence and the change |
 
