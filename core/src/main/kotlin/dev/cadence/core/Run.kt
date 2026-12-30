@@ -56,7 +56,10 @@ class SessionRun(val session: Session) {
 
     val doneParts: Int
         get() = runs.sumOf { run ->
-            (if (run.block.warmupSeconds > 0 && run.warmupDone) 1 else 0) + run.completedSets +
+            // A skipped block is resolved, not pending: its parts are never going to be done, so
+            // counting them as outstanding left the bar short of its end on a session that was over.
+            if (run.skipped) parts(run.block)
+            else (if (run.block.warmupSeconds > 0 && run.warmupDone) 1 else 0) + run.completedSets +
                 (if (run.block.cooldownSeconds > 0 && run.cooldownDone) 1 else 0)
         }
 
@@ -130,6 +133,10 @@ class SessionRun(val session: Session) {
         val done = block.completedSets
         val fresh = BlockRun(block.block.copy(exercise = exercise))
         fresh.completedSets = done.coerceAtMost(fresh.block.sets)
+        // The warm-up and the cool-down belong to the block, not to the movement. Dropping them
+        // sent the runner back to the top of a warm-up that had already been done.
+        fresh.warmupDone = block.warmupDone
+        fresh.cooldownDone = block.cooldownDone
         runs[at] = fresh
         setIndex = if (fresh.completedSets > 0) fresh.completedSets + 1 else 1
     }
