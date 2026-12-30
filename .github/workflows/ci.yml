@@ -287,7 +287,7 @@ jobs:
       - name: Build the release APK
         # Unsigned on purpose: this job measures size, and the signed build is its own job.
         run: ./gradlew :app:assembleRelease -PallowUnsigned=true --stacktrace
-      - name: Print the size and its assets share, and fail over 15 MB
+      - name: Print the size and its assets share, and fail over 20 MB
         run: |
           set -euo pipefail
           apk="$(ls app/build/outputs/apk/release/*.apk | head -1)"
@@ -298,11 +298,14 @@ jobs:
           awk -v a="$assets" -v t="$bytes" 'BEGIN {
             printf "assets share: %.2f MB of %.2f MB (%.0f%%)\n", a/1048576, t/1048576, 100*a/t
           }'
-          # The gate is 15 MB because the release APK measures 14.36 MB and the frames are
-          # the feature he asked for: every exercise shows its movement. The assets share
-          # is printed above so it cannot creep silently.
-          if [ "$bytes" -gt 15728640 ]; then
-            echo "release APK is ${mb} MB, over the 15 MB gate" >&2
+          # The gate is a runaway check, not a target for the download. It was 15 MB, and the
+          # release APK measured 14.6 MB at v1.0.0 with the frames that are the feature he asked
+          # for: every exercise shows its movement. The muscle-first library work and the
+          # load-number data are queued behind it, and they are also what he asked for, so the
+          # gate moves to 20 MB rather than the art being slimmed. It still catches a runaway,
+          # and the assets share is printed above so a jump cannot arrive silently.
+          if [ "$bytes" -gt 20971520 ]; then
+            echo "release APK is ${mb} MB, over the 20 MB gate" >&2
             exit 1
           fi
 
