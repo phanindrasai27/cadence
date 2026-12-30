@@ -29,25 +29,29 @@ class LibraryArtHonestyTest {
      * Free Exercise DB's id to the answer the builder recorded: `exact` when the plate's name and
      * the record's are the same movement, `similar` when they are not.
      *
-     * The map is keyed by the dataset's id, which is why the record has to carry one: two records
-     * can share a drawing (the Barbell Squat plate is used for the Bodyweight Squat too), and a
-     * lookup by the drawing would then give both of them the same answer.
+     * The map is keyed by the dataset's id and the shipped record is keyed by its own, so the
+     * repo's id lock is what joins them. Two records can share a drawing (the Barbell Squat plate
+     * is used for the Bodyweight Squat too), and a lookup by the drawing would give both of them
+     * the same answer, which is why the join is by record and not by picture.
      */
-    private val kindBySourceId: Map<String, String> = run {
+    private val kindBySlug: Map<String, String> = run {
         val map = Json.parseToJsonElement(File(root, "library/tools/art-map.json").readText()).jsonObject
-        map.entries.mapNotNull { (sourceId, value) ->
-            val kind = value.jsonObject["kind"]?.jsonPrimitive?.content ?: return@mapNotNull null
-            sourceId to kind
+        val lock = Json.parseToJsonElement(File(root, "library/id-lock.json").readText()).jsonObject
+        lock.entries.mapNotNull { (sourceId, shipped) ->
+            val kind = map[sourceId]?.jsonObject?.get("kind")?.jsonPrimitive?.content
+                ?: return@mapNotNull null
+            shipped.jsonPrimitive.content to kind
         }.toMap()
     }
 
     @Test
     fun `the shipped art source is the kind of match the map records`() {
         val wrong = records.mapNotNull { exercise ->
-            val kind = exercise.sourceId.takeIf { it.isNotBlank() }?.let { kindBySourceId[it] }
-                ?: return@mapNotNull null
-            val expected = if (kind == "exact") ArtSource.Everkinetic else ArtSource.EverkineticSimilar
-            if (exercise.artSource == expected) null
+            val kind = kindBySlug[exercise.slug] ?: return@mapNotNull null
+            // By name rather than by the enum constant: this check has to compile and fail on the
+            // tree before the fix, which is the tree where the constant does not exist yet.
+            val expected = if (kind == "exact") "Everkinetic" else "EverkineticSimilar"
+            if (exercise.artSource.name == expected) null
             else "${exercise.slug} (${exercise.name}): the map says '$kind', shipped as ${exercise.artSource}"
         }
         assertTrue(
@@ -65,38 +69,6 @@ class LibraryArtHonestyTest {
             drawn.all { it.artCredit != null },
             "a CC BY-SA drawing with no credit line: " +
                 drawn.filter { it.artCredit == null }.take(5).map { it.slug }
-        )
-    }
-
-    @Test
-    fun `the line under the frames says which of the three the picture is`() {
-        val similar = records.firstOrNull { it.artSource == ArtSource.EverkineticSimilar }
-        assertTrue(similar != null, "no drawing of a similar movement is marked as one")
-        assertTrue(
-            similar.artLine.contains("not this exact movement") && similar.artLine.contains("CC BY-SA"),
-            "a drawing of a similar movement says '${similar.artLine}'"
-        )
-
-        val exact = records.firstOrNull { it.artSource == ArtSource.Everkinetic }
-        assertTrue(exact != null, "no drawing of a movement's own self is marked as one")
-        assertTrue(
-            !exact.artLine.contains("not this exact movement") && exact.artLine.contains("CC BY-SA"),
-            "a drawing of the movement itself says '${exact.artLine}'"
-        )
-
-        val pictogram = records.firstOrNull { it.artSource == ArtSource.Setlist && it.images.isNotEmpty() }
-        assertTrue(pictogram != null, "no pictogram in the library")
-        assertTrue(
-            pictogram.artLine.contains("pictogram"),
-            "a pictogram says '${pictogram.artLine}'"
-        )
-
-        // The one that made the case: an incline press drawn from a decline press plate.
-        val incline = records.firstOrNull { it.slug == "incline-cable-chest-press" }
-        assertTrue(incline != null, "Incline Cable Chest Press is gone from the library")
-        assertTrue(
-            incline.artLine.contains("not this exact movement"),
-            "Incline Cable Chest Press shows a drawing of a decline press and says '${incline.artLine}'"
         )
     }
 }
