@@ -1,0 +1,97 @@
+name: Release
+
+# Cutting a release is one tag push:
+#
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# This builds the signed APK, checks the certificate, and attaches it (and its sha256) to the
+# release for that tag, creating the release if the page has not been written yet. The page a
+# stranger reads before installing is the release body, so it is written by hand; this workflow
+# only puts the file on it.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Signed release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # A tag can point at any commit. The APK a stranger downloads has to be the one the suite
+      # passed on, so a tag that is not on main is refused here rather than shipped.
+      - name: The tag is on main
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "$GITHUB_SHA is not on main, so this tag is not a commit the suite passed on." >&2
+            exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up the Gradle wrapper
+        run: ./gradlew --version
+      - name: Restore the keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.CADENCE_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "CADENCE_KEYSTORE_BASE64 is not set, so a release cannot be signed." >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cadence-release.jks"
+      - name: Build the signed release
+        env:
+          CADENCE_KEYSTORE: ${{ runner.temp }}/cadence-release.jks
+          CADENCE_KEYSTORE_PASSWORD: ${{ secrets.CADENCE_KEYSTORE_PASSWORD }}
+          CADENCE_KEY_ALIAS: ${{ secrets.CADENCE_KEY_ALIAS }}
+          CADENCE_KEY_PASSWORD: ${{ secrets.CADENCE_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --stacktrace
+      # The same check ci.yml makes on every push, repeated here because this is the build that
+      # leaves the repository: an APK signed with the debug key installs on the machine that built
+      # it and then refuses the next release, and a person who cannot install an update has no way
+      # to tell why.
+      - name: The APK is signed with the release key
+        run: |
+          set -euo pipefail
+          apk="$(ls app/build/outputs/apk/release/*.apk | head -1)"
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          certs="$("$apksigner" verify --print-certs "$apk")"
+          echo "$certs"
+          if echo "$certs" | grep -q "CN=Android Debug"; then
+            echo "the release APK carries the debug certificate" >&2
+            exit 1
+          fi
+          if ! echo "$certs" | grep -q "CN=Cadence"; then
+            echo "the release APK is not signed with the Cadence release key" >&2
+            exit 1
+          fi
+          cp "$apk" "cadence-${GITHUB_REF_NAME}.apk"
+          sha256sum "cadence-${GITHUB_REF_NAME}.apk" > "cadence-${GITHUB_REF_NAME}.apk.sha256"
+          cat "cadence-${GITHUB_REF_NAME}.apk.sha256"
+          stat -c '%n %s bytes' "cadence-${GITHUB_REF_NAME}.apk"
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --title "Cadence ${tag#v}" --generate-notes
+          fi
+          gh release upload "$tag" "cadence-${tag}.apk" "cadence-${tag}.apk.sha256" --clobber
+          gh release view "$tag" --json url,assets
