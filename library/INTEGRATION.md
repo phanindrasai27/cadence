@@ -68,7 +68,7 @@ A JSON array, one record per exercise:
   primary muscle (the rules are in `tools/build_library.py`).
 - `met`: never absent. `metSource` says whether it is MoveKit's published value
   or a documented default. If the app only wants to show kcal where the number is
-  real, gate on `metSource == "movekit"`; 300 of 897 qualify.
+  real, gate on `metSource == "movekit"`; 298 of 897 qualify.
 - `timed`: true for cardio, stretching, isometric holds, carries and mobility;
   false otherwise. A rule, not a dataset field: those are prescribed in seconds,
   the rest in reps.

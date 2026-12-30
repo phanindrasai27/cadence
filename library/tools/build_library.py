@@ -305,7 +305,14 @@ def main():
     mkidx={}
     for m in mk:
         for n in [m['name']]+(m.get('aliases') or []): mkidx.setdefault(key(n),m)
+    # Two Free Exercise DB records are also the names of different MoveKit movements, and the
+    # alias join cannot tell them apart: MoveKit's "Air Bike" is an alias for the Assault Bike,
+    # and its "Butterfly" is an alias for the butterfly swim. Taking those METs and patterns
+    # billed an abdominal crunch at 8.0 METs and a machine chest fly at 7.0, both as cardio.
+    # They are refused here so the record keeps its own default MET and its own pattern.
+    JOIN_REFUSED={'Air_Bike','Butterfly'}
     def movekit(f):
+        if f['id'] in JOIN_REFUSED: return None
         k=key(f['name'])
         if k in mkidx: return mkidx[k]
         for c in difflib.get_close_matches(k,list(mkidx),n=1,cutoff=0.92):
