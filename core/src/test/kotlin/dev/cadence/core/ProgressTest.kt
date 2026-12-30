@@ -80,6 +80,33 @@ class ProgressTest {
     }
 
     @Test
+    fun `adherence never reports more sessions than the program planned`() {
+        // The program keeps offering sessions after its last week - the day resolver wraps around -
+        // and every one of them is logged with the program's id, so the count the Progress screen
+        // prints grew past the plan it is measured against: "25 of 24 planned sessions done".
+        val active = ActiveProgram(
+            programId = "first-pull-up",
+            startedOn = "2026-12-07",
+            weekdays = listOf(0, 2, 4),
+            sessionsDone = 25
+        )
+        val program = Programs.firstPullUp
+        val sessions = (0 until 25).map { day ->
+            logged(LocalDate.of(2026, 12, 7).plusDays(day.toLong()).toString(), "first-pull-up", block())
+        }
+
+        val adherence = Progress.adherence(active, program, sessions, LocalDate.of(2027, 3, 1))
+
+        assertEquals(program.sessionCount, adherence.planned, "the plan runs out at its own length")
+        assertEquals(
+            adherence.planned,
+            adherence.done,
+            "the screen reads done of planned: ${adherence.done} of ${adherence.planned}"
+        )
+        assertEquals(100, adherence.percent)
+    }
+
+    @Test
     fun `adherence never divides by zero`() {
         val active = ActiveProgram(programId = "first-pull-up", startedOn = "2026-12-23")
         val adherence = Progress.adherence(active, Programs.firstPullUp, emptyList(), LocalDate.of(2026, 12, 20))

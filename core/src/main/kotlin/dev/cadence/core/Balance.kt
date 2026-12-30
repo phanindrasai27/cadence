@@ -3,9 +3,11 @@ package dev.cadence.core
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 @Serializable
 data class LoggedBlock(
@@ -145,9 +147,13 @@ object Balance {
 
     fun status(muscle: Muscle, sets: Double): BalanceStatus {
         val band = targets.getValue(muscle)
+        // Read against the number the row prints. Half sets come from the assisting muscle, so
+        // 9.5 prints as "10 sets, band 10-20"; a status taken from the unrounded total put
+        // "short of the band" on that line, beside the 10 that says otherwise.
+        val shown = sets.roundToInt()
         return when {
-            sets < band.first -> BalanceStatus.Short
-            sets > band.last -> BalanceStatus.High
+            shown < band.first -> BalanceStatus.Short
+            shown > band.last -> BalanceStatus.High
             else -> BalanceStatus.OnTrack
         }
     }
@@ -174,9 +180,37 @@ object SessionLog {
     fun encode(sessions: List<LoggedSession>): String =
         json.encodeToString(ListSerializer(LoggedSession.serializer()), sessions)
 
-    fun decode(text: String): List<LoggedSession> =
-        if (text.isBlank()) emptyList()
-        else runCatching { json.decodeFromString<List<LoggedSession>>(text) }.getOrDefault(emptyList())
+    /**
+     * The log as this build can read it, and whether anything was left behind.
+     * [dropped] is true when the stored text held a record this build cannot read, or was not a log
+     * at all. The write path reads it before it saves: a log this build could not read in full is
+     * not one it may write over, or one unreadable record takes every session with it.
+     */
+    data class Read(val sessions: List<LoggedSession>, val dropped: Boolean)
+
+    /**
+     * One record the app cannot read costs that record, not the log. Decoding the whole string at
+     * once returned an empty list for a single bad entry, and the next session saved over the
+     * history it had just failed to read.
+     */
+    fun read(text: String): Read {
+        if (text.isBlank()) return Read(emptyList(), dropped = false)
+        val rows = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonArray
+            ?: return Read(emptyList(), dropped = true)
+        var dropped = false
+        val sessions = rows.mapNotNull { row ->
+            val session = runCatching { json.decodeFromJsonElement(LoggedSession.serializer(), row) }
+                .getOrNull()
+                // The screens read .day on every session they are given. A date that does not parse
+                // throws there, so a record the app cannot place in time is not one it can show.
+                ?.takeIf { runCatching { LocalDate.parse(it.date) }.isSuccess }
+            if (session == null) dropped = true
+            session
+        }
+        return Read(sessions, dropped)
+    }
+
+    fun decode(text: String): List<LoggedSession> = read(text).sessions
 
     fun from(session: Session, weightKg: Double): LoggedSession = LoggedSession(
         date = session.day.toString(),

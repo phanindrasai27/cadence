@@ -78,7 +78,13 @@ fun RunScreen(
     val view = LocalView.current
     DisposableEffect(Unit) {
         view.keepScreenOn = true
-        onDispose { view.keepScreenOn = false }
+        onDispose {
+            view.keepScreenOn = false
+            // The countdown belongs to the session, so it ends with the screen that holds it. Without
+            // this the foreground service kept counting after the session was ended, and posted
+            // "Rest over" at a phone that had already finished training.
+            rest.skip()
+        }
     }
     var version by remember { mutableIntStateOf(0) }
     var showSwap by remember { mutableStateOf(false) }
