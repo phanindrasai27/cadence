@@ -54,6 +54,24 @@ class SunTest {
         assertNull(Sun.sunset(LocalDate.parse("2026-12-21"), 78.2232, 15.6469, ZoneId.of("Arctic/Longyearbyen")))
     }
 
+    /**
+     * The two days a year when the clock moves, which is the case an offset read at midnight gets
+     * wrong: the changeover happens at 01:00 or 02:00, so the offset at the sunset is not the
+     * offset at the start of the same date. Both directions are here because they fail opposite
+     * ways: an hour early in spring, an hour late in autumn. The times are the published ones.
+     */
+    @Test
+    fun `the sunset on a spring-forward day is in the offset the sunset falls in`() {
+        check("2026-03-29", 51.5072, -0.1276, "Europe/London", "19:28")
+        check("2026-03-08", 40.7128, -74.0060, "America/New_York", "18:55")
+    }
+
+    @Test
+    fun `the sunset on a fall-back day is in the offset the sunset falls in`() {
+        check("2026-10-25", 51.5072, -0.1276, "Europe/London", "16:46")
+        check("2026-11-01", 40.7128, -74.0060, "America/New_York", "16:52")
+    }
+
     @Test
     fun `an impossible fix is refused rather than guessed`() {
         assertNull(Sun.sunset(LocalDate.parse("2026-12-23"), 91.0, 80.0, ZoneId.of("Asia/Kolkata")))

@@ -14,7 +14,7 @@ This is the reference behind the daily screen, not the daily screen. The app sho
 | `SOURCES.md` | Every protocol mapped to episode, date and timestamp; the papers and how far each was checked; where his guidance changed |
 | `DAY-DESIGN.md` | How a day is assembled, two worked examples, the missed-protocol rules, the training-engine interface, and the screen shape |
 | `validate.py` | Structural checks, reference checks and the id lock; exits non-zero on failure |
-| `mutations.py` | The falsification suite: 32 ways to break the library, every one of which must be refused, plus a control that must pass |
+| `mutations.py` | The falsification suite: 72 ways to break the library, each refused on the rule it names or skipped with a reason the data moved, plus 3 controls that must pass |
 | `CHALLENGES.md` | What a claim is, what a challenge has to contain, and the twelve rules with what enforces each one |
 | `challenge_gate.py` | Judges a pull request against the data: it has to name the claim, the rule, the evidence and the change |
 
@@ -33,8 +33,8 @@ Every protocol carries a tier, a plain-language summary of what the human eviden
 | Tier | Count |
 | --- | --- |
 | Well established | 4 |
-| Plausible | 11 |
-| Thin | 7 |
+| Plausible | 10 |
+| Thin | 8 |
 | His practice, not evidence | 1 |
 
 The spread is the point. Morning light, evening light, the caffeine cut-off, walking after meals and alcohol away from bedtime are the ones that hold up; the 90-minute focus block and the caffeine delay are the ones that do not, and the library says so rather than presenting twenty-three equal habits.

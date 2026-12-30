@@ -48,7 +48,7 @@ latitude and longitude are used once to compute a time and never written to the 
 
 The windows come from `protocols/protocols.json`: 23 protocols, each with a claim, a dose, a
 window, the studies behind it and an evidence tier. The tiers are not decoration. The library
-ships 4 well established, 11 plausible, 7 thin and 1 that is his own practice and not evidence at
+ships 4 well established, 10 plausible, 8 thin and 1 that is his own practice and not evidence at
 all, and the app says which is which on the sheet it shows for every protocol.
 
 A protocol sheet shows what it is, what the person it comes from says in his own words, the claim
