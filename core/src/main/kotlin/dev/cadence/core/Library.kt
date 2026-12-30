@@ -57,25 +57,32 @@ class LibraryIndex(val all: List<Exercise>) {
         equipment: Set<String> = emptySet(),
         patterns: Set<Pattern> = emptySet(),
         muscles: Set<Muscle> = emptySet()
-    ): List<Exercise> {
-        val pool = all.filter { exercise ->
-            (category == null || exercise.category == category) &&
-                (equipment.isEmpty() || exercise.equipment.all { it in equipment }) &&
-                (patterns.isEmpty() || exercise.patterns.any { it in patterns })
-        }
+    ): List<Exercise> = search(query, Filters(category, equipment, patterns, muscles))
+
+    /**
+     * Search, then narrow. In that order, always.
+     *
+     * Every filter is applied to the ranked result and never to the pool the words are matched
+     * against, because a filter that touches the pool is not a smaller query - it is a different
+     * one. Twice now a chip has proved it: "lower back" with the Back chip emptied the every-word
+     * set, the search fell to its single-word fallback, "back" matched inside "backstroke", and 8
+     * rows became 39. The pattern chip did the same thing through the same hole, which is why this
+     * is one call to [Filters.narrow] on the finished list rather than a fix per filter.
+     */
+    fun search(query: String, filters: Filters): List<Exercise> {
         val words = words(query)
-        if (words.isEmpty()) return narrowed(pool.sortedBy { it.name }, muscles)
+        if (words.isEmpty()) return filters.narrow(all.sortedBy { it.name })
 
         val terms = expand(query)
         val field = fieldNamedBy(query)
-        val loose = pool.filter { exercise -> score(exercise, terms) > 0 }
-        val required = pool.filter { exercise -> words.all { matchesWord(exercise, it) } }
+        val loose = all.filter { exercise -> score(exercise, terms) > 0 }
+        val required = all.filter { exercise -> words.all { matchesWord(exercise, it) } }
         val candidates = if (required.isNotEmpty()) {
             // The records that carry every word, plus the ones the query's muscle or pattern
             // names that the loose match already reached: "lower back" has to reach an
             // exercise called Hyperextension, and "core" has to stay the list it was.
             val reached = loose.map { it.slug }.toSet()
-            (required + pool.filter { fieldRank(it, field) > 0 && it.slug in reached })
+            (required + all.filter { fieldRank(it, field) > 0 && it.slug in reached })
                 .distinctBy { it.slug }
         } else {
             // Nothing carries every word: fall back to the loose match so a typo still answers.
@@ -95,25 +102,10 @@ class LibraryIndex(val all: List<Exercise>) {
                     .thenBy { it.first.name }
             )
             .map { it.first }
-        return narrowed(ranked, muscles)
+        return filters.narrow(ranked)
     }
 
-    /**
-     * A muscle narrows the answer; it never widens it.
-     *
-     * The chip used to be part of the pool the words were matched against, and that made it a
-     * different query rather than a smaller one: "lower back" with the Back chip emptied the
-     * "every word" set, the code fell to its single-word fallback, and "back" matched inside
-     * "backstroke", so the chip turned 8 rows into 39 led by a swim and a band-assisted pull-up.
-     * Applying it after the ranking makes `search(q, muscles = M)` a subset of `search(q)` by
-     * construction, which is the property `LibraryMuscleSearchTest` pins: a chip can only remove
-     * rows, for any query and any muscle.
-     */
-    private fun narrowed(results: List<Exercise>, muscles: Set<Muscle>): List<Exercise> =
-        if (muscles.isEmpty()) results
-        else results.filter { exercise ->
-            exercise.primary.any { it in muscles } || exercise.secondary.any { it in muscles }
-        }
+
 
     /**
      * Everything that trains [muscle], primary hits first.
@@ -243,5 +235,53 @@ class LibraryIndex(val all: List<Exercise>) {
     fun equipmentInUse(): List<String> {
         val present = all.flatMap { it.equipment }.toSet()
         return Equipment.all.filter { it in present }
+    }
+}
+
+/**
+ * Everything a search can be narrowed by, in one place.
+ *
+ * The point of the type is that there is exactly one way to apply it: [narrow], called once on the
+ * ranked result. A filter that reaches the pool the words are matched against makes the query a
+ * different query rather than a smaller one, and both chip bugs came from exactly that, so the
+ * filters are not parameters of the matching code at all - they cannot be applied early by accident
+ * because nothing in `search` can see them until the ranking is done.
+ *
+ * [DIMENSIONS] is the list the property test enumerates. A new dimension has to be added there and
+ * to [variants], and `LibrarySearchFilterTest` fails if the two disagree, so a third filter cannot
+ * arrive without a sweep over it.
+ */
+data class Filters(
+    val category: Category? = null,
+    val equipment: Set<String> = emptySet(),
+    val patterns: Set<Pattern> = emptySet(),
+    val muscles: Set<Muscle> = emptySet()
+) {
+    fun isEmpty(): Boolean =
+        category == null && equipment.isEmpty() && patterns.isEmpty() && muscles.isEmpty()
+
+    fun matches(exercise: Exercise): Boolean =
+        (category == null || exercise.category == category) &&
+            (equipment.isEmpty() || exercise.equipment.all { it in equipment }) &&
+            (patterns.isEmpty() || exercise.patterns.any { it in patterns }) &&
+            (muscles.isEmpty() || exercise.primary.any { it in muscles } ||
+                exercise.secondary.any { it in muscles })
+
+    /** The only way a filter touches a result: it removes rows, and it never adds one. */
+    fun narrow(results: List<Exercise>): List<Exercise> =
+        if (isEmpty()) results else results.filter { matches(it) }
+
+    companion object {
+        /** Every dimension [variants] sweeps. Keep the two in step; the test checks it. */
+        val DIMENSIONS = listOf("category", "equipment", "patterns", "muscles")
+
+        /** One filter at a time, each dimension at each of its values, for the property sweep. */
+        fun variants(all: List<Exercise>): List<Pair<String, Filters>> = buildList {
+            Category.entries.forEach { add("category" to Filters(category = it)) }
+            all.flatMap { it.equipment }.distinct().sorted()
+                .forEach { add("equipment" to Filters(equipment = setOf(it))) }
+            Pattern.entries.forEach { add("patterns" to Filters(patterns = setOf(it))) }
+            Muscle.entries.forEach { add("muscles" to Filters(muscles = setOf(it))) }
+        }
     }
 }
