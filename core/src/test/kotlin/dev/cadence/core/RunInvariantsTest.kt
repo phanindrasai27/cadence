@@ -295,6 +295,44 @@ class RunInvariantsTest {
     }
 
     @Test
+    fun `the bar fills when the session is over, even with an exercise left part-way`() {
+        val run = run(block(sets = 3), block(sets = 3))
+        run.completeSet()
+        run.completeSet()
+        run.skipExercise() // the third set of the first block is left undone
+        var guard = 0
+        while (!run.finished && guard++ < 50) run.completeSet()
+
+        assertTrue(run.finished, "the session never finished")
+        assertEquals(
+            1f,
+            run.progress,
+            "the session is over and the bar reads ${run.progress}, because the sets he left are counted as pending"
+        )
+    }
+
+    @Test
+    fun `rest is offered before the next exercise, not only between sets`() {
+        // The rest between sets is the block's, but the app offers it with the label "Next:
+        // <exercise>", which in a session of more than one exercise is the next exercise. The
+        // runner returned 0 at every block boundary, so that label could only ever name the
+        // exercise the person was already on, and a three-exercise session walked from the last
+        // set of one straight into the next.
+        val run = run(block(sets = 2, rest = 45), block(sets = 2, rest = 45))
+        run.completeSet()
+        assertEquals(45, run.restAfterSet(), "no rest after the first set of the first exercise")
+        run.completeSet() // the last set of the first exercise
+        assertEquals(
+            45,
+            run.restAfterSet(),
+            "another exercise follows the set just finished and no rest was offered"
+        )
+        run.completeSet()
+        run.completeSet()
+        assertEquals(0, run.restAfterSet(), "rest was offered after the last set of the session")
+    }
+
+    @Test
     fun `nothing in a log is negative`() {
         val run = run(block(), block(seconds = 20))
         run.completeSet()

@@ -39,6 +39,12 @@ class SessionRun(val session: Session) {
     var setIndex: Int = 1
         private set
 
+    /**
+     * The rest the set just finished earned, held here because the block it belongs to may not be
+     * the current one: the last set of a block moves the runner on before anyone asks.
+     */
+    private var restNext: Int = 0
+
     val current: BlockRun? get() = runs.getOrNull(index)
 
     val finished: Boolean get() = index >= runs.size
@@ -55,13 +61,14 @@ class SessionRun(val session: Session) {
     val totalParts: Int get() = session.blocks.sumOf { parts(it) }
 
     val doneParts: Int
-        get() = runs.sumOf { run ->
-            // A skipped block is resolved, not pending: its parts are never going to be done, so
-            // counting them as outstanding left the bar short of its end on a session that was over.
-            if (run.skipped) parts(run.block)
+        get() = runs.mapIndexed { position, run ->
+            // A block he has already left is resolved, not pending. The sets he skipped are never
+            // going to be done, so counting them as outstanding left the bar short of its end on a
+            // session that was over - with one exercise skipped, or with one left part-way.
+            if (position < index) parts(run.block)
             else (if (run.block.warmupSeconds > 0 && run.warmupDone) 1 else 0) + run.completedSets +
                 (if (run.block.cooldownSeconds > 0 && run.cooldownDone) 1 else 0)
-        }
+        }.sumOf { it }
 
     val totalSets: Int get() = session.blocks.sumOf { it.sets }
 
@@ -98,15 +105,21 @@ class SessionRun(val session: Session) {
         val block = current ?: return
         if (block.skipped) { advance(); return }
         when (phase) {
-            Phase.Warmup -> block.warmupDone = true
-            Phase.Cooldown -> { block.cooldownDone = true; advance() }
+            Phase.Warmup -> { block.warmupDone = true; restNext = 0 }
+            Phase.Cooldown -> { block.cooldownDone = true; restNext = 0; advance() }
             Phase.Work -> {
                 block.completedSets = (block.completedSets + 1).coerceAtMost(block.block.sets)
                 if (block.completedSets >= block.block.sets) {
-                    // The cool-down is the rest of this block, not the next one.
+                    // The cool-down is the rest of this block, not the next one. With no cool-down
+                    // the block is over, and another block behind it still needs a rest first: the
+                    // next set is a set of a different exercise.
+                    restNext = if (block.block.cooldownSeconds == 0 && index + 1 < runs.size) {
+                        block.block.restSeconds
+                    } else 0
                     if (block.block.cooldownSeconds == 0) advance()
                 } else {
                     setIndex = block.completedSets + 1
+                    restNext = block.block.restSeconds
                 }
             }
         }
@@ -119,6 +132,7 @@ class SessionRun(val session: Session) {
         // left is cut short: it earned those minutes, and the log must not call it skipped while
         // it carries the work and the energy for them.
         if (block.completedSets == 0 && !block.warmupDone && !block.cooldownDone) block.skipped = true
+        restNext = 0
         advance()
     }
 
@@ -144,15 +158,15 @@ class SessionRun(val session: Session) {
         setIndex = if (fresh.completedSets > 0) fresh.completedSets + 1 else 1
     }
 
-    /** Seconds of rest to run after the set just finished, 0 when the block is done. */
-    fun restAfterSet(): Int {
-        val block = current ?: return 0
-        return when (phase) {
-            // No rest into the first round, and none out of the cool-down.
-            Phase.Warmup, Phase.Cooldown -> 0
-            Phase.Work -> if (block.completedSets in 1 until block.block.sets) block.block.restSeconds else 0
-        }
-    }
+    /**
+     * Seconds of rest to run after the set just finished, 0 when there is nothing to rest for.
+     *
+     * Read after [completeSet], and held rather than recomputed: the set that was finished may
+     * have ended its block, and the runner has already moved on to the next exercise by the time
+     * the screen asks. A finished block with another behind it earns the block's own rest, which
+     * is what the app's "Next: <exercise>" label has always claimed was being offered.
+     */
+    fun restAfterSet(): Int = restNext
 
     private fun advance() {
         index += 1
