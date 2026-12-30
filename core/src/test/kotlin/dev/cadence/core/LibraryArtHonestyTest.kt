@@ -54,6 +54,12 @@ class LibraryArtHonestyTest {
             if (exercise.artSource.name == expected) null
             else "${exercise.slug} (${exercise.name}): the map says '$kind', shipped as ${exercise.artSource}"
         }
+        val compared = records.count { kindBySlug.containsKey(it.slug) }
+        assertTrue(
+            compared >= 160,
+            "only $compared of ${records.size} records were compared, so a pass over this check " +
+                "would mean the join found nothing rather than that the data is right"
+        )
         assertTrue(
             wrong.isEmpty(),
             "${wrong.size} drawings are not what the record says they are: " +
@@ -69,6 +75,67 @@ class LibraryArtHonestyTest {
             drawn.all { it.artCredit != null },
             "a CC BY-SA drawing with no credit line: " +
                 drawn.filter { it.artCredit == null }.take(5).map { it.slug }
+        )
+    }
+
+    /**
+     * One drawing, one claim.
+     *
+     * The per-record answer above is derived from the two names, so it cannot see this: a plate
+     * whose title names no kit ("Bench Press", "Bent Arm Pullover", "Walking Lunges") passes the
+     * one-sided-kit rule for every variant that uses it, and four records then each say "a drawing
+     * of this movement" over one drawing that can only be one of them. When the records claiming a
+     * plate disagree about kit or posture, at most one of them can be exact.
+     *
+     * The kit and posture words are read here, not imported: the point of the case is to be a
+     * second opinion on the shipped data rather than a call into the function that produced it.
+     * Two records that name the same movement under different spellings (Pushups and Pushups
+     * (Close and Wide Hand Positions)) carry the same kit and posture and are allowed to share.
+     */
+    @Test
+    fun `a plate claimed by records that disagree is exact for at most one of them`() {
+        val plates = Json.parseToJsonElement(File(root, "library/tools/art-map.json").readText()).jsonObject
+        val lock = Json.parseToJsonElement(File(root, "library/id-lock.json").readText()).jsonObject
+        val titleBySlug = lock.entries.mapNotNull { (sourceId, shipped) ->
+            val title = plates[sourceId]?.jsonObject?.get("title")?.jsonPrimitive?.content
+                ?: return@mapNotNull null
+            shipped.jsonPrimitive.content to title
+        }.toMap()
+        val bySlug = records.associateBy { it.slug }
+
+        fun signature(name: String): Pair<Set<String>, Set<String>> {
+            val words = name.lowercase().split(" ", "-", "/", "(", ")").filter { it.isNotBlank() }.toSet()
+            val kit = mapOf(
+                "barbell" to "barbell", "barbells" to "barbell", "dumbbell" to "dumbbell",
+                "dumbbells" to "dumbbell", "db" to "dumbbell", "cable" to "cable",
+                "cables" to "cable", "pulley" to "cable", "machine" to "machine",
+                "band" to "band", "bands" to "band", "kettlebell" to "kettlebell",
+                "kettlebells" to "kettlebell", "smith" to "smith", "ez" to "ez",
+                "ball" to "ball", "bodyweight" to "bodyweight", "rope" to "rope",
+                "plate" to "plate", "sled" to "sled"
+            ).filterKeys { it in words }.values.toSet()
+            val posture = setOf("seated", "standing", "lying", "prone", "supine", "kneeling", "half")
+                .filter { it in words }.toSet()
+            return kit to posture
+        }
+
+        val overclaimed = titleBySlug.entries
+            .groupBy({ it.value }, { bySlug[it.key] })
+            .filterValues { claimants -> claimants.size > 1 }
+            .mapValues { (_, claimants) ->
+                val exact = claimants.filterNotNull().filter { it.artSource.name == "Everkinetic" }
+                // Several records that name the same movement in different words are one claim,
+                // not several: the case is records that disagree, not records that share.
+                if (exact.groupBy { signature(it.name) }.size > 1) exact else emptyList()
+            }
+            .filterValues { clashing -> clashing.isNotEmpty() }
+
+        assertTrue(
+            overclaimed.isEmpty(),
+            overclaimed.entries.joinToString("; ") { (title, clashing) ->
+                "\"$title\" is claimed as this movement's own drawing by variants of it: " +
+                    clashing.joinToString(", ") { it.name }
+            }
         )
     }
 }

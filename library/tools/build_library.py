@@ -135,6 +135,27 @@ def art_map(fedb, ek, ek_root):
         # name match, and this is the question the screen has to answer.
         out[fid]={'num':e['id_num'],'title':e['title'],
                   'kind':'exact' if same_movement(names[fid],e['title']) else 'similar'}
+    # One drawing, one claim. The test above asks about one record at a time, so a plate whose
+    # title names no kit ("Bench Press") passes for every variant that uses it and four records
+    # each say "a drawing of this movement" over a drawing that can only be one of them. When the
+    # records using a plate disagree about kit or posture, at most one of them can be exact: the
+    # one whose own kit and posture are exactly what the plate's title states. If that is none of
+    # them, or more than one, the plate is nobody's.
+    by_num={}
+    for fid,e in out.items(): by_num.setdefault(e['num'],[]).append(fid)
+    for num,fids in by_num.items():
+        if len(fids)<2: continue
+        sig={fid:(frozenset(classify_words(names[fid])[1]),frozenset(classify_words(names[fid])[2]))
+             for fid in fids}
+        if len(set(sig.values()))==1: continue
+        _,plate_kit,plate_pos=classify_words(out[fids[0]]['title'])
+        plate=(frozenset(plate_kit),frozenset(plate_pos))
+        keep=[fid for fid in fids if sig[fid]==plate and out[fid]['kind']=='exact']
+        if len(keep)==1:
+            for fid in fids:
+                if fid!=keep[0]: out[fid]['kind']='similar'
+        else:
+            for fid in fids: out[fid]['kind']='similar'
     return out
 
 # ---------- is the drawing this movement? ----------

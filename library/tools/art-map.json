@@ -2,22 +2,22 @@
 "Bench_Press_-_With_Bands": {
 "num": "0042",
 "title": "Bench Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Dumbbell_Bench_Press": {
 "num": "0042",
 "title": "Bench Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Machine_Bench_Press": {
 "num": "0042",
 "title": "Bench Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Smith_Machine_Bench_Press": {
 "num": "0042",
 "title": "Bench Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Tate_Press": {
 "num": "0020",
@@ -47,12 +47,12 @@
 "Dumbbell_One-Arm_Upright_Row": {
 "num": "0039",
 "title": "One Arm Upright Row",
-"kind": "exact"
+"kind": "similar"
 },
 "Smith_Machine_One-Arm_Upright_Row": {
 "num": "0039",
 "title": "One Arm Upright Row",
-"kind": "exact"
+"kind": "similar"
 },
 "Smith_Machine_Incline_Bench_Press": {
 "num": "0043",
@@ -62,12 +62,12 @@
 "Bent-Arm_Barbell_Pullover": {
 "num": "0045",
 "title": "Bent Arm Pullover",
-"kind": "exact"
+"kind": "similar"
 },
 "Bent-Arm_Dumbbell_Pullover": {
 "num": "0045",
 "title": "Bent Arm Pullover",
-"kind": "exact"
+"kind": "similar"
 },
 "Close-Grip_Barbell_Bench_Press": {
 "num": "0049",
@@ -182,7 +182,7 @@
 "Smith_Machine_Leg_Press": {
 "num": "0127",
 "title": "Leg Press",
-"kind": "exact"
+"kind": "similar"
 },
 "Barbell_Squat_To_A_Bench": {
 "num": "0133",
@@ -212,7 +212,7 @@
 "Front_Squat_Clean_Grip": {
 "num": "0138",
 "title": "Front Squat with Barbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Front_Barbell_Squat_To_A_Bench": {
 "num": "0139",
@@ -407,7 +407,7 @@
 "Preacher_Curl": {
 "num": "0217",
 "title": "Preacher Curl with Cable",
-"kind": "exact"
+"kind": "similar"
 },
 "Close-Grip_EZ_Bar_Curl": {
 "num": "0218",
@@ -432,12 +432,12 @@
 "Barbell_Curl": {
 "num": "0226",
 "title": "EZ Bar Curl with Barbell",
-"kind": "exact"
+"kind": "similar"
 },
 "EZ-Bar_Curl": {
 "num": "0226",
 "title": "EZ Bar Curl with Barbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Flexor_Incline_Dumbbell_Curls": {
 "num": "0228",
@@ -527,7 +527,7 @@
 "Seated_Calf_Raise": {
 "num": "0272",
 "title": "Seated Calf Raise with Barbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Calf_Raises_-_With_Bands": {
 "num": "0274",
@@ -647,12 +647,12 @@
 "Barbell_Walking_Lunge": {
 "num": "0121",
 "title": "Walking Lunges",
-"kind": "exact"
+"kind": "similar"
 },
 "Bodyweight_Walking_Lunge": {
 "num": "0121",
 "title": "Walking Lunges",
-"kind": "exact"
+"kind": "similar"
 },
 "Zercher_Squats": {
 "num": "0161",
@@ -727,12 +727,12 @@
 "Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": {
 "num": "0196",
 "title": "Bent-Over One Arm Triceps Extension with Dumbbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": {
 "num": "0197",
 "title": "Bent-Over Two Arm Triceps Extension with Dumbbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Plie_Dumbbell_Squat": {
 "num": "0152",
@@ -777,12 +777,12 @@
 "Standing_Bent-Over_One-Arm_Dumbbell_Triceps_Extension": {
 "num": "0196",
 "title": "Bent-Over One Arm Triceps Extension with Dumbbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension": {
 "num": "0197",
 "title": "Bent-Over Two Arm Triceps Extension with Dumbbell",
-"kind": "exact"
+"kind": "similar"
 },
 "Alternate_Hammer_Curl": {
 "num": "0213",

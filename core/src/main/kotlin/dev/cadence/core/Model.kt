@@ -198,7 +198,7 @@ enum class MetSource {
  * Who drew the picture, and whether it is a drawing of this movement.
  *
  * The builder matches Everkinetic's plates to records by name and then asks whether the two names
- * are the same movement. 156 are; 10 are not, and the picture on the screen is of a movement that
+ * are the same movement. 136 are; 30 are not, and the picture on the screen is of a movement that
  * resembles this one - the plate titled "Decline Chest Press" is what Incline Cable Chest Press
  * shows. Both kinds are Everkinetic's, under the same licence and the same credit line, so the
  * source alone does not say which is which; [EverkineticSimilar] is that difference and nothing

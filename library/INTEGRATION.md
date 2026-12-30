@@ -83,8 +83,9 @@ A JSON array, one record per exercise:
   ids). Load `assets/<path>` directly.
 - A shared pictogram shows the movement pattern, not that specific exercise: 48 pictogram ids
   cover 731 exercises, so two different movements inside one pattern can look the same.
-  Everkinetic draws a movement, not a pattern, and 10 of its plates are matched to a record whose
-  name says a different movement, kit or position, which is why `artSource` tells those two apart.
+  Everkinetic draws a movement, not a pattern, and 30 of its plates are matched to a record whose
+  name says a different movement, kit or position, or are shared by several variants of which only
+  one could be shown, which is why `artSource` tells those two apart.
 - `artSource`: `everkinetic` (Everkinetic's drawing of this movement, CC BY-SA 4.0, credit line
   required, see NOTICE.md), `everkinetic-similar` (Everkinetic's drawing of a movement like this
   one, where the plate's name and the record's disagree about the movement, the kit or the
@@ -103,8 +104,9 @@ instead. Saved programs can reference `id` and expect it to survive a rebuild.
 ## What the library covers, honestly
 
 - 897 exercises: strength 639, mobility 121, calisthenics 102, cardio 35.
-- Art: 156 exercises have Everkinetic's drawing of that movement, 10 are drawn from a plate that
-  names a different movement, kit or position, and 731 have a pictogram for their movement pattern. Every exercise has two
+- Art: 136 exercises have Everkinetic's drawing of that movement, 30 are drawn from a plate that
+  names a different movement, kit or position or is shared by variants of which only one could be
+  shown, and 731 have a pictogram for their movement pattern. Every exercise has two
   frames, and `exercises/` holds exactly the 392 those frames need - no orphaned files, no
   missing references.
 
