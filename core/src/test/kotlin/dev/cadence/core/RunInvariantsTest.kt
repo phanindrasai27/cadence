@@ -219,6 +219,52 @@ class RunInvariantsTest {
     }
 
     @Test
+    fun `a swap keeps the warm-up that was already done`() {
+        // A conditioning block is the only one with a warm-up, and the runner walks it before the
+        // rounds. Swapping the movement mid-block is about the movement, not about the session's
+        // shape: the warm-up happened, so it must not come back.
+        val conditioning = PlannedBlock(
+            exercise = exercise(timed = true),
+            sets = 3,
+            reps = 0,
+            restSeconds = 30,
+            seconds = 60,
+            role = Planner.CONDITIONING_ROLE,
+            warmupSeconds = 60,
+            cooldownSeconds = 60
+        )
+        val run = run(conditioning)
+        assertEquals(SessionRun.Phase.Warmup, run.phase, "the block does not open with its warm-up")
+        run.completeSet()
+        assertEquals(SessionRun.Phase.Work, run.phase, "the warm-up was not taken")
+        val doneBefore = run.doneParts
+
+        run.swap(conditioning.exercise.copy(slug = "brisk-walk", name = "Brisk Walk"))
+
+        assertEquals(
+            SessionRun.Phase.Work,
+            run.phase,
+            "after the swap the card is back on ${run.phase}: a warm-up already done has to be done again"
+        )
+        assertEquals(doneBefore, run.doneParts, "the swap dropped a part of the session that was already done")
+    }
+
+    @Test
+    fun `the bar fills when the session is over, even with an exercise skipped`() {
+        val run = run(block(sets = 3), block(sets = 3))
+        run.skipExercise()
+        var guard = 0
+        while (!run.finished && guard++ < 50) run.completeSet()
+
+        assertTrue(run.finished, "the session never finished")
+        assertEquals(
+            1f,
+            run.progress,
+            "the session is over and the bar reads ${run.progress}, because a skipped block has parts nothing can fill"
+        )
+    }
+
+    @Test
     fun `nothing in a log is negative`() {
         val run = run(block(), block(seconds = 20))
         run.completeSet()
