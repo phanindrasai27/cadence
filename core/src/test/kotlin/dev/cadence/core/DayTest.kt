@@ -39,6 +39,26 @@ class DayTest {
         assertEquals(LocalTime.of(14, 30), slot(late, "caffeine.cutoff")!!.start)
     }
 
+    /**
+     * The card prints the window beside the entry's own line, and the line states the dose:
+     * "Ten minutes of outside light soon after waking". The window was five minutes, because
+     * `lightMinutes` took the first of `duration_min`'s range rather than the clear-sky row the
+     * entry carries, so the card said "07:05 until 07:10" above a sentence promising ten.
+     */
+    @Test
+    fun `the morning light lasts the minutes its own card promises`() {
+        val day = DayPlanner.assemble(library, officeDay)
+        val light = slot(day, "light.morning")!!
+        val clear = library.byId("light.morning")!!.practice!!.durationByCondition
+            .first { it.first.contains("clear", ignoreCase = true) }.second
+        assertEquals(10, clear, "the entry's clear-sky row moved, so this test is about a number it no longer carries")
+        assertEquals(
+            clear,
+            light.minutes,
+            "the card prints ${light.start} until ${light.end} under a line that says ten minutes"
+        )
+    }
+
     @Test
     fun `the evening is built backwards from bed`() {
         val day = DayPlanner.assemble(library, officeDay)
