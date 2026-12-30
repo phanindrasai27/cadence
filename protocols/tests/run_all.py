@@ -84,6 +84,10 @@ TABLE = {
     "grade-lock-check.py": ("bare", "the grades the data carries must match grades.lock.json in both directions"),
     "dose-labels.py": ("bare", "the sheet and the app must use the same words for a dose basis, and "
                                "every basis the data grades must have a label on both surfaces (#218)"),
+    "test_stated_counts.py": ("bare", "the stated-counts check's own refusals must be witnessed: "
+                                       "run_all only exercises the pass path against the live tree, so a "
+                                       "loosened parse would stay green until a sentence it misreads "
+                                       "appeared in a document"),
     "stated-counts.py": ("bare", "the counts the READMEs state must be the counts the data and the "
                                  "suite hold: each sentence is a hand-kept copy of a number that lives "
                                  "elsewhere, and nothing compared the two, so a regrade left the tier "
