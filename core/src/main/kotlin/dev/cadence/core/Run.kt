@@ -115,7 +115,10 @@ class SessionRun(val session: Session) {
     /** Skip the remaining sets of the current exercise. It earns no volume. */
     fun skipExercise() {
         val block = current ?: return
-        if (block.completedSets == 0) block.skipped = true
+        // Skipped means nothing of the block was done. A block whose warm-up was walked and then
+        // left is cut short: it earned those minutes, and the log must not call it skipped while
+        // it carries the work and the energy for them.
+        if (block.completedSets == 0 && !block.warmupDone && !block.cooldownDone) block.skipped = true
         advance()
     }
 
