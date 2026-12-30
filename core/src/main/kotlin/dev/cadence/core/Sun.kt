@@ -3,8 +3,10 @@ package dev.cadence.core
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.math.acos
 import kotlin.math.cos
+import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.tan
 import kotlin.math.PI
@@ -24,8 +26,14 @@ object Sun {
     fun sunset(date: LocalDate, latitude: Double, longitude: Double, zone: ZoneId): LocalTime? {
         if (latitude !in -89.0..89.0 || longitude !in -180.0..180.0) return null
         val minutes = sunsetUtcMinutes(date, latitude, longitude) ?: return null
-        val offset = zone.rules.getOffset(date.atStartOfDay()) // minutes east of UTC for that day
-        val local = minutes + offset.totalSeconds / 60.0
+        // The offset at the sunset itself, not at the start of the date. On a changeover day the
+        // clock moves between midnight and the evening, so an offset read at midnight puts the
+        // sunset an hour early in spring and an hour late in autumn: the two days a year the
+        // afternoon light's forty-five minute clamp is an hour out, and on the autumn day it can
+        // hold a window open past a sun that has already set.
+        val atSunset = date.atStartOfDay(ZoneOffset.UTC).toInstant().plusSeconds((minutes * 60).roundToLong())
+        val offset = zone.rules.getOffset(atSunset).totalSeconds / 60.0
+        val local = minutes + offset
         if (local < 0 || local >= 24 * 60) return null
         val whole = local.toInt()
         return LocalTime.of(whole / 60, whole % 60)
