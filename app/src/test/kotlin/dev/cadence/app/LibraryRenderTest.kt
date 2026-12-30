@@ -17,6 +17,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onAllNodesWithTag
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.unit.dp
@@ -334,5 +336,107 @@ class LibraryRenderTest {
         compose.waitForIdle()
         val after = compose.onAllNodesWithTag(placeholder).fetchSemanticsNodes()
         assertTrue("the hole survived a warm cache, so the second pass proves nothing", after.isEmpty())
+    }
+
+    /**
+     * The drawings are what the pixels are.
+     *
+     * Every other check on this screen reads a fact the screen reports about itself: a tag it
+     * emits while a box is empty, a row of text it merged, a file that exists. None of them
+     * survives the case that matters, a drawing that is decoded, cached and never painted: the
+     * box is not empty by the screen's own account, so no tag is emitted, the row still reads
+     * "no holes", and both this class and the render harness are green on a screen with no
+     * pictures on it. That is not a hypothesis: it was measured by making ExerciseThumb decode
+     * its drawing and draw nothing, and both suites passed.
+     *
+     * So this asks the pixels. The same screen is composed twice in one composition, once with
+     * the shipped library and once with every exercise's images pointed at a path that does not
+     * exist, and the two frames are compared. If the drawings reach the screen, the frames differ
+     * by the thumbnails. If they do not, the frames are the same picture and the difference is
+     * zero, whatever the screen says about holes.
+     *
+     * It needs no measured bottom, so it applies to a screen the size harness has to declare
+     * rather than measure, and it holds no colour constant: it compares the screen to itself.
+     */
+    @Test
+    fun `the drawings on the first page are what the pixels are`() {
+        val index = LibraryIndex(library)
+        val noDrawings = library.map { it.copy(images = listOf("exercises/this-file-does-not-exist.webp")) }
+        val indexWithout = LibraryIndex(noDrawings)
+
+        // The state a device is in: the drawings the first rows ask for are already decoded at
+        // the size the rows ask for. A cold cache would make both frames hole-shaped and the
+        // comparison would prove nothing.
+        val app = RuntimeEnvironment.getApplication()
+        val px = thumbPx()
+        val page = index.search(query = "", category = null, equipment = profile.equipment).take(12)
+        val warmed = kotlinx.coroutines.runBlocking {
+            page.count { exercise -> exercise.images.firstOrNull()?.let { Art.loadThumb(app, it, px) != null } == true }
+        }
+        println("differential: warmed $warmed of ${page.size} first-page drawings at ${px}px")
+        assertTrue("no drawing was decoded, so the comparison would be two empty screens", warmed > 0)
+
+        val pass = mutableStateOf(0)
+        compose.setContent {
+            CadenceTheme {
+                Box(Modifier.size(400.dp, 2400.dp)) {
+                    key(pass.value) {
+                        LibraryScreen(
+                            index = if (pass.value == 0) index else indexWithout,
+                            profile = profile,
+                            onOpen = {}
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        val withDrawings = frame()
+        pass.value = 1
+        compose.waitForIdle()
+        val withoutDrawings = frame()
+
+        val differing = countDiffering(withDrawings, withoutDrawings)
+        val total = withDrawings.width * withDrawings.height
+        println("differential: $differing of $total sampled pixels differ between this screen with its drawings and the same screen with none")
+        withDrawings.recycle()
+        withoutDrawings.recycle()
+
+        // Measured on the shipped library: 2383 of 3.3M sampled pixels, about 9,500 real ones,
+        // are the thumbnails. Both frames lay out identically and the tagged box paints nothing,
+        // so anything above noise is a drawing; 250 is far under what the pictures paint and far
+        // above what two identical layouts can produce.
+        assertTrue(
+            "the library drawn with its drawings and the same library drawn with none differ in " +
+                "$differing of $total sampled pixels: the screen is not painting its drawings, and " +
+                "no hole was reported because a decoded drawing that is never painted is not a hole",
+            differing > 250
+        )
+    }
+
+    /** The window's pixels, drawn the way a device draws it. */
+    private fun frame(): Bitmap {
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(
+            view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888
+        )
+        view.draw(Canvas(bitmap))
+        return bitmap
+    }
+
+    /** Pixels that differ, sampled every second pixel in both directions. */
+    private fun countDiffering(a: Bitmap, b: Bitmap): Int {
+        if (a.width != b.width || a.height != b.height) return -1
+        var count = 0
+        var y = 0
+        while (y < a.height) {
+            var x = 0
+            while (x < a.width) {
+                if (a.getPixel(x, y) != b.getPixel(x, y)) count++
+                x += 2
+            }
+            y += 2
+        }
+        return count
     }
 }
