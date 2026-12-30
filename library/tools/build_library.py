@@ -333,7 +333,13 @@ def main():
         m=movekit(f); pic=refine_pictogram(f, pictogram(f))
         art=amap.get(sid)
         if art:
-            art_id=f"ek-{art['num']}"; art_src='everkinetic'; stats['ek']+=1
+            art_id=f"ek-{art['num']}"
+            # 'exact' is this movement's own drawing; 'fuzzy' is a close name match, which is a
+            # drawing of a movement like this one - Incline Cable Chest Press is drawn from the
+            # plate titled "Decline Chest Press". Same source, same credit line, different claim,
+            # so the record carries the difference the screen has to show.
+            art_src='everkinetic' if art['kind']=='exact' else 'everkinetic-similar'
+            stats['ek']+=1
         else:
             art_id=f'pg-{pic}'; art_src='setlist'; stats['pg']+=1
         cat={'strength':'calisthenics' if f['equipment']=='body only' else 'strength',

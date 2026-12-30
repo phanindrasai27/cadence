@@ -194,17 +194,31 @@ enum class MetSource {
         }
 }
 
-/** Who drew the picture, which decides the credit that has to sit beside it. */
+/**
+ * Who drew the picture, and whether it is a drawing of this movement.
+ *
+ * The builder finds Everkinetic's drawings by name. 124 are the movement's own drawing; 42 are a
+ * close name match, which means the picture on the screen is of a movement that resembles this
+ * one - the plate titled "Decline Chest Press" is what Incline Cable Chest Press shows. Both kinds
+ * are Everkinetic's, under the same licence and the same credit line, so the source alone does not
+ * say which is which; [EverkineticSimilar] is that difference and nothing else.
+ */
 enum class ArtSource {
-    /** Everkinetic anatomical drawings, CC BY-SA 4.0. */
+    /** An Everkinetic anatomical drawing of this movement, CC BY-SA 4.0. */
     Everkinetic,
+
+    /**
+     * Everkinetic's nearest drawing, found by a close name match rather than an exact title, so it
+     * is a movement like this one and not necessarily this one. CC BY-SA 4.0.
+     */
+    EverkineticSimilar,
 
     /** Setlist's own pictograms. */
     Setlist;
 
     val credit: String?
         get() = when (this) {
-            Everkinetic -> "Everkinetic, CC BY-SA 4.0"
+            Everkinetic, EverkineticSimilar -> "Everkinetic, CC BY-SA 4.0"
             Setlist -> null
         }
 }
@@ -290,4 +304,20 @@ data class Exercise(
 
     /** The credit line that has to sit next to the drawing, when there is one. */
     val artCredit: String? get() = artSource.credit
+
+    /**
+     * What the exercise screen says under the two frames.
+     *
+     * It lives here, beside [artCredit], because it is a claim about the data rather than a
+     * layout: whether this is a drawing of this movement, a drawing of a similar one, or a
+     * pictogram that stands in for the pattern. The screen prints it and decides nothing.
+     */
+    val artLine: String
+        get() = when {
+            artSource == ArtSource.EverkineticSimilar ->
+                "${artCredit ?: "Everkinetic"} · a movement like this one, matched by name"
+            artCredit != null -> "$artCredit · drawing, not a photo of this exact exercise"
+            images.isEmpty() -> "no art for this exercise"
+            else -> "Cadence pictogram · the same figure stands in for similar movements"
+        }
 }

@@ -69,6 +69,7 @@ object Catalog {
             mode = mode,
             artSource = when (string(o, "artSource")?.lowercase()) {
                 "everkinetic" -> ArtSource.Everkinetic
+                "everkinetic-similar", "everkinetic_similar" -> ArtSource.EverkineticSimilar
                 else -> ArtSource.Setlist
             },
             sourceCategory = string(o, "sourceCategory") ?: ""
