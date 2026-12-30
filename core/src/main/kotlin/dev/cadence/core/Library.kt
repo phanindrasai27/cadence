@@ -37,7 +37,8 @@ class LibraryIndex(val all: List<Exercise>) {
         query: String,
         category: Category? = null,
         equipment: Set<String> = emptySet(),
-        patterns: Set<Pattern> = emptySet()
+        patterns: Set<Pattern> = emptySet(),
+        muscles: Set<Muscle> = emptySet()
     ): List<Exercise> {
         val terms = expand(query)
         return all
@@ -45,7 +46,9 @@ class LibraryIndex(val all: List<Exercise>) {
             .filter { exercise ->
                 (category == null || exercise.category == category) &&
                     (equipment.isEmpty() || exercise.equipment.all { it in equipment }) &&
-                    (patterns.isEmpty() || exercise.patterns.any { it in patterns })
+                    (patterns.isEmpty() || exercise.patterns.any { it in patterns }) &&
+                    (muscles.isEmpty() || exercise.primary.any { it in muscles } ||
+                        exercise.secondary.any { it in muscles })
             }
             .map { exercise -> exercise to score(exercise, terms) }
             .filter { (_, score) -> terms.isEmpty() || score > 0 }
@@ -56,6 +59,46 @@ class LibraryIndex(val all: List<Exercise>) {
             .map { it.first }
             .toList()
     }
+
+    /**
+     * Everything that trains [muscle], primary hits first.
+     *
+     * The library has carried primary and secondary muscles since the first import, and until now
+     * nothing in the app used them to answer "what trains my chest": the Library filters by kit,
+     * kind and movement, and the Progress screen only counts sets per muscle after the fact. The
+     * comparator this app is measured against lets a person click a muscle and see the exercises;
+     * this is that function, without the body it is drawn on.
+     *
+     * Order is the answer, not decoration: an exercise that drives the muscle comes before one
+     * that only helps, so the first screen of a list is what a person would actually pick. The
+     * filter is deliberately independent of the profile - a muscle that shows nothing because the
+     * user has not entered their kit would read as "nothing trains this".
+     */
+    fun byMuscle(muscle: Muscle): List<Exercise> = all
+        .asSequence()
+        .filter { muscle in it.primary || muscle in it.secondary }
+        .sortedWith(
+            compareByDescending<Exercise> { muscle in it.primary }
+                .thenBy { it.name }
+        )
+        .toList()
+
+    /**
+     * The muscles a picker may offer: the ones the library actually has exercises for.
+     *
+     * Not `Muscle.entries`. One of the seventeen is unused by the shipped data - Tibialis: the only
+     * two exercises that name it ("Anterior Tibialis-SMR" and "Posterior Tibialis Stretch") are
+     * tagged Calves, so a picker listing the enum would offer a muscle that answers with nothing,
+     * which reads to a person as "nothing trains this". The list comes from the data so a muscle
+     * cannot be offered without something behind it.
+     */
+    fun musclesInUse(): List<Muscle> = Muscle.entries.filter { (muscleCounts()[it] ?: 0) > 0 }
+
+    /** How many exercises each muscle has, primary and secondary together, for the picker. */
+    fun muscleCounts(): Map<Muscle, Int> =
+        Muscle.entries.associateWith { muscle ->
+            all.count { muscle in it.primary || muscle in it.secondary }
+        }
 
     /** Query words plus the words they usually mean. */
     private fun expand(query: String): List<String> {
