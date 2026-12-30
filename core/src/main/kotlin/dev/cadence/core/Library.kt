@@ -61,12 +61,10 @@ class LibraryIndex(val all: List<Exercise>) {
         val pool = all.filter { exercise ->
             (category == null || exercise.category == category) &&
                 (equipment.isEmpty() || exercise.equipment.all { it in equipment }) &&
-                (patterns.isEmpty() || exercise.patterns.any { it in patterns }) &&
-                (muscles.isEmpty() || exercise.primary.any { it in muscles } ||
-                    exercise.secondary.any { it in muscles })
+                (patterns.isEmpty() || exercise.patterns.any { it in patterns })
         }
         val words = words(query)
-        if (words.isEmpty()) return pool.sortedBy { it.name }
+        if (words.isEmpty()) return narrowed(pool.sortedBy { it.name }, muscles)
 
         val terms = expand(query)
         val field = fieldNamedBy(query)
@@ -84,7 +82,7 @@ class LibraryIndex(val all: List<Exercise>) {
             loose
         }
 
-        return candidates
+        val ranked = candidates
             .map { exercise ->
                 exercise to (
                     fieldRank(exercise, field) * 1000 +
@@ -97,7 +95,25 @@ class LibraryIndex(val all: List<Exercise>) {
                     .thenBy { it.first.name }
             )
             .map { it.first }
+        return narrowed(ranked, muscles)
     }
+
+    /**
+     * A muscle narrows the answer; it never widens it.
+     *
+     * The chip used to be part of the pool the words were matched against, and that made it a
+     * different query rather than a smaller one: "lower back" with the Back chip emptied the
+     * "every word" set, the code fell to its single-word fallback, and "back" matched inside
+     * "backstroke", so the chip turned 8 rows into 39 led by a swim and a band-assisted pull-up.
+     * Applying it after the ranking makes `search(q, muscles = M)` a subset of `search(q)` by
+     * construction, which is the property `LibraryMuscleSearchTest` pins: a chip can only remove
+     * rows, for any query and any muscle.
+     */
+    private fun narrowed(results: List<Exercise>, muscles: Set<Muscle>): List<Exercise> =
+        if (muscles.isEmpty()) results
+        else results.filter { exercise ->
+            exercise.primary.any { it in muscles } || exercise.secondary.any { it in muscles }
+        }
 
     /**
      * Everything that trains [muscle], primary hits first.
