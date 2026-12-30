@@ -135,7 +135,7 @@ def art_map(fedb, ek, ek_root):
         # `kind` here is about the movement, not about the strings: the ranking above used the
         # name match, and this is the question the screen has to answer.
         out[fid]={'num':e['id_num'],'title':e['title'],
-                  'kind':'exact' if same_movement(names[fid],e['title']) else 'similar'}
+                  'kind':'exact' if same_movement(names[fid],e['title'],cats[fid]) else 'similar'}
     # One drawing, one claim. The test above asks about one record at a time, so a plate whose
     # title names no kit ("Bench Press") passes for every variant that uses it and four records
     # each say "a drawing of this movement" over a drawing that can only be one of them. When the
@@ -186,6 +186,11 @@ CLASSIFY_POS={'seated':'seated','standing':'standing','lying':'lying','prone':'p
               'supine':'supine','kneeling':'kneeling','kneel':'kneeling','half':'half'}
 CLASSIFY_COMPOUND={('push','up'):'pushup',('pull','up'):'pullup',('chin','up'):'chinup',
                    ('sit','up'):'situp',('step','up'):'stepup',('dead','lift'):'deadlift'}
+
+def raw(name):
+    """The name as written, lowercased, with nothing dropped: what a reader sees on the two
+    sides, before any of the folding above."""
+    return re.sub(r"[^a-z0-9]+","",name.lower())
 
 def classify_words(name):
     """The words that say which movement a name is about, and the kit it names."""
@@ -238,7 +243,7 @@ def spelling_of_one_word(a,b):
     if abs(len(x)-len(y))==1 and min(len(x),len(y))>=5: return True         # one letter missing
     return False
 
-def same_movement(record_name, plate_title):
+def same_movement(record_name, plate_title, record_category=''):
     """Would a reader looking at the drawing think it is this movement?
 
     Kit that both names state and that disagrees is not the same movement (a dumbbell fly is not a
@@ -251,6 +256,15 @@ def same_movement(record_name, plate_title):
     # "with Barbell" to an EZ-bar record is the same one.
     if ka and kb and not (ka & kb): return False
     if pa and pb and not (pa & pb): return False
+    # A stretch is not the lift of the same name. Without this, "Iron Crosses (stretch)" and the
+    # plate titled "Iron Cross" are the same words and nothing else disagrees, so the plate rule
+    # has one claimant and no disagreement to catch. Two names that are the same words are the
+    # same drill whatever the category (Ankle Circles drawn as Ankle Circles), so only a name that
+    # differs is refused.
+    if record_category in ('stretching','mobility') \
+            and raw(record_name)!=raw(plate_title) \
+            and not re.search(r'stretch|mobilit|flexib', plate_title.lower()):
+        return False
     if wa==wb: return True
     return spelling_of_one_word(wa,wb)
 
