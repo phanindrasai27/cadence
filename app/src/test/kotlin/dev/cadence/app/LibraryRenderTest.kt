@@ -10,6 +10,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.runtime.Composable
@@ -99,14 +100,71 @@ class LibraryRenderTest {
         return null
     }
 
-    /** The rows the screen actually drew: a merged node whose first text names an exercise. */
-    private fun rowsDrawn(): Int {
-        val matcher = SemanticsMatcher("a library row") { node ->
-            val texts = node.config.getOrNull(SemanticsProperties.Text) ?: return@SemanticsMatcher false
-            val first = texts.firstOrNull()?.text ?: return@SemanticsMatcher false
-            library.any { first.startsWith(it.name) }
+    /** One row the screen drew: the exercise it names and how many empty boxes it carries. */
+    private class Row(val exercise: String, val holes: Int)
+
+    /** The exercise a text names, by the rule the row itself is built on: the name comes first. */
+    private fun exerciseNamed(text: String, candidates: List<Exercise> = library): String? =
+        candidates.firstOrNull { text.startsWith(it.name) }?.name
+
+    private fun textOf(node: SemanticsNode): String? =
+        node.config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+
+    /** The clickable node that holds this one: the row's card. */
+    private fun rowHolding(node: SemanticsNode): SemanticsNode {
+        var current: SemanticsNode? = node
+        while (current != null && !current.config.contains(SemanticsActions.OnClick)) current = current.parent
+        return current ?: node
+    }
+
+    /**
+     * Whether this node sits inside the scrolling list.
+     *
+     * This is what separates a row from a chip. Both are clickable and both hold a text, and the
+     * movement chips are labelled Core, Push, Pull, Squat and Hinge, so a library that ever grows
+     * an exercise called Core makes a chip whose first text starts with an exercise name. The row
+     * count cannot be a text rule alone; the list is the thing rows are in.
+     */
+    private fun insideTheList(node: SemanticsNode): Boolean {
+        var current: SemanticsNode? = node
+        while (current != null) {
+            if (current.config.contains(SemanticsProperties.VerticalScrollAxisRange)) return true
+            current = current.parent
         }
-        return compose.onAllNodes(matcher).fetchSemanticsNodes().size
+        return false
+    }
+
+    /**
+     * The rows the screen actually drew, and the empty boxes each of them carries, from ONE tree.
+     *
+     * This used to be two queries: `rowsDrawn()` asked the merged tree for any node whose first
+     * text started with an exercise name, and the holes came from the unmerged tree's tag. Two
+     * trees, two notions of a row, and an assertion comparing their counts, so the counts could
+     * disagree without a defect on screen: a merged text node with no tagged box under it (a row
+     * composed at the LazyColumn edge without being placed), or a node that is not a row at all
+     * whose first text happens to start with an exercise name (a chip, a header, a count line).
+     * Either one moves the row count by one and the failure then reads "the hole query is blind",
+     * which is a statement about the query rather than about the screen.
+     *
+     * So both numbers come from the unmerged tree and from the same nodes: a row is the clickable
+     * container that holds a text naming an exercise, and a hole is a tagged box attributed to the
+     * container that holds it. The counts can now only disagree if a tagged box belongs to no row,
+     * and every assertion can name the exercise it is about.
+     */
+    private fun rowsOnScreen(list: List<Exercise> = library): List<Row> {
+        val anyText = SemanticsMatcher("carries text") { it.config.contains(SemanticsProperties.Text) }
+        val named = LinkedHashMap<Int, String>()
+        compose.onAllNodes(anyText, useUnmergedTree = true).fetchSemanticsNodes().forEach { node ->
+            val exercise = textOf(node)?.let { exerciseNamed(it, list) } ?: return@forEach
+            val row = rowHolding(node)
+            if (!insideTheList(row)) return@forEach
+            if (!named.containsKey(row.id)) named[row.id] = exercise
+        }
+        val holesByRow = compose.onAllNodesWithTag(placeholder, useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .groupingBy { rowHolding(it).id }
+            .eachCount()
+        return named.map { (id, exercise) -> Row(exercise, holesByRow[id] ?: 0) }
     }
 
     private val library: List<Exercise> = run {
@@ -148,9 +206,9 @@ class LibraryRenderTest {
         // The identity step runs against every drawn row, not only against the holes: a row whose
         // merged text stops starting with the exercise's name is the thing the warm-up depends on,
         // and when there are no holes a version that only identified holes would never run it.
-        val rows = rowsDrawn()
+        val rows = rowsOnScreen()
         println("library render, pass 1: ${holes.size} holes of ${names.size} tagged rows, " +
-            "$rows rows identified of ${library.size} in the library, " +
+            "${rows.size} rows identified of ${library.size} in the library, " +
             "thumbnails ${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB before warming")
 
         // A picture from the harness that waits. ScreenshotTest draws once and captures the
@@ -190,19 +248,27 @@ class LibraryRenderTest {
         assertTrue(
             "no row was drawn at all, so ${holes.size} holes is a statement about an empty screen " +
                 "rather than about pictures; thumbnails ${Art.thumbSizeKb()} KB of ${Art.THUMB_CAP_KB} KB",
-            rows > 0
+            rows.isNotEmpty()
         )
-        // A hole is a row, so there cannot be more holes than rows. This is the identity step
-        // firing on every run: if the row's text stops naming its exercise, rows falls to zero
-        // while the tags remain, and the failure names both counts.
+        // A hole is a row, so every tagged box has to belong to one. This is the identity step
+        // firing on every run, and it now compares the two counts inside one tree: if the row's
+        // text stops naming its exercise, no container is identified while the tags remain, and
+        // the failure says how many boxes were left without a row.
+        val attributed = rows.sumOf { it.holes }
         assertTrue(
-            "the screen tagged ${holes.size} rows as empty and only $rows rows could be identified " +
-                "by their text, so the warm-up would have nothing to warm",
-            holes.size <= rows
+            "the screen tagged ${holes.size} boxes as empty and $attributed of them sit in one of " +
+                "${rows.size} identified rows, so the row query and the hole query disagree about " +
+                "what a row is",
+            attributed == holes.size
+        )
+        assertTrue(
+            "a row carries at most one thumbnail, and these carry more: " +
+                rows.filter { it.holes > 1 }.joinToString { "${it.exercise}=${it.holes}" },
+            rows.all { it.holes <= 1 }
         )
 
         if (holes.isEmpty()) {
-            println("library render: no holes among $rows drawn rows; thumbnails " +
+            println("library render: no holes among ${rows.size} drawn rows; thumbnails " +
                 "${Art.thumbSizeKb()} of ${Art.THUMB_CAP_KB} KB, frames ${Art.sizeKb()} of ${Art.CAP_KB} KB")
             return
         }
@@ -265,14 +331,19 @@ class LibraryRenderTest {
             }
         }
         compose.waitForIdle()
-        val rows = rowsDrawn()
+        val rows = rowsOnScreen()
         val holes = compose.onAllNodesWithTag(placeholder, useUnmergedTree = true).fetchSemanticsNodes()
-        println("hole detector: ${holes.size} holes among $rows drawn rows, none of whose drawings exist")
-        assertTrue("no row was drawn, so this test would prove nothing about holes", rows > 0)
+        println("hole detector: ${holes.size} holes among ${rows.size} drawn rows, none of whose drawings exist")
+        assertTrue("no row was drawn, so this test would prove nothing about holes", rows.isNotEmpty())
+        // Every row here has a drawing that does not exist, so every row must report exactly one
+        // empty box. Asking per row rather than in total is the difference between "the query is
+        // blind" and "this row is not visible to the query": the failure names the exercises.
+        val wrong = rows.filter { it.holes != 1 }
         assertTrue(
-            "the screen drew $rows rows whose drawings do not exist and the test saw ${holes.size} " +
-                "holes, so the hole query is blind and the other test's zero means nothing",
-            holes.size >= rows
+            "the screen drew ${rows.size} rows whose drawings do not exist, and these did not " +
+                "report exactly one empty box: " +
+                wrong.joinToString { "${it.exercise} reported ${it.holes}" },
+            wrong.isEmpty()
         )
     }
 
@@ -411,6 +482,72 @@ class LibraryRenderTest {
                 "$differing of $total sampled pixels: the screen is not painting its drawings, and " +
                 "no hole was reported because a decoded drawing that is never painted is not a hole",
             differing > 250
+        )
+    }
+
+    /**
+     * A label that starts with an exercise name is not a row.
+     *
+     * The library is data: 897 records today, regenerated from library.json, and an exercise
+     * called "Core" is a data change nobody would call a defect. The movement chips on this
+     * screen are labelled Core, Push, Pull, Squat and Hinge, and the row count used to be "any
+     * node whose first text starts with an exercise name", so such an exercise puts a chip into
+     * the row count. The identity assertion then fails on a correct screen with the message
+     * "the hole query is blind", which blames the query for a counting error - and that is the
+     * message #224 was read as.
+     *
+     * The test keeps the text-only count beside the structural one so the difference is a number
+     * in the log rather than a paragraph in a commit message: with an exercise called Core in the
+     * library, the text rule counts one more row than the screen has, and the structural count
+     * agrees with the holes.
+     */
+    @Test
+    fun `a chip whose label starts with an exercise name is not a row`() {
+        val named = library + library.first().copy(slug = "core-for-the-chip", name = "Core")
+        val broken = named.map { it.copy(images = listOf("exercises/this-file-does-not-exist.webp")) }
+        compose.setContent {
+            CadenceTheme {
+                Box(Modifier.size(400.dp, 2400.dp)) {
+                    LibraryScreen(index = LibraryIndex(broken), profile = profile, onOpen = {})
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val rows = rowsOnScreen(named)
+        val holes = compose.onAllNodesWithTag(placeholder, useUnmergedTree = true).fetchSemanticsNodes()
+
+        // The count this test exists to keep out: every node, in the merged tree, whose first
+        // text starts with an exercise name - a chip included. It is the rule the row count used
+        // to be, kept here so the difference is a number rather than a claim.
+        val byTextAlone = compose.onAllNodes(
+            SemanticsMatcher("any node whose first text names an exercise") { node ->
+                val first = node.config.getOrNull(SemanticsProperties.Text)?.firstOrNull()?.text
+                first != null && exerciseNamed(first, named) != null
+            }
+        ).fetchSemanticsNodes().size
+
+        println(
+            "chip name: ${rows.size} rows, ${holes.size} holes, $byTextAlone counted by text alone " +
+                "with an exercise called Core in the library"
+        )
+        assertTrue("no row was drawn, so this test would prove nothing", rows.isNotEmpty())
+        assertTrue(
+            "the structural count found ${rows.size} rows and the hole query ${holes.size}; every " +
+                "row here has a broken drawing, so the two must agree",
+            rows.size == holes.size
+        )
+        assertTrue(
+            "the text-only count found $byTextAlone rows where the screen has ${rows.size}: a label " +
+                "that starts with an exercise name was counted as a row",
+            byTextAlone > rows.size
+        )
+        // The assertion this replaced, on the same screen: `holes.size >= rows` with the text-only
+        // row count is false here, so a correct screen would fail with "the hole query is blind".
+        assertTrue(
+            "the text-only row count ($byTextAlone) does not exceed the holes (${holes.size}), so " +
+                "this screen would not have shown the defect",
+            byTextAlone > holes.size
         )
     }
 
