@@ -84,6 +84,9 @@ TABLE = {
     "grade-lock-check.py": ("bare", "the grades the data carries must match grades.lock.json in both directions"),
     "dose-labels.py": ("bare", "the sheet and the app must use the same words for a dose basis, and "
                                "every basis the data grades must have a label on both surfaces (#218)"),
+    "tier-counts.py": ("bare", "the tier counts the two READMEs state must be the tiers the data "
+                               "carries: each sentence is a hand-kept copy of the data, and nothing "
+                               "compared the two, so a regrade left both stating the old numbers"),
     "make-grades-lock.py": ("not a check",
                             "a generator: it writes grades.lock.json from the data it is given, so its "
                             "green means it produced a file rather than that the tree is right; the "
