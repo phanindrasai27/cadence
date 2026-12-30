@@ -3,9 +3,11 @@ package dev.cadence.core
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import java.time.DayOfWeek
 import java.time.LocalDate
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 @Serializable
 data class LoggedBlock(
@@ -145,9 +147,13 @@ object Balance {
 
     fun status(muscle: Muscle, sets: Double): BalanceStatus {
         val band = targets.getValue(muscle)
+        // Read against the number the row prints. Half sets come from the assisting muscle, so
+        // 9.5 prints as "10 sets, band 10-20"; a status taken from the unrounded total put
+        // "short of the band" on that line, beside the 10 that says otherwise.
+        val shown = sets.roundToInt()
         return when {
-            sets < band.first -> BalanceStatus.Short
-            sets > band.last -> BalanceStatus.High
+            shown < band.first -> BalanceStatus.Short
+            shown > band.last -> BalanceStatus.High
             else -> BalanceStatus.OnTrack
         }
     }
@@ -174,9 +180,19 @@ object SessionLog {
     fun encode(sessions: List<LoggedSession>): String =
         json.encodeToString(ListSerializer(LoggedSession.serializer()), sessions)
 
-    fun decode(text: String): List<LoggedSession> =
-        if (text.isBlank()) emptyList()
-        else runCatching { json.decodeFromString<List<LoggedSession>>(text) }.getOrDefault(emptyList())
+    /**
+     * One record the app cannot read costs that record, not the log. Decoding the whole string at
+     * once returned an empty list for a single bad entry, and the next session saved over the
+     * history it had just failed to read.
+     */
+    fun decode(text: String): List<LoggedSession> {
+        if (text.isBlank()) return emptyList()
+        val rows = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonArray
+            ?: return emptyList()
+        return rows.mapNotNull { row ->
+            runCatching { json.decodeFromJsonElement(LoggedSession.serializer(), row) }.getOrNull()
+        }
+    }
 
     fun from(session: Session, weightKg: Double): LoggedSession = LoggedSession(
         date = session.day.toString(),
