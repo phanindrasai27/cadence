@@ -133,11 +133,12 @@ class LibraryIndex(val all: List<Exercise>) {
     /**
      * The muscles a picker may offer: the ones the library actually has exercises for.
      *
-     * Not `Muscle.entries`. One of the seventeen is unused by the shipped data - Tibialis: the only
+     * Not `Muscle.entries`. One of the sixteen is unused by the shipped data - Tibialis: the only
      * two exercises that name it ("Anterior Tibialis-SMR" and "Posterior Tibialis Stretch") are
      * tagged Calves, so a picker listing the enum would offer a muscle that answers with nothing,
      * which reads to a person as "nothing trains this". The list comes from the data so a muscle
-     * cannot be offered without something behind it.
+     * cannot be offered without something behind it, and [unusedMuscles] is where a value with
+     * nothing behind it has to say so in writing.
      */
     fun musclesInUse(): List<Muscle> = Muscle.entries.filter { (muscleCounts()[it] ?: 0) > 0 }
 
@@ -235,6 +236,23 @@ class LibraryIndex(val all: List<Exercise>) {
     fun equipmentInUse(): List<String> {
         val present = all.flatMap { it.equipment }.toSet()
         return Equipment.all.filter { it in present }
+    }
+
+    companion object {
+        /**
+         * The muscle values the shipped library has no exercises for, and the reason for each.
+         *
+         * A record, not a filter: [musclesInUse] still comes from the counts, so a muscle is
+         * offered because the data has it and never because this map says so. What the map buys is
+         * that the gap is written down where a person meets it and cannot go stale in silence -
+         * LibraryMuscleTest fails when a muscle is untrained and missing from here, and fails again
+         * when a muscle listed here gains exercises.
+         */
+        val unusedMuscles: Map<Muscle, String> = mapOf(
+            Muscle.Tibialis to
+                "the source dataset tags both tibialis records Calves, so no exercise in the library " +
+                "trains it; whether to relabel them or drop the value is the library's call (#225)"
+        )
     }
 }
 

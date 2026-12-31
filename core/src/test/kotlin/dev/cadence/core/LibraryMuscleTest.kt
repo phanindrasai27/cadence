@@ -10,8 +10,8 @@ import kotlin.test.assertTrue
  * and the list puts what drives the muscle above what only helps.
  *
  * The failure this guards is a picker where tapping "Tibialis" or "Neck" shows an empty list: the
- * data carries seventeen muscles and the library only has exercises for some of them, so a screen
- * that lists all seventeen and filters on them would show nothing for the rest. A muscle that
+ * data carries sixteen muscles and the library only has exercises for some of them, so a screen
+ * that lists all sixteen and filters on them would show nothing for the rest. A muscle that
  * answers with nothing reads as "nothing trains this", which is the app telling a person something
  * false about their own training.
  */
@@ -35,20 +35,24 @@ class LibraryMuscleTest {
 
     @Test
     fun thePickerIsBuiltFromTheDataAndNotFromTheEnum() {
-        // Tibialis is the one enum value the shipped library never uses: its two exercises,
-        // "Anterior Tibialis-SMR" and "Posterior Tibialis Stretch", are tagged Calves. So the
-        // picker must not offer it, and this test fails the moment someone builds the row from
-        // Muscle.entries instead of from the counts.
-        assertTrue(
-            Muscle.Tibialis !in index.musclesInUse(),
-            "Tibialis has no exercises in the shipped library, so offering it would show an empty list"
-        )
-        // Sixteen values in the enum, fifteen in the shipped data: Tibialis is the only one with
-        // nothing behind it. A floor of fifteen means a second muscle losing its exercises is a
-        // red test, while Tibialis staying empty is the recorded state.
-        assertTrue(
-            index.musclesInUse().size >= 15,
-            "the picker dropped to ${index.musclesInUse().size} muscles: the library lost data for one"
+        // Whatever the library records as unused is what the picker must not offer, so this fails
+        // the moment someone builds the row from Muscle.entries instead of from the counts. The
+        // named fact lives in the declaration rather than here: if the tibialis records are ever
+        // relabelled, the fix is one line in unusedMuscles and no test edit.
+        LibraryIndex.unusedMuscles.keys.forEach { muscle ->
+            assertTrue(
+                muscle !in index.musclesInUse(),
+                "${muscle.label} is recorded as unused, so offering it would show an empty list"
+            )
+        }
+        // The picker's size is the enum less whatever the library records as unused, so there is
+        // no hand-kept floor to keep in step with the data. A second muscle losing its exercises is
+        // still red, in everyMuscleIsEitherTrainedOrListedUnusedWithAReason, and it names the
+        // muscle rather than a count.
+        assertEquals(
+            Muscle.entries.size - LibraryIndex.unusedMuscles.size,
+            index.musclesInUse().size,
+            "the picker offers ${index.musclesInUse().size} muscles, which is not the enum less the ones recorded as unused"
         )
     }
 
@@ -77,6 +81,27 @@ class LibraryMuscleTest {
                 )
             }
         }
+    }
+
+    @Test
+    fun everyMuscleIsEitherTrainedOrListedUnusedWithAReason() {
+        // The check #225 asks for: a muscle value with nothing behind it has to be a written
+        // statement rather than a fact somebody noticed. Both directions matter. Untrained and
+        // unlisted is a value the app cannot reach and nobody has accounted for; listed and
+        // trained is a reason that has outlived its data, which is what this says the moment the
+        // tibialis records are relabelled.
+        val counts = index.muscleCounts()
+        val untrained = Muscle.entries.filter { (counts[it] ?: 0) == 0 }.toSet()
+        assertEquals(
+            untrained,
+            LibraryIndex.unusedMuscles.keys,
+            "the muscles with no exercises behind them are not the muscles recorded as unused"
+        )
+        val unexplained = LibraryIndex.unusedMuscles.filterValues { it.isBlank() }.keys
+        assertTrue(
+            unexplained.isEmpty(),
+            "these muscles are recorded as unused with no reason: ${unexplained.map { it.name }}"
+        )
     }
 
     @Test
