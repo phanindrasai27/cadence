@@ -244,9 +244,9 @@ class LibraryIndex(val all: List<Exercise>) {
          *
          * A record, not a filter: [musclesInUse] still comes from the counts, so a muscle is
          * offered because the data has it and never because this map says so. What the map buys is
-         * that the gap is written down where a person meets it and cannot go stale in silence -
-         * LibraryMuscleTest fails when a muscle is untrained and missing from here, and fails again
-         * when a muscle listed here gains exercises.
+         * that the gap is written down where the next person to touch the data meets it, and that it
+         * cannot go stale in silence - LibraryMuscleTest fails when a muscle is untrained and missing
+         * from here, and fails again when a muscle listed here gains exercises.
          */
         val unusedMuscles: Map<Muscle, String> = mapOf(
             Muscle.Tibialis to
