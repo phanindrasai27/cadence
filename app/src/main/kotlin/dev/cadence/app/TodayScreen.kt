@@ -51,6 +51,7 @@ fun TodayScreen(
     active: ActiveProgram?,
     librarySize: Int,
     needsWeight: Boolean,
+    saveRefused: Boolean = false,
     onSetWeight: (Double) -> Unit,
     onStart: () -> Unit,
     onSetup: () -> Unit,
@@ -83,6 +84,26 @@ fun TodayScreen(
             color = Ink.muted,
             fontSize = 14.sp
         )
+
+        if (saveRefused) {
+            Spacer(Modifier.height(12.dp))
+            Card {
+                Text(
+                    "Your last session was not saved",
+                    color = Ink.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "The log on this device could not be read, and writing over it would have " +
+                        "taken every session before this one with it. So nothing was written: the " +
+                        "session you just finished is not in your history.",
+                    color = Ink.muted,
+                    fontSize = 12.sp
+                )
+            }
+        }
 
         Spacer(Modifier.height(16.dp))
 

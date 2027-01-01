@@ -124,6 +124,9 @@ private fun CadenceApp() {
     var version by remember { mutableIntStateOf(0) }
     var profile by remember { mutableStateOf(store.profile) }
     var running by remember { mutableStateOf<SessionRun?>(null) }
+    // True when the last session could not be written. Today carries a line while it is, because a
+    // session that silently did not save is the one thing this app must never do to a person.
+    var saveRefused by remember { mutableStateOf(false) }
 
     // Parsing 900 records and merging the built-ins is not first-frame work: it runs
     // off the main thread and the screens render their loading state until it lands.
@@ -268,11 +271,7 @@ private fun CadenceApp() {
             alternatives = { exercise -> swapOptions(exercise, records, profile) },
             hasWeight = store.hasWeight,
             onFinish = {
-                val logged = current.log(profile.weightKg)
-                if (logged.blocks.any { it.completedSets > 0 }) {
-                    store.log(logged.copy(difficulty = profile.maxDifficulty))
-                    if (current.session.programId.isNotEmpty()) store.advanceProgram(current.session.programId)
-                }
+                saveRefused = !endSession(store, current, profile)
                 running = null
                 version += 1
                 screen = Screen.Today
@@ -391,6 +390,7 @@ private fun CadenceApp() {
                             session = session, loggedToday = loggedToday, profile = profile,
                             activeProgram = activeProgram, active = training.active,
                             librarySize = records.size, needsWeight = !store.hasWeight,
+                            saveRefused = saveRefused,
                             onSetWeight = {}, onStart = {}, onSetup = { screen = Screen.Setup },
                             onPlans = { screen = Screen.Plans }, onLibrary = { screen = Screen.Library }
                         )
