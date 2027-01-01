@@ -78,7 +78,6 @@ class SessionSaveTest {
             CadenceTheme {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     var running by remember { mutableStateOf(true) }
-                    var refused by remember { mutableStateOf(false) }
                     if (running) {
                         RunScreen(
                             run = run,
@@ -86,7 +85,7 @@ class SessionSaveTest {
                             alternatives = { emptyList() },
                             hasWeight = true,
                             onFinish = {
-                                refused = !endSession(store, run, profile)
+                                endSession(store, run, profile)
                                 running = false
                             },
                             onQuit = { running = false }
@@ -100,7 +99,9 @@ class SessionSaveTest {
                             active = null,
                             librarySize = 0,
                             needsWeight = false,
-                            saveRefused = refused,
+                            // The card is the store's condition, not the return value: that is the
+                            // point of #236. The real derivation is hosted in LogUnreadableCardTest.
+                            logUnreadable = store.logUnreadable(),
                             onSetWeight = {},
                             onStart = {},
                             onSetup = {},
@@ -123,7 +124,7 @@ class SessionSaveTest {
         compose.onNodeWithText("Finish and log it").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Your last session was not saved").assertExists()
+        compose.onNodeWithText("Your history cannot be read").assertExists()
         assertEquals(
             "the refused save rewrote a log this build could not read, which takes every session with it",
             halfWritten,
@@ -138,7 +139,7 @@ class SessionSaveTest {
         compose.onNodeWithText("Finish and log it").performClick()
         compose.waitForIdle()
 
-        compose.onNodeWithText("Your last session was not saved").assertDoesNotExist()
+        compose.onNodeWithText("Your history cannot be read").assertDoesNotExist()
         assertTrue(
             "the session that was written is not in the log: ${stored()}",
             stored().contains("2026-12-23")

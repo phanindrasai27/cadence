@@ -162,6 +162,17 @@ class Store(context: Context) {
     fun sessions(): List<LoggedSession> = SessionLog.decode(prefs.getString("log", "") ?: "")
 
     /**
+     * True when the stored log cannot be read in full, which is why nothing is shown and no save is
+     * written over it.
+     *
+     * This is a condition, not an event: the unreadable log is still there on the next launch, so
+     * the screen that explains it has to be derived from the store rather than from the moment a
+     * save was refused. An event flag shows the explanation once and then leaves the person with an
+     * empty history and nothing saying why.
+     */
+    fun logUnreadable(): Boolean = SessionLog.read(prefs.getString("log", "") ?: "").dropped
+
+    /**
      * One session per day: logging again replaces that day.
      *
      * Returns true when the record was written and false when it was refused. The refusal is the
