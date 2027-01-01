@@ -71,6 +71,8 @@ fun DayScreen(
     onProgress: () -> Unit,
     onLibrary: () -> Unit,
     onSetup: () -> Unit,
+    /** True when the stored log cannot be read, which is why the history is empty and saves refuse. */
+    logUnreadable: Boolean = false,
     now: java.time.LocalTime = day.now,
     /**
      * Tonight's bedtime target. Past it the day is closed: the app does not keep a card
@@ -119,6 +121,11 @@ fun DayScreen(
                 )
             }
             IconAction(Icons.Filled.Settings, "Setup", onSetup)
+        }
+
+        if (logUnreadable) {
+            Spacer(Modifier.height(Space.m))
+            Notice("$LOG_UNREADABLE_TITLE. $LOG_UNREADABLE_TEXT", warn = true)
         }
 
         Spacer(Modifier.height(Space.l))

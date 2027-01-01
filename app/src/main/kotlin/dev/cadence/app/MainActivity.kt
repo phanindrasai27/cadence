@@ -117,16 +117,13 @@ private fun Screen.depth(): Int = when (this) {
 }
 
 @Composable
-private fun CadenceApp() {
+internal fun CadenceApp() {
     val context = LocalContext.current
     val store = remember { Store(context) }
     var screen by remember { mutableStateOf<Screen>(Screen.Today) }
     var version by remember { mutableIntStateOf(0) }
     var profile by remember { mutableStateOf(store.profile) }
     var running by remember { mutableStateOf<SessionRun?>(null) }
-    // True when the last session could not be written. Today carries a line while it is, because a
-    // session that silently did not save is the one thing this app must never do to a person.
-    var saveRefused by remember { mutableStateOf(false) }
 
     // Parsing 900 records and merging the built-ins is not first-frame work: it runs
     // off the main thread and the screens render their loading state until it lands.
@@ -157,6 +154,9 @@ private fun CadenceApp() {
     val today = clock.toLocalDate()
     val nowTime = clock.toLocalTime()
     val sessions = remember(version) { store.sessions() }
+    // The log that cannot be read is a state of the store, not a moment that has passed: it is still
+    // there next launch, so Today is told about it from the store and says so for as long as it is.
+    val logUnreadable = remember(version) { store.logUnreadable() }
     val training: TrainingState = remember(version) { store.training }
     val activeProgram: Program? = remember(training) { training.active?.let { a -> Programs.byId(a.programId) } }
     val session: Session? = remember(training, records, profile, today, version) {
@@ -271,7 +271,7 @@ private fun CadenceApp() {
             alternatives = { exercise -> swapOptions(exercise, records, profile) },
             hasWeight = store.hasWeight,
             onFinish = {
-                saveRefused = !endSession(store, current, profile)
+                endSession(store, current, profile)
                 running = null
                 version += 1
                 screen = Screen.Today
@@ -315,6 +315,7 @@ private fun CadenceApp() {
                 Screen.Today -> if (screenDay != null) DayScreen(
                     day = screenDay,
                     date = today,
+                    logUnreadable = logUnreadable,
                     training = session?.takeIf { !it.isEmpty },
                     version = protocols?.version ?: "",
                     shortNight = shortNight,
@@ -390,7 +391,7 @@ private fun CadenceApp() {
                             session = session, loggedToday = loggedToday, profile = profile,
                             activeProgram = activeProgram, active = training.active,
                             librarySize = records.size, needsWeight = !store.hasWeight,
-                            saveRefused = saveRefused,
+                            logUnreadable = logUnreadable,
                             onSetWeight = {}, onStart = {}, onSetup = { screen = Screen.Setup },
                             onPlans = { screen = Screen.Plans }, onLibrary = { screen = Screen.Library }
                         )
