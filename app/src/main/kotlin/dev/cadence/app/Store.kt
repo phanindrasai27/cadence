@@ -161,16 +161,22 @@ class Store(context: Context) {
 
     fun sessions(): List<LoggedSession> = SessionLog.decode(prefs.getString("log", "") ?: "")
 
-    /** One session per day: logging again replaces that day. */
-    fun log(session: LoggedSession) {
+    /**
+     * One session per day: logging again replaces that day.
+     *
+     * Returns true when the record was written and false when it was refused. The refusal is the
+     * trade this build makes - a log it cannot read in full is not one it may write over, because
+     * the save would keep only the records that read and the rest would be gone for good, silently -
+     * but a caller that cannot tell a write from a refusal leaves the person believing a session was
+     * saved when it was not, so the answer comes back rather than being swallowed here.
+     */
+    fun log(session: LoggedSession): Boolean {
         val stored = prefs.getString("log", "") ?: ""
         val read = SessionLog.read(stored)
-        // A log this build could not read in full is not one it may write over: the save would keep
-        // only the records that read and the rest would be gone for good, silently. He loses the
-        // session he just did instead of every session he ever did.
-        if (read.dropped) return
+        if (read.dropped) return false
         val kept = read.sessions.filter { it.date != session.date } + session
         prefs.edit().putString("log", SessionLog.encode(kept.sortedBy { it.date })).apply()
+        return true
     }
 
     // ---------------------------------------------------------------- programs and plans
