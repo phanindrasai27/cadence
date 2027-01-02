@@ -949,7 +949,8 @@
       "pooled_range",
       "his_heuristic",
       "app_default"
-     ]
+     ],
+     "description": "Where the dose came from. tested: a study tested this dose against another and reported the result. within_tested_range: the dose sits inside a range a single study tested, though not at a point that study reported. pooled_range: the dose sits inside the range of protocols a review pooled - it is not a dose any single study tested against another, and a tested start point is not one of these. his_heuristic: Huberman's own heuristic rather than a paper. app_default: the app's default, with no source behind it."
     },
     "note": {
      "type": "string"
