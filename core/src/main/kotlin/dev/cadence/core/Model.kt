@@ -20,7 +20,6 @@ enum class Muscle {
     @SerialName("Forearms") Forearms,
     @SerialName("Lower Back") LowerBack,
     @SerialName("Adductors") Adductors,
-    @SerialName("Tibialis") Tibialis,
     @SerialName("Neck") Neck;
 
     val label: String
@@ -52,7 +51,6 @@ enum class Muscle {
                 "triceps" -> Triceps
                 "forearms" -> Forearms
                 "adductors" -> Adductors
-                "tibialis" -> Tibialis
                 "neck" -> Neck
                 else -> entries.firstOrNull { it.name.equals(key, ignoreCase = true) }
             }
@@ -288,6 +286,11 @@ data class Exercise(
     val timed: Boolean = false,
     val images: List<String> = emptyList(),
     val instructions: List<String> = emptyList(),
+    /**
+     * A short note where the record and its source disagree, so a reader meets the disagreement
+     * instead of a silent merge. Empty for every exercise that needs none.
+     */
+    val note: String = "",
     val metSource: MetSource = MetSource.Movekit,
     val artSource: ArtSource = ArtSource.Setlist,
     val sourceCategory: String = "",

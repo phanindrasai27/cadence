@@ -81,7 +81,11 @@ class LibraryTest {
     @Test
     fun `the muscle vocabulary maps cleanly`() {
         val muscles = records.flatMap { it.primary + it.secondary }.toSet()
-        assertTrue(Muscle.Tibialis !in muscles, "Tibialis is in the library after all")
+        // Every value in the model is used by the library, and the library names nothing the model
+        // does not have. Tibialis used to be the one value with nothing behind it: the two records
+        // that named it are tagged Calves in the source dataset, so the value is gone rather than
+        // offered as a muscle that answers with nothing (#225).
+        assertEquals(Muscle.entries.toSet(), muscles, "the library's muscles and the model's values are not the same set")
         assertTrue(Muscle.Back in muscles)
         val back = records.count { Muscle.Back in it.primary }
         assertTrue(back > 40, "expected lats and middle back to land on Back, got $back")

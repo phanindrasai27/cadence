@@ -105,6 +105,26 @@ class LibraryMuscleTest {
     }
 
     @Test
+    fun theTibialisRecordsSayWhyTheyAreFiledUnderCalves() {
+        // The source dataset names a muscle the app does not model. The records keep the source's
+        // Calves tag and carry the discrepancy in a note, so a reader meets it rather than a merge
+        // that looks like agreement (#225).
+        val tibialis = library.filter { it.name.contains("Tibialis", ignoreCase = true) }
+        assertEquals(2, tibialis.size, "the library no longer holds the two tibialis records this note is about")
+        tibialis.forEach { exercise ->
+            assertEquals(
+                listOf(Muscle.Calves),
+                exercise.primary,
+                "${exercise.name} no longer claims Calves, so its note is about the wrong thing"
+            )
+            assertTrue(
+                exercise.note.contains("tibialis", ignoreCase = true),
+                "${exercise.name} carries no note about the muscle the source dataset names, so the discrepancy is silent"
+            )
+        }
+    }
+
+    @Test
     fun theCountsAreTheListsThePickerWouldShow() {
         val counts = index.muscleCounts()
         assertEquals(Muscle.entries.toSet(), counts.keys)

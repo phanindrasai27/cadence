@@ -65,6 +65,7 @@ object Catalog {
             timed = timed,
             images = strings(o, "images"),
             instructions = strings(o, "instructions"),
+            note = string(o, "note") ?: "",
             metSource = metSource,
             mode = mode,
             artSource = when (string(o, "artSource")?.lowercase()) {
