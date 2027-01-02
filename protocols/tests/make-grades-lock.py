@@ -58,7 +58,7 @@ def main(library_path, tree_path, out_path, keep_from=None):
     tree = json.load(open(tree_path, encoding="utf-8"))
     in_tree = {p["id"] for p in tree["protocols"]}
 
-    grades, pending, absent = {}, {}, {}
+    grades, pending = {}, {}
     for protocol in tree["protocols"]:
         graded = grades_of(protocol)
         if graded:
@@ -67,9 +67,10 @@ def main(library_path, tree_path, out_path, keep_from=None):
     for protocol in library["protocols"]:
         pid = protocol["id"]
         if pid not in in_tree:
-            # Not a loss: the entry has not landed yet. Recorded so the day it does,
-            # its grades are already spoken for rather than discovered.
-            absent[pid] = "this entry is not in the tree yet"
+            # The lock describes the tree, so an entry the tree does not have is not in it at
+            # all: a list of names main does not hold is a claim about content that does not
+            # exist, and it reads as a dangling reference rather than as a promise (#116). The
+            # branch that holds the entry gains its grades back in the change that lands it.
             continue
         for field, grade in grades_of(protocol).items():
             if field in (grades.get(pid) or {}):
@@ -96,23 +97,22 @@ def main(library_path, tree_path, out_path, keep_from=None):
         },
         "grades": grades,
         "pending": pending,
-        "not_in_tree": absent,
     }
     # A record that came from an earlier lock is carried forward deliberately, because the
     # library that had entries the tree lacks is often not the file being read here.
     if keep_record:
         for name, block in keep_record.items():
-            if name in ("pending", "not_in_tree") and block:
+            if name == "pending" and block:
                 lock[name] = block
     with open(out_path, "w", encoding="utf-8") as handle:
         handle.write(json.dumps(lock, indent=2, ensure_ascii=False) + "\n")
     total = sum(len(v) for v in grades.values())
     print(f"wrote {out_path}: {len(grades)} entries, {total} locked grades, "
-          f"{sum(len(v) for v in pending.values())} pending, {len(absent)} not in the tree")
+          f"{sum(len(v) for v in pending.values())} pending")
 
 
 if __name__ == "__main__":
     # python3 make-grades-lock.py LIBRARY.json TREE.json OUT.json [EXISTING-LOCK.json]
-    # The fifth argument carries pending and not_in_tree forward from an existing lock, so a
-    # regeneration does not silently empty the record of entries the tree does not have yet.
+    # The fifth argument carries pending forward from an existing lock, so a regeneration does
+    # not silently empty the record of grades the tree does not have yet.
     main(*sys.argv[1:5])
