@@ -133,12 +133,14 @@ class LibraryIndex(val all: List<Exercise>) {
     /**
      * The muscles a picker may offer: the ones the library actually has exercises for.
      *
-     * Not `Muscle.entries`. One of the sixteen is unused by the shipped data - Tibialis: the only
-     * two exercises that name it ("Anterior Tibialis-SMR" and "Posterior Tibialis Stretch") are
-     * tagged Calves, so a picker listing the enum would offer a muscle that answers with nothing,
-     * which reads to a person as "nothing trains this". The list comes from the data so a muscle
-     * cannot be offered without something behind it, and [unusedMuscles] is where a value with
-     * nothing behind it has to say so in writing.
+     * Not `Muscle.entries`. Every value is used by the shipped data today, and that is the state the
+     * list is built to keep: the two exercises that named the one unused value, "Anterior
+     * Tibialis-SMR" and "Posterior Tibialis Stretch", are tagged Calves in the source dataset and
+     * the app no longer models the muscle separately, so the value is gone rather than offered
+     * empty. A picker listing the enum would show a muscle that answers with nothing, which reads to
+     * a person as "nothing trains this". The list comes from the data so a muscle cannot be offered
+     * without something behind it, and [unusedMuscles] is where a value with nothing behind it has
+     * to say so in writing.
      */
     fun musclesInUse(): List<Muscle> = Muscle.entries.filter { (muscleCounts()[it] ?: 0) > 0 }
 
@@ -248,11 +250,7 @@ class LibraryIndex(val all: List<Exercise>) {
          * cannot go stale in silence - LibraryMuscleTest fails when a muscle is untrained and missing
          * from here, and fails again when a muscle listed here gains exercises.
          */
-        val unusedMuscles: Map<Muscle, String> = mapOf(
-            Muscle.Tibialis to
-                "the source dataset tags both tibialis records Calves, so no exercise in the library " +
-                "trains it; whether to relabel them or drop the value is the library's call (#225)"
-        )
+        val unusedMuscles: Map<Muscle, String> = emptyMap()
     }
 }
 

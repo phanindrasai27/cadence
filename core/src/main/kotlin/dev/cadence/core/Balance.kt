@@ -88,7 +88,6 @@ object Balance {
         Muscle.Adductors to 4..12,
         Muscle.LowerBack to 4..12,
         Muscle.Forearms to 3..10,
-        Muscle.Tibialis to 3..10,
         Muscle.Neck to 3..8
     )
 

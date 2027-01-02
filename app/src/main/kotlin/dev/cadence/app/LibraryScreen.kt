@@ -109,9 +109,9 @@ fun LibraryScreen(
 
         Spacer(Modifier.height(8.dp))
         SectionLabel("muscle")
-        // Built from the data, not from Muscle.entries: Tibialis is the one value the shipped
-        // library never uses, and a chip that answers with an empty list reads as "nothing trains
-        // this" (LibraryMuscleTest pins both halves of that).
+        // Built from the data, not from Muscle.entries: a chip that answers with an empty list
+        // reads as "nothing trains this", so a value with nothing behind it is not offered
+        // (LibraryMuscleTest pins both halves of that).
         WrappingChoices(
             labels = index.musclesInUse().map { it.label },
             selected = { label -> muscles.any { it.label == label } },
@@ -215,6 +215,11 @@ fun ExerciseDetailScreen(exercise: Exercise?, onBack: () -> Unit) {
                 "MET ${exercise.met}" + if (exercise.energyEstimated) " (estimate)" else ""
             )
         )
+
+        if (exercise.note.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Text(exercise.note, color = Ink.muted, style = Type.label)
+        }
 
         if (exercise.instructions.isNotEmpty()) {
             Spacer(Modifier.height(16.dp))
