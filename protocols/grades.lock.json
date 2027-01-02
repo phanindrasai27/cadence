@@ -67,9 +67,5 @@
       "duration_min": "app_default"
     }
   },
-  "pending": {},
-  "not_in_tree": {
-    "travel.jetlag": "this entry is not in the tree yet",
-    "focus.meditation": "this entry is not in the tree yet"
-  }
+  "pending": {}
 }
